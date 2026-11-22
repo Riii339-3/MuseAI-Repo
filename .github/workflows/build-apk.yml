@@ -116,20 +116,38 @@ jobs:
             --no-daemon --stacktrace --warning-mode=summary 2>&1 | tee "${RUNNER_TEMP}/build.log"
 
       # --- 失敗時: 重要行を error アノテーションとして API から読める形にする ------
+      # GitHub のアノテーションは 1 ジョブ 50 件までなので、12 行ずつ 1 メッセージに束ねる。
       - name: Surface build errors as annotations
         if: failure()
         run: |
           set -uo pipefail
           LOG="${RUNNER_TEMP}/build.log"
           [ -f "$LOG" ] || { echo "::error::build.log がありません"; exit 0; }
-          grep -n -E "^e: |error:|What went wrong|Caused by:|FAILURE:|Execution failed|Could not (resolve|find|create|determine|download)|requires|Unsupported|incompatible|No matching variant" "$LOG" \
-            | tail -n 30 | while IFS= read -r line; do
-                msg="${line//'%'/%25}"
-                msg="${msg//$'\r'/}"
-                echo "::error::${msg}"
-              done
+          REPORT="${RUNNER_TEMP}/errors.txt"
+          {
+            # 1) AAR メタデータ / 依存解決の全リスト（原因の全件が要る）
+            grep -n -E "requires Android Gradle plugin|requires libraries and applications|compile against version|Could not resolve|Could not find|No matching variant|Incompatible|requires (compileSdk|Java)" "$LOG" | head -n 60
+            # 2) Kotlin コンパイルエラー
+            grep -n -E "^e: |^w: .*error" "$LOG" | head -n 20
+            # 3) 例外と失敗タスク
+            grep -n -E "What went wrong|Caused by:|Execution failed for task|FAILURE:" "$LOG" | head -n 20
+            # 4) lint
+            grep -n -E "Lint found|Error: |abortOnError" "$LOG" | head -n 20
+          } | awk '!seen[$0]++' | head -n 108 > "$REPORT" || true
+          total=$(wc -l < "$REPORT" | tr -d ' ')
+          echo "== collected $total lines =="
+          # 12 行ずつアノテーション化（最大 9 バッチ = 108 行）
+          split -l 12 -d -a 2 "$REPORT" "${RUNNER_TEMP}/batch." 2>/dev/null || true
+          for f in "${RUNNER_TEMP}"/batch.*; do
+            [ -f "$f" ] || continue
+            payload="$(paste -sd ' | ' "$f" | cut -c1-6000)"
+            payload="${payload//'%'/%25}"
+            payload="${payload//$'\r'/}"
+            payload="${payload//$'\n'/ }"
+            echo "::error::${payload}"
+          done
           echo "--- tail ---"
-          tail -n 40 "$LOG"
+          tail -n 30 "$LOG"
 
       - name: Upload gradle build log
         if: always()

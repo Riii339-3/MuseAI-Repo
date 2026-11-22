@@ -11,13 +11,19 @@
 #   KSP            2.3.14   (Kotlin 非依存系列。2.3 系の最新安定)
 #   Gradle         8.14.8   (8.14 系の最新。8.14.x 系列の最新安定)
 #   Room           2.8.5    (2.8 系の最新安定)
-#   Compose BOM    2026.11.01 (最新安定 BOM)
-#   WorkManager    2.12.0   (2.x 最新安定)
-#   DataStore      1.3.0    (1.x 最新安定)
-#   OkHttp         5.5.1    (5.x 最新安定)
+#   Compose BOM    2025.09.00 (AGP 8.13.2 と両立する最新 BOM。2025.10 以降は AGP 9.1 要求)
+#   WorkManager    2.10.5   (2.x のうち compileSdk 36 / AGP 8.13 で動く最新安定)
+#   DataStore      1.2.1    (1.x のうち AGP 8.13.2 と両立する最新安定)
+#   OkHttp         4.12.0   (設計書は 5.x。5.x は AGP 9.1 を要求するため暫定で 4.12.0)
 #   Biometric      1.4.0-rc01 (1.x 最新。正式版 1.2.0-alpha05 系は無いため rc を固定)
+#
+# 【重要】AGP 8.13.2 の固定（設計書 §1.1◎）を守るため、以下の依存は「AGP 8.13.2 と
+# 両立する最新安定版」に留めている。2025年末以降の最新安定版 AndroidX / OkHttp 5 は
+# いずれも AGP 9.1.0 以上を要求し、AGP 8.13.2 では checkAarMetadata で失敗するため。
 #   quickjs-kt     1.0.15   (設計書◎のまま据え置き。P3 で API を公式 README と突合)
 #   acorn          8.19.0   (npm 公式 8.x 最新)
+#   Activity       1.12.4   (1.x のうち AGP 8.13.2 と両立する最新安定)
+#   Test core/ext  1.7.0 / 1.3.0 (AGP 8.13.2 と両立する安定版)
 
 [versions]
 # --- ツールチェーン ---
@@ -32,19 +38,19 @@ minSdk = "31"
 
 # --- ライブラリ ---
 room = "2.8.5"
-composeBom = "2026.11.01"
-activityCompose = "1.13.0"
-work = "2.12.0"
-datastore = "1.3.0"
+composeBom = "2025.09.00"
+activityCompose = "1.12.4"
+work = "2.10.5"
+datastore = "1.2.1"
 coroutines = "1.11.0"
 serializationJson = "1.13.0"
-okhttp = "5.5.1"
+okhttp = "4.12.0"
 biometric = "1.4.0-rc01"
 
 # --- テスト ---
 junit4 = "4.13.2"
-androidxTestJunit = "1.4.0-alpha04"
-androidxTestExtJunit = "1.4.0-alpha04"
+androidxTestJunit = "1.7.0"
+androidxTestExtJunit = "1.3.0"
 
 [libraries]
 # --- Room（KSP）---
