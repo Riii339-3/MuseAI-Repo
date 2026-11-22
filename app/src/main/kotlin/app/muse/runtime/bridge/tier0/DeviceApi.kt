@@ -7,6 +7,7 @@
 // ASSUMPTION: vibrate は VIBRATE 権限を要する（設計書 §1.4 通常権限）。
 package app.muse.runtime.bridge.tier0
 
+import android.annotation.SuppressLint
 import android.app.KeyguardManager
 import android.content.Context
 import android.net.ConnectivityManager
@@ -113,6 +114,14 @@ object DeviceApi {
         )
     }
 
+    /**
+     * 振動を実行する。
+     *
+     * VIBRATE 権限の確認は直下で行っている。lint の `MissingPermission` は
+     * 呼び出し元メソッド（ブリッジのラムダ）から権限の保証を追跡できないため、
+     * 「実行直前に確認している」事実を [SuppressLint] で明示する（設計書 §1.4 の通常権限）。
+     */
+    @SuppressLint("MissingPermission")
     private fun vibrate(context: Context, ms: Long) {
         // 設計書 §1.4 の VIBRATE は通常権限。未付与なら E_OS_RESTRICTED（fail-closed）
         if (context.checkSelfPermission(android.Manifest.permission.VIBRATE) !=
