@@ -14,6 +14,8 @@ import app.muse.runtime.security.analysis.RuleSet
 import app.muse.runtime.security.analysis.StaticAnalyzer
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -159,7 +161,15 @@ class StaticAnalyzerTest {
             RuleSet.Rules.R021_GLOBAL_ESCAPE,
         )
         assertRejected(
-            analyze(Estree.program(Estree.withStatement(Estree.identifier("obj"), Estree.exprStatement(Estree.literal("x"))))),
+            analyze(
+                Estree.program(
+                    buildJsonObject {
+                        put("type", "WithStatement")
+                        put("object", Estree.identifier("obj"))
+                        put("body", Estree.exprStatement(Estree.literal("x")))
+                    },
+                ),
+            ),
             RuleSet.Rules.R021_GLOBAL_ESCAPE,
         )
     }

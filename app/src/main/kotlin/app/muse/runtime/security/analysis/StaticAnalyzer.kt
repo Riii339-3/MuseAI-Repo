@@ -270,12 +270,7 @@ class StaticAnalyzer(
 
         private fun handleMember(node: JsonObject) {
             val obj = node["object"] as? JsonObject ?: return
-            val computed = node["computed"]?.let { (it as? JsonPrimitive)?.booleanOrNull } ?: false
-            if (obj.isIdentifier("Muse") && computed) {
-                findings.computedMuseAccess = true
-            }
-            // `Muse['a11y']` のように computed でないフラグでも Literal プロパティは動的アクセス
-            if (obj.isIdentifier("Muse") && (node["property"] as? JsonObject)?.string("type") == "Literal") {
+            if (obj.isIdentifier("Muse") && node.isDynamicProperty()) {
                 findings.computedMuseAccess = true
             }
             // Object.getPrototypeOf(...) 等（R021）
@@ -372,6 +367,14 @@ class StaticAnalyzer(
          * ESTree では `property` は Identifier / Literal / PrivateIdentifier のノードであり、
          * プリミティブではない（acorn の出力に合わせる）。
          */
+        /** `Muse[...]` / `Muse['x']` のような動的アクセスか。 */
+        private fun JsonObject.isDynamicProperty(): Boolean {
+            val computed = (this["computed"] as? JsonPrimitive)?.booleanOrNull ?: false
+            if (computed) return true
+            val property = this["property"]
+            return property is JsonObject && property.string("type") == "Literal"
+        }
+
         private fun JsonObject.memberName(): String? {
             val property = this["property"] ?: return null
             if (property is JsonPrimitive) return property.contentOrNull
