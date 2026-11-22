@@ -114,6 +114,12 @@ object DeviceApi {
     }
 
     private fun vibrate(context: Context, ms: Long) {
+        // 設計書 §1.4 の VIBRATE は通常権限。未付与なら E_OS_RESTRICTED（fail-closed）
+        if (context.checkSelfPermission(android.Manifest.permission.VIBRATE) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            throw MuseError.osRestricted("VIBRATE permission is not granted")
+        }
         val vibrator = if (android.os.Build.VERSION.SDK_INT >= 31) {
             (context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager)?.defaultVibrator
         } else {
