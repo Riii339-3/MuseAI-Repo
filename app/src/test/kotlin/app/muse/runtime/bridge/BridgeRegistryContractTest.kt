@@ -11,16 +11,23 @@ import app.muse.runtime.analysis.TestTierTable
 import app.muse.runtime.core.Tier
 import app.muse.runtime.core.registry.ApiIdTable
 import app.muse.runtime.core.registry.DefaultBridgeRegistry
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
-import kotlin.test.assertNotNull
-import kotlin.test.assertNull
-import kotlin.test.assertTrue
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.function.ThrowingRunnable
+import org.junit.Assert.assertTrue
+import org.junit.Test
 
 class BridgeRegistryContractTest {
 
     private val registry: DefaultBridgeRegistry get() = TestApiCatalog.registry()
+
+    /** 例外とメッセージを検証する（JUnit 4.13 の assertThrows では型のみのため自前で包む）。 */
+    private fun assertFailsWithMessage(block: () -> Unit): String {
+        val error = assertThrows(IllegalStateException::class.java, ThrowingRunnable { block() })
+        return error.message.orEmpty()
+    }
 
     @Test
     fun declaredTableMatchesDesignCopyInTests() {
@@ -62,7 +69,7 @@ class BridgeRegistryContractTest {
         assertNull(registry.tierOf("evil.run"))
         assertNull(registry.find("a11y.destroyAll"))
         assertNotNull(registry.find("a11y.click"))
-        assertFailsWith<IllegalArgumentException> {
+        assertThrows(IllegalArgumentException::class.java, ThrowingRunnable {
             // 形式違反の api_id は ApiDescriptor の生成時点で拒否される（INV-2）
             ApiDescriptor(
                 apiId = "A11y.Click",
@@ -73,7 +80,7 @@ class BridgeRegistryContractTest {
                 androidPermissions = emptySet(),
                 handler = { _, _ -> null },
             )
-        }
+        })
     }
 
     @Test
@@ -92,8 +99,8 @@ class BridgeRegistryContractTest {
                     handler = { _, _ -> null },
                 )
             }
-        val error = assertFailsWith<IllegalStateException> { DefaultBridgeRegistry(descriptors) }
-        assertTrue(error.message!!.contains("http.post"), error.message)
+        val message = assertFailsWithMessage { DefaultBridgeRegistry(descriptors) }
+        assertTrue(message, message.contains("http.post"))
     }
 
     @Test
@@ -109,8 +116,8 @@ class BridgeRegistryContractTest {
                 handler = { _, _ -> null },
             )
         }
-        val error = assertFailsWith<IllegalStateException> { DefaultBridgeRegistry(descriptors) }
-        assertTrue(error.message!!.contains("a11y.click"), error.message)
+        val message = assertFailsWithMessage { DefaultBridgeRegistry(descriptors) }
+        assertTrue(message, message.contains("a11y.click"))
     }
 
     @Test

@@ -7,16 +7,21 @@ package app.muse.runtime
 import app.muse.runtime.core.Tier
 import app.muse.runtime.security.ApprovedPermissionGate
 import app.muse.runtime.security.GateDecision
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertIs
-import kotlin.test.assertTrue
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
 
 class PermissionGateTest {
 
     private val now = 1_700_000_000_000L
 
     private fun clock() = now
+
+    /** 型を検証しつつキャストする（JUnit には kotlin.test.assertIs が無いため）。 */
+    private inline fun <reified T> assertIs(value: Any?, message: String? = null): T {
+        assertTrue(message ?: "unexpected type: ${value?.javaClass}", value is T)
+        return value as T
+    }
 
     @Test
     fun approvedApiIsAllowed() {
@@ -39,9 +44,9 @@ class PermissionGateTest {
             clock = ::clock,
         )
         val decision = gate.check("kv.set", Tier.SAFE)
-        assertIs<GateDecision.Denied>(decision)
-        assertEquals(GateDecision.DenyReason.NOT_APPROVED, decision.reason)
-        assertEquals("kv.set", decision.apiId)
+        val denied = assertIs<GateDecision.Denied>(decision)
+        assertEquals(GateDecision.DenyReason.NOT_APPROVED, denied.reason)
+        assertEquals("kv.set", denied.apiId)
     }
 
     @Test
@@ -54,8 +59,8 @@ class PermissionGateTest {
             clock = ::clock,
         )
         val decision = gate.check("audio.setVolume", Tier.ELEVATED)
-        assertIs<GateDecision.Denied>(decision)
-        assertEquals(GateDecision.DenyReason.NOT_APPROVED, decision.reason)
+        val denied = assertIs<GateDecision.Denied>(decision)
+        assertEquals(GateDecision.DenyReason.NOT_APPROVED, denied.reason)
     }
 
     @Test
@@ -67,8 +72,8 @@ class PermissionGateTest {
             clock = ::clock,
         )
         val decision = gate.check("kv.get", Tier.SAFE)
-        assertIs<GateDecision.Denied>(decision)
-        assertEquals(GateDecision.DenyReason.MISSING_APPROVAL, decision.reason)
+        val denied = assertIs<GateDecision.Denied>(decision)
+        assertEquals(GateDecision.DenyReason.MISSING_APPROVAL, denied.reason)
     }
 
     @Test
@@ -80,8 +85,8 @@ class PermissionGateTest {
             clock = ::clock,
         )
         val decision = gate.check("a11y.readScreen", Tier.CRITICAL)
-        assertIs<GateDecision.Denied>(decision)
-        assertEquals(GateDecision.DenyReason.EXPIRED, decision.reason)
+        val denied = assertIs<GateDecision.Denied>(decision)
+        assertEquals(GateDecision.DenyReason.EXPIRED, denied.reason)
     }
 
     @Test
@@ -116,8 +121,7 @@ class PermissionGateTest {
             clock = ::clock,
         )
         assertEquals(GateDecision.Allowed, gate.checkTrigger("APP_FOREGROUND"))
-        val denied = gate.checkTrigger("ON_BOOT")
-        assertIs<GateDecision.Denied>(denied)
+        val denied = assertIs<GateDecision.Denied>(gate.checkTrigger("ON_BOOT"))
         assertEquals(GateDecision.DenyReason.TRIGGER_NOT_APPROVED, denied.reason)
         assertTrue(denied.apiId.startsWith("trigger:"))
     }

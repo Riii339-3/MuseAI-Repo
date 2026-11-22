@@ -4,11 +4,10 @@ package app.muse.runtime
 
 import app.muse.runtime.security.NetworkPolicy
 import java.net.InetAddress
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertIs
-import kotlin.test.assertTrue
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
 
 class NetworkPolicyTest {
 
@@ -16,39 +15,40 @@ class NetworkPolicyTest {
 
     private fun check(url: String, allow: Collection<String> = allowlist) = NetworkPolicy.checkUrl(url, allow)
 
+    /** 型を検証しつつキャストする（JUnit には kotlin.test.assertIs が無いため）。 */
+    private inline fun <reified T> assertIs(value: Any?, message: String? = null): T {
+        assertTrue(message ?: "unexpected type: ${value?.javaClass}", value is T)
+        return value as T
+    }
+
     @Test
     fun httpsOnAllowlistedHostIsAllowed() {
-        val decision = check("https://api.example.com/v1/items?q=1")
-        assertIs<NetworkPolicy.Decision.Allow>(decision)
+        val decision = assertIs<NetworkPolicy.Decision.Allow>(check("https://api.example.com/v1/items?q=1"))
         assertEquals("api.example.com", decision.host)
         assertEquals(443, decision.port)
     }
 
     @Test
     fun httpIsRejected() {
-        val decision = check("http://api.example.com/v1")
-        assertIs<NetworkPolicy.Decision.Deny>(decision)
+        val decision = assertIs<NetworkPolicy.Decision.Deny>(check("http://api.example.com/v1"))
         assertEquals("E_INVALID_ARG", decision.errorCode)
     }
 
     @Test
     fun nonDefaultPortIsRejected() {
-        val decision = check("https://api.example.com:8443/v1")
-        assertIs<NetworkPolicy.Decision.Deny>(decision)
+        val decision = assertIs<NetworkPolicy.Decision.Deny>(check("https://api.example.com:8443/v1"))
         assertEquals("E_INVALID_ARG", decision.errorCode)
     }
 
     @Test
     fun userInfoIsRejected() {
-        val decision = check("https://user:pass@api.example.com/v1")
-        assertIs<NetworkPolicy.Decision.Deny>(decision)
+        val decision = assertIs<NetworkPolicy.Decision.Deny>(check("https://user:pass@api.example.com/v1"))
         assertEquals("E_INVALID_ARG", decision.errorCode)
     }
 
     @Test
     fun hostOutsideAllowlistIsRejected() {
-        val decision = check("https://evil.test/v1")
-        assertIs<NetworkPolicy.Decision.Deny>(decision)
+        val decision = assertIs<NetworkPolicy.Decision.Deny>(check("https://evil.test/v1"))
         assertEquals("E_PERMISSION_DENIED", decision.errorCode)
     }
 
@@ -73,8 +73,10 @@ class NetworkPolicyTest {
             "169.254.169.254" to "https://169.254.169.254/latest/meta-data/",
         ).forEach { (host, url) ->
             // allowlist に IP を入れてしまっても、解決後 IP の検証で止まる（多層防御）
-            val decision = NetworkPolicy.checkUrl(url, setOf(host))
-            assertIs<NetworkPolicy.Decision.Allow>(decision, "url should parse: $url")
+            val decision = assertIs<NetworkPolicy.Decision.Allow>(
+                NetworkPolicy.checkUrl(url, setOf(host)),
+                "url should parse: $url",
+            )
             val address = InetAddress.getByName(decision.host!!)
             assertTrue(NetworkPolicy.isForbiddenAddress(address), "expected forbidden address for $host")
             assertIs<NetworkPolicy.Decision.Deny>(NetworkPolicy.checkResolvedAddresses(listOf(address)))
@@ -114,31 +116,28 @@ class NetworkPolicyTest {
             InetAddress.getByName("93.184.216.34"),
             InetAddress.getByName("127.0.0.1"),
         )
-        val decision = NetworkPolicy.checkResolvedAddresses(mixed)
-        assertIs<NetworkPolicy.Decision.Deny>(decision)
+        val decision = assertIs<NetworkPolicy.Decision.Deny>(NetworkPolicy.checkResolvedAddresses(mixed))
         assertEquals("E_PERMISSION_DENIED", decision.errorCode)
     }
 
     @Test
     fun publicOnlyAddressesAreAllowed() {
-        val decision = NetworkPolicy.checkResolvedAddresses(listOf(InetAddress.getByName("93.184.216.34")))
-        assertIs<NetworkPolicy.Decision.Allow>(decision)
+        assertIs<NetworkPolicy.Decision.Allow>(
+            NetworkPolicy.checkResolvedAddresses(listOf(InetAddress.getByName("93.184.216.34"))),
+        )
     }
 
     @Test
     fun emptyResolutionIsRejected() {
-        val decision = NetworkPolicy.checkResolvedAddresses(emptyList())
-        assertIs<NetworkPolicy.Decision.Deny>(decision)
+        val decision = assertIs<NetworkPolicy.Decision.Deny>(NetworkPolicy.checkResolvedAddresses(emptyList()))
         assertEquals("E_UNAVAILABLE", decision.errorCode)
     }
 
     @Test
     fun redirectOutsideAllowlistIsRejected() {
         // 設計書 §3.5-3: 各ホップで 1・2 を再検証
-        val first = NetworkPolicy.checkUrl("https://api.example.com/short", allowlist)
-        assertIs<NetworkPolicy.Decision.Allow>(first)
-        val hop = NetworkPolicy.checkRedirect("https://evil.test/landing", allowlist)
-        assertIs<NetworkPolicy.Decision.Deny>(hop)
+        assertIs<NetworkPolicy.Decision.Allow>(NetworkPolicy.checkUrl("https://api.example.com/short", allowlist))
+        val hop = assertIs<NetworkPolicy.Decision.Deny>(NetworkPolicy.checkRedirect("https://evil.test/landing", allowlist))
         assertEquals("E_PERMISSION_DENIED", hop.errorCode)
         // allowlist 内なら通る
         assertIs<NetworkPolicy.Decision.Allow>(NetworkPolicy.checkRedirect("https://a.example.org/ok", allowlist))
