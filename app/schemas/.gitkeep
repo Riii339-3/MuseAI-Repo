@@ -1,0 +1,3 @@
+Room の exportSchema=true により、ビルド時に app/schemas/<version>.json が生成されます。
+このディレクトリが存在しないと KSP が出力先を作れずに失敗するため、gitkeep でシードします。
+生成された JSON はコミット対象です（スキーマ差分のレビュー用）。
