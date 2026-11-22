@@ -1,0 +1,168 @@
+# Muse Runtime — 署名済み APK ビルド（設計書 §1.6 + 追加要件 a〜e）
+#
+# 追加要件への対応:
+#  (a) acorn.js の SHA-256 を VENDOR_HASHES.txt と照合し、不一致で失敗
+#  (b) ユニットテストと lint の失敗でビルド失敗（abortOnError=true, ステップ失敗で中断）
+#  (c) APK・テストレポート・lint レポートを artifact として保存（失敗時も保存）
+#  (d) permissions は contents: read のみ。Secrets の値をログに出さない
+#  (e) サードパーティ Action はすべてコミット SHA で固定
+#
+# 署名（設計書 §1.6）:
+#  Secrets: KEYSTORE_BASE64 / KEYSTORE_PASSWORD / KEY_ALIAS / KEY_PASSWORD
+#  Secrets 未登録の場合は release を debug 署名でビルドし、警告を残す
+#  （ユーザー合意済みの暫定動作。Secrets 登録後は自動的に本番署名へ切り替わる）。
+#  署名鍵は一度作ったら変えない（更新インストール時の署名一致と Keystore 鍵の整合のため）。
+
+name: build-apk
+
+on:
+  push:
+    branches:
+      - main
+      # 作業ブランチでの検証を許可する（main 以外は無視してよい場合は削除可能）
+      - "arena/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: test / lint / assembleRelease
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      # --- (e) サードパーティ Action はコミット SHA 固定 -------------------------
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Set up JDK 17 (Temurin)
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle (cache)
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+      # --- (a) vendored acorn.js の完全性検証 --------------------------------
+      - name: Verify vendored acorn.js integrity
+        working-directory: app/src/main/assets/analyzer
+        run: |
+          set -eu
+          if [ ! -f VENDOR_HASHES.txt ]; then
+            echo "::error::VENDOR_HASHES.txt が見つかりません"
+            exit 1
+          fi
+          # VENDOR_HASHES.txt は "<sha256>  <path>" 形式。比較はパスをファイル名に正規化して行う。
+          expected="$(awk '{print $1}' VENDOR_HASHES.txt | head -n1)"
+          actual="$(sha256sum acorn.js | awk '{print $1}')"
+          if [ "$expected" != "$actual" ]; then
+            echo "::error::acorn.js の SHA-256 が VENDOR_HASHES.txt と一致しません"
+            echo "expected=$expected"
+            echo "actual  =$actual"
+            exit 1
+          fi
+          echo "acorn.js SHA-256 OK: $actual"
+
+      # --- 署名鍵の復元（Secrets がある場合のみ） ------------------------------
+      - name: Restore signing keystore
+        id: keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          set -eu
+          if [ -z "${KEYSTORE_BASE64:-}" ]; then
+            echo "::warning::KEYSTORE_BASE64 が未登録のため、release APK は debug 署名でビルドします。"
+            echo "has_keystore=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # 値をログに出さないこと（(d)）。base64 -d のみ実行する。
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/muse-release.jks"
+          if [ ! -s "$RUNNER_TEMP/muse-release.jks" ]; then
+            echo "::error::keystore の復元に失敗しました"
+            exit 1
+          fi
+          echo "has_keystore=true" >> "$GITHUB_OUTPUT"
+
+      # --- テスト・lint・release ビルド --------------------------------------
+      - name: Unit tests, lint, assembleRelease
+        env:
+          # versionCode は run_number、versionName はタグ名（無ければ日付）を渡す（§1.6）
+          MUSE_VERSION_CODE: ${{ github.run_number }}
+          MUSE_VERSION_NAME: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+          MUSE_KEYSTORE_PATH: ${{ steps.keystore.outputs.has_keystore == 'true' && format('{0}/muse-release.jks', runner.temp) || '' }}
+          MUSE_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          MUSE_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          MUSE_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -eu
+          if [ -n "${MUSE_VERSION_NAME:-}" ]; then
+            export MUSE_VERSION_NAME
+          else
+            export MUSE_VERSION_NAME="$(date -u +%Y.%m.%d)-${GITHUB_RUN_NUMBER}"
+          fi
+          ./gradlew testDebugUnitTest lintDebug assembleRelease \
+            --no-daemon --stacktrace --warning-mode=summary
+
+      # --- (c) artifact 保存（失敗時も保存） ----------------------------------
+      - name: Upload APK
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: muse-runtime-apk
+          path: |
+            app/build/outputs/apk/release/*.apk
+            app/build/outputs/apk/debug/*.apk
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: muse-runtime-test-reports
+          path: |
+            app/build/reports/tests/**
+            app/build/test-results/**
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload lint reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: muse-runtime-lint-reports
+          path: |
+            app/build/reports/lint-results-*.html
+            app/build/reports/lint-results-*.xml
+            app/build/reports/lint-results-*.txt
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload Room schemas
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: muse-runtime-room-schemas
+          path: app/schemas/**
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### Muse Runtime build"
+            echo "- keystore: ${{ steps.keystore.outputs.has_keystore }}"
+            echo "- ref: ${GITHUB_REF}"
+            echo "- sha: ${GITHUB_SHA}"
+          } >> "$GITHUB_STEP_SUMMARY"

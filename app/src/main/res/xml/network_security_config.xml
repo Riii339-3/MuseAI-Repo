@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Muse Runtime ネットワークセキュリティ設定（設計書 §1.4「共通」: cleartext 禁止 / INV-10）
+  - cleartextTrafficPermitted="false": http を全ドメインで禁止（https 限定を OS 層でも強制）
+  - ユーザー CA を信頼しない: 端末の証明書ストアへの注入による傍受を防ぐ
+  - ピンニングは行わない: GAS は 302 で googleusercontent.com へリダイレクトし、
+    証明書は Google 管理で回転するため、静的分類のピンは運用上破綻しやすい。
+    allowlist とリダイレクト再検証は NetworkPolicy（P2）側で実施する。
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

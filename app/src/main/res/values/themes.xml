@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ASSUMPTION: Compose の Material3 が実体のスタイルを持つため、XML テーマは
+  起動時のちらつきを避ける最小のベーステーマだけを定義する（P6 で theme/ に統合）。
+-->
+<resources>
+    <style name="Theme.MuseRuntime" parent="android:Theme.Material.NoActionBar">
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+</resources>

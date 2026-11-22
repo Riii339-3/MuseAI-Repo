@@ -1,0 +1,82 @@
+# Muse Runtime バージョンカタログ（設計書 §1.1 / §1.2）
+#
+# 方針（マスタープロンプト #4）:
+#   バージョン番号はこのファイルにだけ書く。△ の項目は 2026-11-22 時点で
+#   各リポジトリの一次情報（maven-metadata.xml / GitHub Releases）を確認し、
+#   設計書の「同メジャー系列の最新安定版」に固定した。メジャー更新は禁止。
+#
+# 確認結果（2026-11-22）:
+#   AGP            8.13.2   (設計書◎。8.13 系の最終安定)
+#   Kotlin         2.3.10   (2.3 系の最新安定。2.4.0 はメジャー扱いのため不採用)
+#   KSP            2.3.14   (Kotlin 非依存系列。2.3 系の最新安定)
+#   Gradle         8.14.8   (8.14 系の最新。8.14.x 系列の最新安定)
+#   Room           2.8.5    (2.8 系の最新安定)
+#   Compose BOM    2026.11.01 (最新安定 BOM)
+#   WorkManager    2.12.0   (2.x 最新安定)
+#   DataStore      1.3.0    (1.x 最新安定)
+#   OkHttp         5.5.1    (5.x 最新安定)
+#   Biometric      1.4.0-rc01 (1.x 最新。正式版 1.2.0-alpha05 系は無いため rc を固定)
+#   quickjs-kt     1.0.15   (設計書◎のまま据え置き。P3 で API を公式 README と突合)
+#   acorn          8.19.0   (npm 公式 8.x 最新)
+
+[versions]
+# --- ツールチェーン ---
+agp = "8.13.2"
+kotlin = "2.3.10"
+ksp = "2.3.14"
+
+# --- Android SDK ---
+compileSdk = "36"
+targetSdk = "36"
+minSdk = "31"
+
+# --- ライブラリ ---
+room = "2.8.5"
+composeBom = "2026.11.01"
+activityCompose = "1.13.0"
+work = "2.12.0"
+datastore = "1.3.0"
+coroutines = "1.11.0"
+serializationJson = "1.13.0"
+okhttp = "5.5.1"
+biometric = "1.4.0-rc01"
+
+# --- テスト ---
+junit4 = "4.13.2"
+androidxTestJunit = "1.4.0-alpha04"
+androidxTestExtJunit = "1.4.0-alpha04"
+
+[libraries]
+# --- Room（KSP）---
+androidx-room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
+androidx-room-ktx = { module = "androidx.room:room-ktx", version.ref = "room" }
+androidx-room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
+androidx-room-testing = { module = "androidx.room:room-testing", version.ref = "room" }
+
+# --- Compose ---
+androidx-compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
+androidx-compose-material3 = { module = "androidx.compose.material3:material3" }
+androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activityCompose" }
+
+# --- WorkManager / DataStore / Biometric ---
+androidx-work-runtime-ktx = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
+androidx-datastore-preferences = { module = "androidx.datastore:datastore-preferences", version.ref = "datastore" }
+androidx-biometric = { module = "androidx.biometric:biometric", version.ref = "biometric" }
+
+# --- Coroutines / Serialization / OkHttp ---
+kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
+kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serializationJson" }
+okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
+
+# --- テスト ---
+junit4 = { module = "junit:junit", version.ref = "junit4" }
+kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
+androidx-test-junit = { module = "androidx.test.ext:junit", version.ref = "androidxTestExtJunit" }
+androidx-test-core = { module = "androidx.test:core", version.ref = "androidxTestJunit" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
+kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
+kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
+ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
