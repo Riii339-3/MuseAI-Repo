@@ -57,7 +57,7 @@ class IntegrityVerifierTest {
         status: ScriptStatus = ScriptStatus.ACTIVE,
         clock: () -> Long = { 1_000L },
     ): Pair<ScriptRevisionEntity, ScriptEntryEntity> {
-        val hash = approvedHashOverride ?: HashService.bundleSha256Hex(bundle(codeText))
+        val hash = HashService.bundleSha256Hex(bundle(codeText))
         val approvedAt = 500L
         val payload = ApprovalMacPayload.build(
             entryId = entryId,
@@ -85,7 +85,7 @@ class IntegrityVerifierTest {
             approvalKind = ScriptRevisionEntity.APPROVAL_KIND_USER_BIOMETRIC,
             approvedTier = 1,
             approvedPermissionsJson = "[\"log.info\"]",
-            approvedBundleSha256 = HashService.bundleSha256Hex(bundle()),
+            approvedBundleSha256 = approvedHashOverride ?: HashService.bundleSha256Hex(bundle()),
             approvedMac = macBase64,
             approvedAt = approvedAt,
             approvalExpiresAt = expiresAt,

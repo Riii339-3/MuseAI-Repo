@@ -274,6 +274,10 @@ class StaticAnalyzer(
             if (obj.isIdentifier("Muse") && computed) {
                 findings.computedMuseAccess = true
             }
+            // `Muse['a11y']` のように computed でないフラグでも Literal プロパティは動的アクセス
+            if (obj.isIdentifier("Muse") && (node["property"] as? JsonObject)?.string("type") == "Literal") {
+                findings.computedMuseAccess = true
+            }
             // Object.getPrototypeOf(...) 等（R021）
             memberPath(node)?.let { path ->
                 if (path in RuleSet.FORBIDDEN_GLOBALS) findings.globalEscape += path
@@ -334,7 +338,7 @@ class StaticAnalyzer(
             val obj = node["object"] as? JsonObject ?: return null
             val computed = node["computed"]?.let { (it as? JsonPrimitive)?.booleanOrNull } ?: false
             if (computed) return null
-            val propName = node.memberName() ?: return null
+            val propName = node.staticMemberName() ?: return null
             return when (obj.string("type")) {
                 "Identifier" -> obj.string("name")?.let { "$it.$propName" }
                 "MemberExpression" -> memberPath(obj)?.let { "$it.$propName" }
@@ -343,8 +347,41 @@ class StaticAnalyzer(
             }
         }
 
-        private fun JsonObject.memberName(): String? =
-            (this["property"] as? JsonPrimitive)?.contentOrNull
+        /**
+         * 静的に解決できる文字列メンバー名（api_id 検出・禁止グローバル判定用）。
+         *
+         * 数値リテラル（`arr[0]`）は権限名になり得ないため null を返す。
+         */
+        private fun JsonObject.staticMemberName(): String? {
+            val property = this["property"] ?: return null
+            if (property is JsonPrimitive) return property.contentOrNull?.takeIf { property.isString }
+            if (property !is JsonObject) return null
+            return when (property.string("type")) {
+                "Identifier", "PrivateIdentifier" -> property.string("name")
+                "Literal" -> {
+                    val primitive = property["value"] as? JsonPrimitive ?: return null
+                    if (primitive.isString) primitive.contentOrNull else null
+                }
+                else -> null
+            }
+        }
+
+        /**
+         * MemberExpression のプロパティ名を取り出す。
+         *
+         * ESTree では `property` は Identifier / Literal / PrivateIdentifier のノードであり、
+         * プリミティブではない（acorn の出力に合わせる）。
+         */
+        private fun JsonObject.memberName(): String? {
+            val property = this["property"] ?: return null
+            if (property is JsonPrimitive) return property.contentOrNull
+            if (property !is JsonObject) return null
+            return when (property.string("type")) {
+                "Identifier", "PrivateIdentifier" -> property.string("name")
+                "Literal" -> (property["value"] as? JsonPrimitive)?.contentOrNull
+                else -> null
+            }
+        }
 
         private fun JsonObject.isIdentifier(name: String): Boolean =
             string("type") == "Identifier" && string("name") == name
