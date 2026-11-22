@@ -85,15 +85,21 @@ class StaticAnalyzerTest {
     }
 
     @Test
-    fun `R022 Museへのcomputed accessは拒否`() {
+    fun `R022 Museへの文字列computed accessは拒否`() {
         val bracket = Estree.program(
             Estree.exprStatement(
                 Estree.call(Estree.member(Estree.member(Estree.identifier("Muse"), "a11y", computed = true), "click")),
             ),
         )
         assertRejected(analyze(bracket), RuleSet.Rules.R022_COMPUTED_MEMBER)
+    }
 
-        val numeric = Estree.program(Estree.exprStatement(Estree.member(Estree.member(Estree.identifier("Muse"), "kv"), "0", computed = true)))
+    @Test
+    fun `R022 Museへの数値computed accessは拒否`() {
+        // `Muse.kv[0]` は Muse 直下の数値インデックス。Muse への動的アクセスとして拒否する。
+        val numeric = Estree.program(
+            Estree.exprStatement(Estree.member(Estree.member(Estree.identifier("Muse"), "kv"), "0", computed = true)),
+        )
         assertRejected(analyze(numeric), RuleSet.Rules.R022_COMPUTED_MEMBER)
     }
 
@@ -141,25 +147,31 @@ class StaticAnalyzerTest {
     }
 
     @Test
-    fun `R021 グローバル脱出は拒否`() {
+    fun `R021 globalThis_window_selfは拒否`() {
         assertRejected(analyze(Estree.program(Estree.exprStatement(Estree.member(Estree.identifier("globalThis"), "x")))), RuleSet.Rules.R021_GLOBAL_ESCAPE)
         assertRejected(analyze(Estree.program(Estree.exprStatement(Estree.call(Estree.member(Estree.identifier("window"), "alert"))))), RuleSet.Rules.R021_GLOBAL_ESCAPE)
         assertRejected(analyze(Estree.program(Estree.exprStatement(Estree.call(Estree.member(Estree.identifier("self"), "postMessage"))))), RuleSet.Rules.R021_GLOBAL_ESCAPE)
+    }
+
+    @Test
+    fun `R021 Reflect_Proxy_protoは拒否`() {
         assertRejected(analyze(Estree.program(Estree.exprStatement(Estree.call(Estree.member(Estree.identifier("Reflect"), "ownKeys"))))), RuleSet.Rules.R021_GLOBAL_ESCAPE)
         assertRejected(analyze(Estree.program(Estree.exprStatement(Estree.new(Estree.identifier("Proxy"))))), RuleSet.Rules.R021_GLOBAL_ESCAPE)
         assertRejected(analyze(Estree.program(Estree.exprStatement(Estree.member(Estree.identifier("__proto__"), "x")))), RuleSet.Rules.R021_GLOBAL_ESCAPE)
-        assertRejected(
-            analyze(Estree.program(Estree.exprStatement(Estree.call(Estree.member(Estree.identifier("Object"), "getPrototypeOf"))))),
-            RuleSet.Rules.R021_GLOBAL_ESCAPE,
-        )
-        assertRejected(
-            analyze(Estree.program(Estree.exprStatement(Estree.call(Estree.member(Estree.identifier("Object"), "setPrototypeOf"))))),
-            RuleSet.Rules.R021_GLOBAL_ESCAPE,
-        )
-        assertRejected(
-            analyze(Estree.program(Estree.exprStatement(Estree.call(Estree.member(Estree.identifier("Object"), "defineProperty"))))),
-            RuleSet.Rules.R021_GLOBAL_ESCAPE,
-        )
+    }
+
+    @Test
+    fun `R021 Objectのプロトタイプ操作は拒否`() {
+        listOf("getPrototypeOf", "setPrototypeOf", "defineProperty").forEach { name ->
+            assertRejected(
+                analyze(Estree.program(Estree.exprStatement(Estree.call(Estree.member(Estree.identifier("Object"), name))))),
+                RuleSet.Rules.R021_GLOBAL_ESCAPE,
+            )
+        }
+    }
+
+    @Test
+    fun `R021 with文は拒否`() {
         assertRejected(
             analyze(
                 Estree.program(
