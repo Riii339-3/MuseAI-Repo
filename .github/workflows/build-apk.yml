@@ -149,6 +149,32 @@ jobs:
           echo "--- tail ---"
           tail -n 30 "$LOG"
 
+      # --- 失敗時: 失敗したテスト名とメッセージをアノテーション化 ------------------
+      - name: Surface failing tests as annotations
+        if: failure()
+        run: |
+          set -uo pipefail
+          shopt -s nullglob
+          files=(app/build/test-results/testDebugUnitTest/*.xml)
+          if [ ${#files[@]} -eq 0 ]; then echo "no test results"; exit 0; fi
+          python3 - "${files[@]}" <<'PYEOF' || true
+          import sys, xml.etree.ElementTree as ET
+          lines = []
+          for path in sys.argv[1:]:
+              try:
+                  root = ET.parse(path).getroot()
+              except Exception:
+                  continue
+              for case in root.iter("testcase"):
+                  for bad in list(case.findall("failure")) + list(case.findall("error")):
+                      msg = (bad.get("message") or "").replace("\n", " ")[:400]
+                      lines.append(f"{case.get('classname')}#{case.get('name')}: {msg}")
+          for i in range(0, len(lines), 3):
+              payload = " || ".join(lines[i:i+3]).replace("%", "%25")
+              print(f"::error::{payload[:6000]}")
+          print(f"== {len(lines)} failing tests ==")
+          PYEOF
+
       - name: Upload gradle build log
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
