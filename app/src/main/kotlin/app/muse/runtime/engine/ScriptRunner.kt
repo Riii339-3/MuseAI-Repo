@@ -167,22 +167,26 @@ class ScriptRunner(
         val rateLimiter = RateLimiter(clock)
 
         var result: ExecutionResult
-        var sandbox: SandboxFactory.Sandbox? = null
         try {
-            sandbox = factory.create(ctx = ctx, gate = gate, rateLimiter = rateLimiter)
             val code = verified.codeUtf8.toString(Charsets.UTF_8)
-            result = when (val outcome = sandbox.evaluate(code)) {
-                SandboxFactory.SandboxResult.Completed -> ExecutionResult(
-                    outcome = ExecutionLogEntity.Outcome.SUCCESS,
-                    bridgeCallCount = ctx.bridgeCallCount,
-                )
-                SandboxFactory.SandboxResult.TimedOut -> ExecutionResult(
-                    outcome = ExecutionLogEntity.Outcome.TIMEOUT,
-                    errorCode = MuseError.E_TIMEOUT,
-                    message = "execution timed out",
-                    bridgeCallCount = ctx.bridgeCallCount,
-                )
-                is SandboxFactory.SandboxResult.Failed -> toScriptError(outcome.error, ctx.bridgeCallCount)
+            val sandbox = factory.create(ctx = ctx, gate = gate, rateLimiter = rateLimiter)
+            // 設計書 §3.1: 実行ごとに必ず破棄する（生成直後に必ず dispose する）
+            result = try {
+                when (val outcome = sandbox.evaluate(code)) {
+                    SandboxFactory.SandboxResult.Completed -> ExecutionResult(
+                        outcome = ExecutionLogEntity.Outcome.SUCCESS,
+                        bridgeCallCount = ctx.bridgeCallCount,
+                    )
+                    SandboxFactory.SandboxResult.TimedOut -> ExecutionResult(
+                        outcome = ExecutionLogEntity.Outcome.TIMEOUT,
+                        errorCode = MuseError.E_TIMEOUT,
+                        message = "execution timed out",
+                        bridgeCallCount = ctx.bridgeCallCount,
+                    )
+                    is SandboxFactory.SandboxResult.Failed -> toScriptError(outcome.error, ctx.bridgeCallCount)
+                }
+            } finally {
+                sandbox.dispose()
             }
         } catch (e: CancellationException) {
             // 中断（キルスイッチ・タイムアウト）は握り潰さず、finally で Sandbox を破棄して伝播する
@@ -208,7 +212,6 @@ class ScriptRunner(
             )
         } finally {
             // 設計書 §3.1: 実行ごとに必ず破棄
-            sandbox?.dispose()
             rateLimiter.clear()
         }
 

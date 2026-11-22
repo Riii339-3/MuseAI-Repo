@@ -43,9 +43,10 @@ import com.dokar.quickjs.binding.ObjectBindingScope
 import com.dokar.quickjs.binding.asyncFunction
 import com.dokar.quickjs.binding.define
 import com.dokar.quickjs.binding.function
-import com.dokar.quickjs.binding.property
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import java.security.MessageDigest
 
@@ -103,7 +104,6 @@ class SandboxFactory(
             maxStackSize = STACK_SIZE_BYTES
             evaluationTimeoutMillis = ctx.timeoutMillis
         }
-        var sandbox: Sandbox? = null
         try {
             val target = QuickJsBindingTarget(quickJs)
             val installed = installer.install(target, ctx.grantedApiIds, ctx) { descriptor, args ->
@@ -111,13 +111,18 @@ class SandboxFactory(
             }
             target.commit()
             defineConsoleAlias(quickJs, installed)
-            runCatching {
+            try {
                 quickJs.evaluate<Any?>(FREEZE_SCRIPT, filename = "muse-freeze.js", asModule = false)
-            }.getOrElse { throw MuseError.internalError("failed to freeze Muse namespace") }
-            sandbox = Sandbox(quickJs, installed, ctx)
-            return sandbox
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                // deep-freeze に失敗した Muse は注入してはならない（fail-closed: 設計書 §3.1）
+                throw MuseError.internalError("failed to freeze Muse namespace")
+            }
+            return Sandbox(quickJs, installed, ctx)
         } catch (t: Throwable) {
-            sandbox?.dispose() ?: runCatching { quickJs.close() }
+            runCatching { quickJs.close() }
+            if (t is CancellationException) throw t
             throw MuseError.fromThrowable(t)
         }
     }
@@ -276,12 +281,19 @@ class SandboxFactory(
             }
         }
 
-        /** [BoundFunction] を DSL へ写す（SAM 明示でオーバーロードの曖昧さを避ける）。 */
+        /**
+         * [BoundFunction] を DSL へ写す（SAM 明示でオーバーロードの曖昧さを避ける）。
+         *
+         * ASSUMPTION: `isAsync = false` のブリッジ（log.* / time.* / device.* 等）のハンドラは
+         * 中断しない（DB・ネットワーク・delay を呼ばない）契約とし、[runBlocking] で同一スレッド上で
+         * 直接実行する。中断した場合は実行スレッドを塞ぐため、同期 API の実装で suspend を呼ばないこと。
+         * この契約は ApiIdTable の Tier 0 同期 API の実装（LogcatScriptLogSink 等）で守られている。
+         */
         private fun ObjectBindingScope.defineFunctionBinding(fn: BoundFunction) {
             if (fn.isAsync) {
                 asyncFunction(fn.name, AsyncFunctionBinding { args -> fn.invoke(args.toList()) })
             } else {
-                function(fn.name, FunctionBinding { args -> fn.invoke(args.toList()) })
+                function(fn.name, FunctionBinding { args -> runBlocking { fn.invoke(args.toList()) } })
             }
         }
 
@@ -325,23 +337,25 @@ class SandboxFactory(
          * @param code 検証済みのコード（INV-1: この文字列以外を評価しない）
          */
         suspend fun evaluate(code: String): SandboxResult {
-            val outcome = withTimeoutOrNull(ctx.timeoutMillis + SHUTDOWN_GRACE_MILLIS) {
-                runCatching {
+            val result = withTimeoutOrNull(ctx.timeoutMillis + SHUTDOWN_GRACE_MILLIS) {
+                try {
+                    // 設計書 §3.1: スクリプト全文を async 関数本体として実行（トップレベル await 可）。
+                    // 戻り値は無視する。
                     quickJs.evaluate<Any?>(code, filename = "script.js", asModule = false)
+                    SandboxResult.Completed
+                } catch (e: CancellationException) {
+                    // withTimeout による打ち切りは握り潰さず、上の withTimeoutOrNull に判定させる
+                    throw e
+                } catch (e: Throwable) {
+                    SandboxResult.Failed(e)
                 }
             }
-            return when {
-                outcome == null -> {
-                    runCatching { quickJs.interruptEvaluation() }
-                    SandboxResult.TimedOut
-                }
-                outcome.isSuccess -> SandboxResult.Completed
-                else -> {
-                    val error = outcome.exceptionOrNull()
-                    if (error is kotlinx.coroutines.CancellationException) throw error
-                    SandboxResult.Failed(error)
-                }
+            if (result == null) {
+                // ネイティブ側の評価を確実に止める（無限ループ対策）
+                runCatching { quickJs.interruptEvaluation() }
+                return SandboxResult.TimedOut
             }
+            return result
         }
 
         /** 資源の解放（必ず呼ぶ）。二重 close は無視する。 */
