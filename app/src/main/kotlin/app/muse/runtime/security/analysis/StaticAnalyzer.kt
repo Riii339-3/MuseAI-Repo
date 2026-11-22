@@ -269,19 +269,44 @@ class StaticAnalyzer(
         }
 
         private fun handleMember(node: JsonObject) {
-            val obj = node["object"] as? JsonObject ?: return
-            if (obj.isIdentifier("Muse") && node.isDynamicProperty()) {
+            // R022: Muse を根とする任意のメンバー式で、動的プロパティ（computed / 文字列リテラル）を検出する。
+            //      `Muse['a11y']` も `Muse.kv[0]`（根が Muse のチェーン）も同じ規則で拒否する。
+            if (node.isDynamicProperty() && chainRootIs(node, "Muse")) {
                 findings.computedMuseAccess = true
             }
-            // Object.getPrototypeOf(...) 等（R021）
-            memberPath(node)?.let { path ->
-                if (path in RuleSet.FORBIDDEN_GLOBALS) findings.globalEscape += path
+
+            // R021: 禁止グローバルの「根」を検出する（`globalThis` も `globalThis.x` も `Reflect.ownKeys` も）。
+            val root = chainRoot(node)
+            if (root != null && root in RuleSet.FORBIDDEN_GLOBALS) {
+                findings.globalEscape += root
             }
-            // Muse.a.b 形式の権限検出（R010）
-            if (memberPath(node) == null) return
-            val api = museApiId(node)
-            if (api != null) findings.calledApis += api
+            // `Object.getPrototypeOf` 等は 2 段のパスで判定する。
+            val path = memberPath(node)
+            if (path != null && path in RuleSet.FORBIDDEN_GLOBALS) {
+                findings.globalEscape += path
+            }
+
+            // R010: Muse.a.b 形式の権限検出
+            if (path != null) {
+                museApiId(node)?.let { findings.calledApis += it }
+            }
         }
+
+        /** メンバー式チェーンの根の識別子名（`Muse.a.b` → "Muse"）。 */
+        private fun chainRoot(node: JsonObject): String? {
+            var current: JsonObject = node
+            while (true) {
+                val obj = current["object"] as? JsonObject ?: return null
+                when (obj.string("type")) {
+                    "Identifier" -> return obj.string("name")
+                    "MemberExpression" -> current = obj
+                    else -> return null
+                }
+            }
+        }
+
+        /** チェーンの根が指定の識別子か。 */
+        private fun chainRootIs(node: JsonObject, name: String): Boolean = chainRoot(node) == name
 
         private fun handleCall(node: JsonObject) {
             val callee = node["callee"] as? JsonObject ?: return
@@ -293,11 +318,15 @@ class StaticAnalyzer(
                 findings.globalEscape += name
             }
             if (callee.string("type") == "MemberExpression") {
+                chainRoot(callee)?.let { root ->
+                    if (root in RuleSet.FORBIDDEN_GLOBALS) findings.globalEscape += root
+                }
                 memberPath(callee)?.let { path ->
-                    if (path in RuleSet.FORBIDDEN_GLOBALS) findings.globalEscape += "$path()"
+                    if (path in RuleSet.FORBIDDEN_GLOBALS) findings.globalEscape += path
                 }
                 if (callee.memberName() == "constructor") findings.dynamicCode += ".constructor() 経由の関数生成"
             }
+            // `new Proxy(...)` など NewExpression の callee が識別子の場合も検出済み
         }
 
         /**
