@@ -93,10 +93,22 @@ jobs:
           fi
           echo "has_keystore=true" >> "$GITHUB_OUTPUT"
 
-      # --- テスト・lint・release ビルド --------------------------------------
-      - name: Unit tests, lint, assembleRelease
+      # --- テスト・lint ------------------------------------------------------
+      # NOTE: Room の exportSchema は debug/release の KSP が app/schemas を共有するため、
+      #       1 回の Gradle 実行で両方の KSP を走らせるとスキーマ JSON の読み書きが競合する。
+      #       そのためテスト/lint と release ビルドを別の Gradle 実行に分けて直列化する。
+      - name: Unit tests and lint
         env:
-          # versionCode は run_number、versionName はタグ名（無ければ日付）を渡す（§1.6）
+          MUSE_VERSION_CODE: ${{ github.run_number }}
+        run: |
+          set -eu
+          set -o pipefail
+          ./gradlew testDebugUnitTest lintDebug \
+            --no-daemon --no-parallel --stacktrace --warning-mode=summary 2>&1 | tee "${RUNNER_TEMP}/build.log"
+
+      # --- release ビルド ----------------------------------------------------
+      - name: Assemble release
+        env:
           MUSE_VERSION_CODE: ${{ github.run_number }}
           MUSE_VERSION_NAME: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
           MUSE_KEYSTORE_PATH: ${{ steps.keystore.outputs.has_keystore == 'true' && format('{0}/muse-release.jks', runner.temp) || '' }}
@@ -105,15 +117,12 @@ jobs:
           MUSE_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           set -eu
-          if [ -n "${MUSE_VERSION_NAME:-}" ]; then
-            export MUSE_VERSION_NAME
-          else
+          set -o pipefail
+          if [ -z "${MUSE_VERSION_NAME:-}" ]; then
             export MUSE_VERSION_NAME="$(date -u +%Y.%m.%d)-${GITHUB_RUN_NUMBER}"
           fi
-          # 失敗解析のためログを保存する（値は秘匿値を含まない Gradle 出力のみ）
-          set -o pipefail
-          ./gradlew testDebugUnitTest lintDebug assembleRelease \
-            --no-daemon --stacktrace --warning-mode=summary 2>&1 | tee "${RUNNER_TEMP}/build.log"
+          ./gradlew assembleRelease \
+            --no-daemon --no-parallel --stacktrace --warning-mode=summary 2>&1 | tee -a "${RUNNER_TEMP}/build.log"
 
       # --- 失敗時: 重要行を error アノテーションとして API から読める形にする ------
       # GitHub のアノテーションは 1 ジョブ 50 件までなので、12 行ずつ 1 メッセージに束ねる。
