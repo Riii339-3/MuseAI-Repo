@@ -24,6 +24,11 @@ class BridgeRegistryContractTest {
     private val registry: DefaultBridgeRegistry get() = TestApiCatalog.registry()
 
     /** 例外とメッセージを検証する（JUnit 4.13 の assertThrows では型のみのため自前で包む）。 */
+    /** Pair の等価判定（nullable な第1要素も比較できるよう型を明示する）。 */
+    private fun assertPairEquals(expected: Pair<String?, String>, actual: Pair<String?, String>?) {
+        assertEquals(expected, actual)
+    }
+
     private fun assertFailsWithMessage(block: () -> Unit): String {
         val error = assertThrows(IllegalStateException::class.java, ThrowingRunnable { block() })
         return error.message.orEmpty()
@@ -43,7 +48,7 @@ class BridgeRegistryContractTest {
     @Test
     fun everyApiIdHasTheDesignedTier() {
         TestTierTable.all.forEach { (apiId, tier) ->
-            assertEquals(tier, registry.tierOf(apiId), "tier mismatch for $apiId")
+            assertEquals("tier mismatch for $apiId", tier, registry.tierOf(apiId))
         }
     }
 
@@ -51,8 +56,8 @@ class BridgeRegistryContractTest {
     fun everyApiIdMatchesNamingPattern() {
         registry.all().forEach { descriptor ->
             assertTrue(
-                ApiDescriptor.API_ID_PATTERN.matches(descriptor.apiId),
                 "invalid apiId: ${descriptor.apiId}",
+                ApiDescriptor.API_ID_PATTERN.matches(descriptor.apiId),
             )
         }
     }
@@ -141,7 +146,7 @@ class BridgeRegistryContractTest {
                 descriptor.apiId.startsWith("audio.set") -> Tier.ELEVATED
                 else -> Tier.SAFE
             }
-            assertEquals(expected, descriptor.tier, descriptor.apiId)
+            assertEquals(descriptor.apiId, expected, descriptor.tier)
         }
     }
 
@@ -161,16 +166,16 @@ class BridgeRegistryContractTest {
             "MANUAL", "ON_BOOT", "ON_SYNC_DONE", "AT_TIME", "DAILY_AT", "EVERY",
             "BATTERY", "NETWORK_CHANGED", "SCREEN", "CUSTOM_EVENT", "APP_FOREGROUND",
         )
-        types.forEach { type -> assertNotNull(registry.triggerTierOf(type), type) }
+        types.forEach { type -> assertNotNull(type, registry.triggerTierOf(type)) }
         assertEquals(types.toSet(), ApiIdTable.triggerTiers.keys)
     }
 
     @Test
     fun splitApiIdHandlesNestedNames() {
-        assertEquals("a11y" to "click", DefaultBridgeRegistry.splitApiId("a11y.click"))
-        assertEquals("audio" to "getVolume", DefaultBridgeRegistry.splitApiId("audio.getVolume"))
+        assertPairEquals("a11y" to "click", DefaultBridgeRegistry.splitApiId("a11y.click"))
+        assertPairEquals("audio" to "getVolume", DefaultBridgeRegistry.splitApiId("audio.getVolume"))
         // 設計書 §3.3 の `sleep` は Muse 直下
-        assertEquals(null to "sleep", DefaultBridgeRegistry.splitApiId("sleep"))
+        assertPairEquals(null to "sleep", DefaultBridgeRegistry.splitApiId("sleep"))
         assertNull(DefaultBridgeRegistry.splitApiId(".bad"))
         assertNull(DefaultBridgeRegistry.splitApiId("bad."))
     }

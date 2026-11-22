@@ -78,7 +78,7 @@ class NetworkPolicyTest {
                 "url should parse: $url",
             )
             val address = InetAddress.getByName(decision.host!!)
-            assertTrue(NetworkPolicy.isForbiddenAddress(address), "expected forbidden address for $host")
+            assertTrue("expected forbidden address for $host", NetworkPolicy.isForbiddenAddress(address))
             assertIs<NetworkPolicy.Decision.Deny>(NetworkPolicy.checkResolvedAddresses(listOf(address)))
         }
     }
