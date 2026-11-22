@@ -209,7 +209,7 @@ class DefaultIntegrityVerifier(
      */
     private fun extractCodeField(snapshot: RevisionSnapshot): ByteArray {
         val bytes = snapshot.bundle.toBytes()
-        val codeStart = CanonicalBundle.headerSize(snapshot.entryId)
+        val codeStart = CanonicalBundle.headerSize(app.muse.runtime.core.EntryId.parse(snapshot.entryId))
         // code の長さ接頭辞（uint64 BE）
         var codeLength = 0L
         for (i in 0 until 8) {

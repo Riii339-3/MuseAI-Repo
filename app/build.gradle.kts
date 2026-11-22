@@ -117,6 +117,9 @@ dependencies {
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.biometric)
 
+    // JS エンジン（設計書 §1.2 ◎ 1.0.15）
+    implementation(libs.quickjs.kt)
+
     // 非同期・JSON・HTTP
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)

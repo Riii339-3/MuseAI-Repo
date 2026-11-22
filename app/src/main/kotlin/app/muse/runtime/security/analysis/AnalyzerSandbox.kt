@@ -93,7 +93,7 @@ class QuickJsAnalyzerSandbox(
     override suspend fun parseToAstJson(code: String): Result<String> {
         val quickJs = newEngine()
         return try {
-            withTimeout(TIMEOUT_MILLIS) {
+            val ast = withTimeout(TIMEOUT_MILLIS) {
                 var captured: String? = null
                 quickJs.function("__muse_capture_ast") { args ->
                     captured = args.firstOrNull() as? String
@@ -104,7 +104,11 @@ class QuickJsAnalyzerSandbox(
                     ASTRunner.build(code),
                     filename = "analyze.js",
                 )
-                val ast = captured ?: return Result.failure(IllegalStateException("acorn returned no AST"))
+                captured
+            }
+            if (ast == null) {
+                Result.failure(IllegalStateException("acorn returned no AST"))
+            } else {
                 Result.success(ast)
             }
         } catch (e: QuickJsInterruptedException) {
