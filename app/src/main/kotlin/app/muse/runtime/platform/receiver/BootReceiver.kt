@@ -6,6 +6,9 @@
 //             それでも SecurityException が起きた場合はアラーム登録だけを行い、
 //             次回の手動起動・ウォッチドッグで復帰させる。
 // ASSUMPTION: ここではイベント ON_BOOT も投稿する（§2.4 の ON_BOOT トリガー）。
+// ASSUMPTION: LOCKED_BOOT_COMPLETED（direct boot）は受けない。Room の DB は認証後でないと
+//             開けず、そこで失敗しても復旧に意味がないため。初回解錠後に BOOT_COMPLETED が届く
+//             （設計書 §0.4 も起動完了イベントのみを対象にしている）。
 // ASSUMPTION: 受信は goAsync + コルーチン（10 秒以内）。
 package app.muse.runtime.platform.receiver
 
@@ -30,7 +33,6 @@ class BootReceiver : BroadcastReceiver() {
         when (intent.action) {
             Intent.ACTION_BOOT_COMPLETED,
             Intent.ACTION_MY_PACKAGE_REPLACED,
-            Intent.ACTION_LOCKED_BOOT_COMPLETED,
             -> Unit
             else -> return
         }
