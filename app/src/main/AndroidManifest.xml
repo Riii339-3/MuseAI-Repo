@@ -64,6 +64,13 @@
             </intent-filter>
         </activity>
 
+        <!-- 承認画面（設計書 §4.4-1）。通知からのみ開くため exported=false -->
+        <activity
+            android:name=".ui.ApprovalActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.MuseRuntime" />
+
         <!-- 常駐サービス（設計書 §0.4: specialUse。dataSync は Android 15 の実行時間制限のため不採用） -->
         <service
             android:name=".platform.service.MuseForegroundService"

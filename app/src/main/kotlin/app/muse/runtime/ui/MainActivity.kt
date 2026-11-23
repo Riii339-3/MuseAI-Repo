@@ -1,64 +1,44 @@
-// ASSUMPTION: 設計書 §1.3 の `ui/` 配下。P0 では「空画面」のみを提供する。
-// ASSUMPTION: Compose を使う。テーマは P6 で theme/ に切り出すまで Material3 既定色を使う。
-// ASSUMPTION: 画面遷移・権限要求・常駐開始は P6 の完成版で実装し、ここでは行わない。
+// ASSUMPTION: 設計書 §1.3 の `MainActivity`（完成版）。画面遷移は Navigation ライブラリを足さず、
+//             単一 Activity + 自前のスタック（[MuseNav]）で行う（依存を増やさない方針: §1.2）。
+// ASSUMPTION: 権限要求（通知・正確なアラーム・電池最適化除外）はヘルスチェック画面から行う。
+//             起動時に自動でダイアログを出さない（設計書 §1.5 は「可視化」を求めており、
+//             一方的な要求は求めていない）。
+// ASSUMPTION: 起動直後に常駐を開始する（設計書 §0.4）。RuntimeLifecycle.ensureRunning は冪等。
+// INV-8: ここからログに秘匿値を出さない。
 package app.muse.runtime.ui
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.CompositionLocalProvider
+import app.muse.runtime.LocalAppContainer
+import app.muse.runtime.MuseApp
+import app.muse.runtime.platform.RuntimeLifecycle
+import app.muse.runtime.ui.screen.MuseRoot
+import app.muse.runtime.ui.theme.MuseTheme
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 /**
- * Muse Runtime の起動画面。
- *
- * P0 ではビルド基盤の動作確認のみを目的としたプレースホルダ。
- * 承認一覧（ApprovalList）・ホーム（Home）・ヘルスチェック（HealthCheck）への導線は P6 で追加する。
+ * Muse Runtime の起動画面（設計書 §1.3）。
  */
 class MainActivity : ComponentActivity() {
 
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val container = (application as MuseApp).container
+        // 常駐の整備（アラーム・周期ジョブ・サービス起動）。冪等なので毎回呼んでよい。
+        scope.launch { runCatching { RuntimeLifecycle.ensureRunning(this@MainActivity) } }
         setContent {
-            MaterialTheme {
-                Surface(modifier = Modifier.fillMaxSize()) {
-                    PlaceholderScreen()
+            MuseTheme {
+                CompositionLocalProvider(LocalAppContainer provides container) {
+                    MuseRoot()
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun PlaceholderScreen() {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(24.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            text = "Muse Runtime",
-            style = MaterialTheme.typography.headlineMedium,
-        )
-        Text(
-            text = "ビルド基盤 P0 のプレースホルダ画面です。",
-            style = MaterialTheme.typography.bodyMedium,
-            textAlign = TextAlign.Center,
-            fontSize = 14.sp,
-            modifier = Modifier.padding(top = 12.dp),
-        )
     }
 }

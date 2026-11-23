@@ -60,6 +60,59 @@ object ApiIdTable {
         TIER_TWO.forEach { put(it, Tier.CRITICAL) }
     }
 
+    /**
+     * 承認画面に出す日本語の説明（設計書 §4.4-2:「api_id と日本語説明」）。
+     *
+     * ASSUMPTION: 説明文は UI 表示専用の付帯情報であり、Tier 判定には使わない（INV-2）。
+     *             表に無い api_id は UI 側で api_id をそのまま出す（fail-visible）。
+     */
+    val descriptions: Map<String, String> = buildMap {
+        // ---- Tier 0 ----
+        put("log.debug", "デバッグログの記録")
+        put("log.info", "情報ログの記録")
+        put("log.warn", "警告ログの記録")
+        put("log.error", "エラーログの記録")
+        put("kv.get", "保存値の読出し（スクリプト内）")
+        put("kv.set", "保存値の書込み（スクリプト内）")
+        put("kv.delete", "保存値の削除")
+        put("kv.keys", "保存キーの一覧")
+        put("time.now", "現在時刻の取得")
+        put("time.info", "タイムゾーン・現在時刻の情報")
+        put("sleep", "待機")
+        put("device.battery", "電池残量・充電状態の取得")
+        put("device.network", "ネットワーク種別の取得")
+        put("device.screen", "画面の点灯状態の取得")
+        put("device.vibrate", "バイブレーション")
+        put("notify.show", "通知の表示")
+        put("event.emit", "独自イベントの発火")
+        put("audio.getVolume", "音量の取得")
+        // ---- Tier 1 ----
+        put("alarm.schedule", "指定時刻にこのスクリプトを実行")
+        put("alarm.cancel", "予約した実行の取消")
+        put("alarm.list", "予約済み実行の一覧")
+        put("alarm.setClock", "時計アプリへのアラーム設定")
+        put("audio.setVolume", "音量の変更")
+        put("audio.setRingerMode", "着信音モードの変更")
+        put("app.launch", "他のアプリの起動")
+        put("app.openUrl", "ブラウザで URL を開く")
+        put("app.isInstalled", "アプリのインストール確認")
+        put("tts.speak", "音声の読み上げ")
+        put("clipboard.write", "クリップボードへの書込み")
+        // ---- Tier 2 ----
+        put("a11y.isConnected", "画面操作サービスの接続確認")
+        put("a11y.currentPackage", "前面アプリの取得")
+        put("a11y.readScreen", "画面の内容を読む（パスワード欄は除外）")
+        put("a11y.findNodes", "画面上の要素を探す")
+        put("a11y.click", "画面の要素をタップする")
+        put("a11y.tap", "画面の座標をタップする")
+        put("a11y.swipe", "画面をスワイプする")
+        put("a11y.typeText", "画面の入力欄に文字を入力する")
+        put("a11y.globalAction", "戻る・ホームなどのシステム操作")
+        put("http.get", "承認済みドメインへの HTTP GET")
+        put("http.post", "承認済みドメインへの HTTP POST")
+        put("clipboard.read", "クリップボードの読出し")
+    }
+
     /** 設計書 §2.4 のトリガー種別 → Tier。 */
     val triggerTiers: Map<String, Tier> = mapOf(
         "MANUAL" to Tier.SAFE,

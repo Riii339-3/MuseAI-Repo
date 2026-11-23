@@ -26,6 +26,8 @@ import kotlinx.coroutines.flow.map
  */
 data class ScriptSummary(
     val entryId: String,
+    /** 一覧が参照しているリビジョン（active 優先、無ければ latest。両方無ければ null）。 */
+    val revisionId: Long?,
     val displayName: String,
     val remoteState: String,
     /** active リビジョンの status（無ければ null）。 */
@@ -142,6 +144,7 @@ class DefaultScriptRepository(
         val revision = revisionId?.let { database.scriptRevisionDao().getById(it) }
         return ScriptSummary(
             entryId = entry.entryId.value,
+            revisionId = revision?.revisionId,
             displayName = entry.displayName,
             remoteState = entry.remoteState,
             status = revision?.status,
