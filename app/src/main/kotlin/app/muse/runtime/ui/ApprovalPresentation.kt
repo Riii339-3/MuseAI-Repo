@@ -14,6 +14,7 @@ import app.muse.runtime.data.repo.ScriptDetail
 import app.muse.runtime.security.ManifestAllowlist
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
@@ -143,7 +144,7 @@ data class ApprovalPresentation(
             }.getOrDefault(AnalysisFields(emptySet(), emptySet()))
         }
 
-        private fun stringSet(element: kotlinx.serialization.json.JsonElement?): Set<String> {
+        private fun stringSet(element: JsonElement?): Set<String> {
             val array = element as? JsonArray ?: return emptySet()
             return array.mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content }.toSet()
         }

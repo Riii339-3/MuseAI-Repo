@@ -18,6 +18,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import app.muse.runtime.LocalAppContainer
 import app.muse.runtime.MuseApp
 import app.muse.runtime.ui.screen.ApprovalDetailScreen
+import app.muse.runtime.ui.screen.ApprovalListScreen
 import app.muse.runtime.ui.theme.MuseTheme
 
 /**
@@ -37,7 +38,7 @@ class ApprovalActivity : ComponentActivity() {
                         ApprovalDetailScreen(revisionId = revisionId, onBack = { finish() })
                     } else {
                         ApprovalListScreen(
-                            onNavigate = { route ->
+                            onNavigate = { route: Route ->
                                 if (route is Route.ApprovalDetail) {
                                     startActivity(
                                         android.content.Intent(this, ApprovalActivity::class.java)
