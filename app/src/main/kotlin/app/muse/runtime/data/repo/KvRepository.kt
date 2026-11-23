@@ -32,7 +32,9 @@ interface KvRepository {
     companion object {
         const val MAX_KEY_CHARS = ScriptKvEntity.MAX_KEY_LEN
         const val MAX_VALUE_BYTES = ScriptKvEntity.MAX_VALUE_BYTES
-        const val MAX_TOTAL_BYTES = ScriptKvEntity.MAX_ENTRY_BYTES
+
+        /** 設計書 §2.2 の entry 合計 1MB。Int 定数のため Long に持ち上げる。 */
+        val MAX_TOTAL_BYTES: Long = ScriptKvEntity.MAX_ENTRY_BYTES.toLong()
         const val MAX_KEYS_PER_CALL = 100
 
         /** key の許可文字（設計書 §2.2）。長さは呼び出し側で検証する。 */
@@ -58,7 +60,7 @@ class DefaultKvRepository(
         if (valueBytes > KvRepository.MAX_VALUE_BYTES) {
             throw KvQuotaException("value exceeds ${KvRepository.MAX_VALUE_BYTES} bytes")
         }
-        val existing = dao.get(entryId, key)?.sizeBytes ?: 0L
+        val existing = dao.get(entryId, key)?.sizeBytes?.toLong() ?: 0L
         val total = dao.totalBytes(entryId) - existing + valueBytes.toLong()
         if (total > KvRepository.MAX_TOTAL_BYTES) {
             throw KvQuotaException("entry kv exceeds ${KvRepository.MAX_TOTAL_BYTES} bytes")

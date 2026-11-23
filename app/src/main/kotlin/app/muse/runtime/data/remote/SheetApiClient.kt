@@ -159,7 +159,9 @@ class OkHttpSheetApiClient(
         if (length > MAX_BODY_BYTES) throw SyncNetworkException(SyncNetworkException.Kind.TOO_LARGE, response.code)
         val bytes = body.bytes()
         if (bytes.isEmpty()) throw SyncNetworkException(SyncNetworkException.Kind.EMPTY, response.code)
-        if (bytes.size > MAX_BODY_BYTES) throw SyncNetworkException(SyncNetworkException.Kind.TOO_LARGE, response.code)
+        if (bytes.size.toLong() > MAX_BODY_BYTES) {
+            throw SyncNetworkException(SyncNetworkException.Kind.TOO_LARGE, response.code)
+        }
         return bytes.toString(Charsets.UTF_8)
     }
 
