@@ -28,6 +28,13 @@ class ExecutionContext(
     /** 承認済み api_id（INV-3）。 */
     val grantedApiIds: Set<String>,
     val approvedTier: Int,
+    /**
+     * 承認済みの通信先（設計書 §3.5 の `networkAllowlist`）。
+     *
+     * INV-1/INV-10: 検証で 1 回だけ読んだ manifest（= 承認ハッシュ対象）から取り出す。
+     * 実行時に DB を読み直さない。
+     */
+    val networkAllowlist: Set<String> = emptySet(),
     /** 実行全体のタイムアウト（ミリ秒）。 */
     val timeoutMillis: Long,
     val bridgeCallLimit: Int,
@@ -126,6 +133,7 @@ class ExecutionContext(
             firedAt = firedAt,
             grantedApiIds = verify.granted,
             approvedTier = verify.revision.approvedTier ?: 0,
+            networkAllowlist = app.muse.runtime.security.ManifestAllowlist.parse(verify.revision.manifestJson),
             timeoutMillis = DEFAULT_TIMEOUT_MILLIS,
             bridgeCallLimit = DEFAULT_BRIDGE_CALL_LIMIT,
             tierTwoCallLimit = DEFAULT_TIER_TWO_CALL_LIMIT,

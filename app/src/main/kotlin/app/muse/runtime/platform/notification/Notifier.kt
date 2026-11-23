@@ -22,6 +22,7 @@ import android.content.Intent
 import android.os.Build
 import app.muse.runtime.R
 import app.muse.runtime.bridge.tier0.ScriptNotificationSink
+import app.muse.runtime.bridge.tier1.PendingLaunchNotifier
 import app.muse.runtime.core.registry.ApprovalNotifier
 import app.muse.runtime.engine.ExecutionContext
 import app.muse.runtime.platform.alarm.AlarmReceiver
@@ -32,7 +33,7 @@ import app.muse.runtime.ui.MainActivity
  */
 class Notifier(
     private val context: Context,
-) : ScriptNotificationSink, ApprovalNotifier {
+) : ScriptNotificationSink, ApprovalNotifier, PendingLaunchNotifier {
 
     private val appContext = context.applicationContext
     private val manager = appContext.getSystemService(NotificationManager::class.java)
@@ -88,6 +89,49 @@ class Notifier(
     }
 
     /**
+     * `app.launch` / `app.openUrl` のバックグラウンド起動制限の回避（設計書 §3.4 / §5.3）。
+     *
+     * アクティビティを直接起動できなかったとき、ユーザーがタップして起動する通知を出す。
+     * 通知本文にはパッケージ名とホストだけを出し、URI のクエリ・パスは出さない（INV-8）。
+     *
+     * @return 通知を出せた場合は true
+     */
+    override fun notifyPendingLaunch(ctx: ExecutionContext, packageName: String, uri: String?): Boolean {
+        ensureChannels()
+        val host = uri?.let { runCatching { java.net.URI(it).host }.getOrNull() }
+        val body = if (host != null) {
+            appContext.getString(R.string.notif_pending_launch_body_url, host.take(64))
+        } else {
+            appContext.getString(R.string.notif_pending_launch_body, packageName.take(64))
+        }
+        val intent = if (uri != null) {
+            Intent(Intent.ACTION_VIEW, android.net.Uri.parse(uri))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        } else {
+            appContext.packageManager.getLaunchIntentForPackage(packageName)
+                ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                ?: return false
+        }
+        val pending = PendingIntent.getActivity(
+            appContext,
+            RC_PENDING_LAUNCH,
+            intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val notification = Notification.Builder(appContext, CHANNEL_SCRIPT)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(appContext.getString(R.string.notif_pending_launch_title))
+            .setContentText(body)
+            .setAutoCancel(true)
+            .setContentIntent(pending)
+            .build()
+        return runCatching {
+            manager.notify(ID_PENDING_LAUNCH, notification)
+            true
+        }.getOrDefault(false)
+    }
+
+    /**
      * セキュリティ通知（設計書 §4.6: SUSPENDED 発生時は高優先度）。
      */
     fun notifySecurity(title: String, body: String) {
@@ -117,6 +161,20 @@ class Notifier(
             .build()
         manager.notify(id, notification)
         return id
+    }
+
+    /**
+     * スクリプト由来の通知をすべて取り消す（キルスイッチ: 設計書 §4.6）。
+     *
+     * ASSUMPTION: 常駐（1）・承認（2）・セキュリティ（3）は残す。キルスイッチの結果を
+     *             知らせる必要があるため、消すのは script 帯域（10_000 以上）だけ。
+     */
+    fun cancelAllScriptNotifications() {
+        val posted = runCatching { manager.activeNotifications }.getOrNull().orEmpty()
+        posted.asSequence()
+            .map { it.id }
+            .filter { it >= scriptIdBase }
+            .forEach { id -> runCatching { manager.cancel(id) } }
     }
 
     /** 承認待ち件数（常駐通知のサブテキスト用）。 */
@@ -221,5 +279,6 @@ class Notifier(
         private const val RC_SECURITY = 102
         private const val RC_SCRIPT = 103
         private const val RC_KILL_SWITCH = 104
+        private const val RC_PENDING_LAUNCH = 105
     }
 }

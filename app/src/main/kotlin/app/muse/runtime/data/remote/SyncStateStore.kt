@@ -14,6 +14,10 @@ data class SyncStateSnapshot(
     val lastCursor: String?,
     val consecutiveFailures: Int,
     val lastError: String?,
+    /** 直近の同期成功時刻（epoch ms、未成功は null）。ヘルスチェック・ウォッチドッグ用。 */
+    val lastSuccessAt: Long? = null,
+    /** 直近の試行時刻（epoch ms）。 */
+    val lastAttemptAt: Long? = null,
 )
 
 /**
@@ -40,6 +44,8 @@ class RoomSyncStateStore(
             lastCursor = row?.lastCursor,
             consecutiveFailures = row?.consecutiveFailures ?: 0,
             lastError = row?.lastError,
+            lastSuccessAt = row?.lastSuccessAt,
+            lastAttemptAt = row?.lastAttemptAt,
         )
     }
 
@@ -50,4 +56,5 @@ class RoomSyncStateStore(
 }
 
 /** 常に空の状態（同期が一度も走っていない端末）。 */
-fun emptySyncState(): SyncStateSnapshot = SyncStateSnapshot(lastCursor = null, consecutiveFailures = 0, lastError = null)
+fun emptySyncState(): SyncStateSnapshot =
+    SyncStateSnapshot(lastCursor = null, consecutiveFailures = 0, lastError = null, lastSuccessAt = null, lastAttemptAt = null)

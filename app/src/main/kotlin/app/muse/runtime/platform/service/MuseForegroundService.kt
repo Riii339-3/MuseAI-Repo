@@ -37,6 +37,10 @@ import java.util.concurrent.atomic.AtomicBoolean
 class MuseForegroundService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    /** サービス生存のプロセス内フラグ（ヘルスチェック・ウォッチドッグ用）。 */
+    @Volatile
+    private var alive = false
     private val wakeLockHeld = AtomicBoolean(false)
 
     private var wakeLock: PowerManager.WakeLock? = null
@@ -45,6 +49,7 @@ class MuseForegroundService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        alive = true
         notifier = Notifier(this)
         startForegroundInternal()
         systemEvents = SystemEventReceiver(
@@ -74,6 +79,7 @@ class MuseForegroundService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
+        alive = false
         systemEvents?.unregister()
         systemEvents = null
         releaseExecutionWakeLock()
@@ -138,6 +144,9 @@ class MuseForegroundService : Service() {
         const val ACTION_STOP = "app.muse.runtime.action.STOP_SERVICE"
         const val WAKE_LOCK_TAG = "muse:execution"
         const val WAKE_LOCK_TIMEOUT_MILLIS = 60_000L
+
+        /** サービスの生存（プロセス内フラグ。プロセスが死ねば false）。 */
+        fun isRunning(): Boolean = alive
 
         /** サービスを起動する（冪等）。 */
         fun start(context: Context) {

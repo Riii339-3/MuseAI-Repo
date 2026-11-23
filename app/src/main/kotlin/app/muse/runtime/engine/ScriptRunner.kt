@@ -154,6 +154,8 @@ class ScriptRunner(
             firedAt = request.firedAt,
             grantedApiIds = verified.granted,
             approvedTier = snapshot.approvedTier ?: 0,
+            // INV-1/INV-10: 検証で 1 回だけ読んだ snapshot の manifest から取り出す
+            networkAllowlist = app.muse.runtime.security.ManifestAllowlist.parse(snapshot.manifestJson),
             timeoutMillis = ExecutionContext.DEFAULT_TIMEOUT_MILLIS,
             bridgeCallLimit = ExecutionContext.DEFAULT_BRIDGE_CALL_LIMIT,
             tierTwoCallLimit = ExecutionContext.DEFAULT_TIER_TWO_CALL_LIMIT,

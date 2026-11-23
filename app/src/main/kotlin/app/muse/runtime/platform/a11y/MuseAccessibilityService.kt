@@ -101,6 +101,14 @@ class MuseAccessibilityService : AccessibilityService() {
     /** 現在の前面パッケージ。 */
     fun currentForegroundPackage(): String? = foregroundPackage.get()
 
+    /** 画面の幅・高さ（座標検証用: 設計書 §3.5）。 */
+    fun screenDimensions(): Pair<Int, Int> = try {
+        val metrics = resources.displayMetrics
+        metrics.widthPixels to metrics.heightPixels
+    } catch (e: Throwable) {
+        0 to 0
+    }
+
     private fun rootNode(): AccessibilityNodeInfo? = try {
         rootInActiveWindow
     } catch (e: Throwable) {
