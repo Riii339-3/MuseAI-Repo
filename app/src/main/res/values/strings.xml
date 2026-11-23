@@ -1,4 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Muse Runtime</string>
+
+    <!-- 常駐通知（IMPORTANCE_LOW）: コード・URL を含めない（INV-8） -->
+    <string name="notif_resident_title">Muse Runtime</string>
+    <string name="notif_resident_running">スクリプトを実行中です</string>
+    <string name="notif_resident_idle">待機中（スクリプトのトリガーを監視しています）</string>
+    <string name="notif_resident_pending">承認待ち %1$d 件</string>
+    <string name="notif_action_kill_switch">全停止</string>
+
+    <!-- 承認待ち（本文にコードを含めない: 設計書 §4.4-1） -->
+    <string name="notif_approval_title">承認が必要なスクリプトがあります</string>
+    <string name="notif_approval_body">%1$d 件のスクリプトが承認待ちです。タップして内容を確認してください。</string>
+
+    <!-- 通知チャンネル -->
+    <string name="notif_channel_resident">常駐（実行の監視）</string>
+    <string name="notif_channel_approval">スクリプトの承認</string>
+    <string name="notif_channel_security">セキュリティ警告</string>
+    <string name="notif_channel_script">スクリプトからの通知</string>
+
+    <!-- アクセシビリティサービス（設計書 §3.5 / §4.4） -->
+    <string name="a11y_service_label">Muse Runtime 画面操作</string>
+    <string name="a11y_service_description">承認済みスクリプトの画面読取・タップ・入力にのみ使用します。設定・認証・決済アプリが前面のときは動作しません。</string>
 </resources>

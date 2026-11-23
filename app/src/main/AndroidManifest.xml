@@ -1,24 +1,58 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Muse Runtime — P0（最小）マニフェスト
-  設計書 §1.4 の方針のうち、空アプリでCIを緑にするために必要な宣言だけを置く。
-  権限・サービス・レシーバ・アクセシビリティは P5 の完成版マニフェストで追加する。
-  ここで宣言する権限は設計書 §1.4 の「通常権限」INTERNET と
-  android:networkSecurityConfig（設計書 §1.4 共通）の前提のみ。
+  Muse Runtime — P5（完成版）マニフェスト
+  設計書 §1.4 の方針:
+    - 通常権限: INTERNET / ACCESS_NETWORK_STATE / VIBRATE / WAKE_LOCK / RECEIVE_BOOT_COMPLETED /
+      MODIFY_AUDIO_SETTINGS / FOREGROUND_SERVICE / FOREGROUND_SERVICE_SPECIAL_USE / USE_BIOMETRIC
+    - 特別権限: SCHEDULE_EXACT_ALARM（USE_EXACT_ALARM は使わない）/ POST_NOTIFICATIONS /
+      REQUEST_IGNORE_BATTERY_OPTIMIZATIONS / com.android.alarm.permission.SET_ALARM
+    - 起動 Activity 以外は exported=false。Boot 受信機のみシステムブロードキャストのため exported=true。
+    - allowBackup=false、dataExtractionRules で全除外、cleartext 禁止。
+    - <queries> は app.launch / app.isInstalled 用に LAUNCHER インテントだけを宣言
+      （QUERY_ALL_PACKAGES は使わない: 設計書 §3.4）。
+  ASSUMPTION: `android:foregroundServiceType="specialUse"` は Android 14+ で
+              FOREGROUND_SERVICE_SPECIAL_USE 権限と PROPERTY_SPECIAL_USE_FGS_SUBTYPE を要求する。
+              minSdk=31 でも宣言は常に有効（OS が無視するだけ）。
 -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- 設計書 §1.4 通常権限: 同期通信に必須 -->
+    <!-- 通常権限（設計書 §1.4） -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+
+    <!-- 特別権限（設計書 §1.4。USE_EXACT_ALARM は使わない） -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+
+    <!-- app.launch / app.isInstalled のパッケージ可視性（設計書 §3.4: QUERY_ALL_PACKAGES 不使用） -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
 
     <application
         android:name=".MuseApp"
         android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="false"
         android:icon="@drawable/ic_launcher"
         android:label="@string/app_name"
         android:networkSecurityConfig="@xml/network_security_config"
         android:supportsRtl="true"
-        android:theme="@style/Theme.MuseRuntime">
+        android:theme="@style/Theme.MuseRuntime"
+        tools:targetApi="34">
 
         <!-- 起動 Activity 以外は exported=false（設計書 §1.4 共通） -->
         <activity
@@ -29,6 +63,63 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- 常駐サービス（設計書 §0.4: specialUse。dataSync は Android 15 の実行時間制限のため不採用） -->
+        <service
+            android:name=".platform.service.MuseForegroundService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Approved user scripts are executed by their own triggers (scheduled alarms, system events) so the app must stay alive; no other foreground service type describes this." />
+        </service>
+
+        <!-- アクセシビリティサービス（設計書 §1.4 / §3.5 / §4.4） -->
+        <service
+            android:name=".platform.a11y.MuseAccessibilityService"
+            android:exported="true"
+            android:label="@string/a11y_service_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_service_config" />
+        </service>
+
+        <!-- アラーム発火とキルスイッチ（設計書 §0.4 / §4.6） -->
+        <receiver
+            android:name=".platform.alarm.AlarmReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="app.muse.runtime.action.ALARM" />
+                <action android:name="app.muse.runtime.action.KILL_SWITCH" />
+            </intent-filter>
+        </receiver>
+
+        <!-- 起動時の復旧（Boot のみシステムブロードキャストのため exported=true） -->
+        <receiver
+            android:name=".platform.receiver.BootReceiver"
+            android:exported="true"
+            android:directBootAware="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- 時刻変更への追従（設計書 §0.4） -->
+        <receiver
+            android:name=".platform.receiver.TimeChangeReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
 
     </application>
 

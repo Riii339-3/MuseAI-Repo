@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Muse Runtime アクセシビリティサービス設定（設計書 §1.4 / §3.5）
+  - canRetrieveWindowContent / canPerformGestures を有効化（承認済みスクリプトのみが使う）
+  - 通知イベントは受け取らない（画面内容の収集範囲を最小化）
+  - flagIncludeNotImportantViews は付けない（重要度の低いノードを JS に渡さない）
+  - flagReportViewIds を有効化（a11y の viewId セレクタ用。password ノードでは null にして隠す）
+  - packageNames は指定しない（denylist は Kotlin 側 MuseAccessibilityService.isBlockedContext で強制。
+    静的 XML に denylist を書くとユーザー追加の金融アプリを反映できないため）
+-->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowsChanged"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagReportViewIds|flagRetrieveInteractiveWindows"
+    android:canPerformGestures="true"
+    android:canRetrieveWindowContent="true"
+    android:description="@string/a11y_service_description"
+    android:notificationTimeout="100"
+    android:settingsActivity="app.muse.runtime.ui.MainActivity" />
