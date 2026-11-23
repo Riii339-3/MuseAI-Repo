@@ -35,7 +35,9 @@ class ManifestAllowlistTest {
 
     @Test
     fun `壊れた JSON は空`() {
-        assertTrue(ManifestAllowlist.parse("""{"networkAllowlist":[""",""").isEmpty())
+        // 閉じ括弧が無い（三重引用符を壊さないよう通常文字列で書く）
+        assertTrue(ManifestAllowlist.parse("{\"networkAllowlist\":[\"a.com\"").isEmpty())
+        assertTrue(ManifestAllowlist.parse("not json at all").isEmpty())
     }
 
     @Test
@@ -52,7 +54,8 @@ class ManifestAllowlistTest {
 
     @Test
     fun `過大な manifest は空（暴走防止）`() {
-        val huge = """{"networkAllowlist":["a.com"],"pad":"${"x".repeat(ManifestAllowlist.MAX_MANIFEST_CHARS)}"}"""
+        val huge = "{\"networkAllowlist\":[\"a.com\"],\"pad\":\"" +
+            "x".repeat(ManifestAllowlist.MAX_MANIFEST_CHARS) + "\"}"
         assertTrue(ManifestAllowlist.parse(huge).isEmpty())
     }
 
