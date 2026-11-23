@@ -4,7 +4,7 @@ package app.muse.runtime.platform
 
 import app.muse.runtime.platform.a11y.NodeIdRegistry
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class NodeIdRegistryTest {
@@ -15,14 +15,20 @@ class NodeIdRegistryTest {
     }
 
     @Test
-    fun `有効期限を過ぎた ID は解決できない`() {
+    fun `新しいレジストリは空`() {
         var now = 1_000L
         val registry = NodeIdRegistry(clock = { now })
-        // register は AccessibilityNodeInfo を要求するため、ここでは prune の挙動だけを検証する
-        assertTrue(registry.size() == 0)
+        // register は AccessibilityNodeInfo を要求するため、ここでは初期状態と prune の安全性だけを検証する
+        assertEquals(0, registry.size())
         now += NodeIdRegistry.DEFAULT_TTL_MILLIS + 1
         registry.prune()
         assertEquals(0, registry.size())
+    }
+
+    @Test
+    fun `未知の ID は null`() {
+        val registry = NodeIdRegistry(clock = { 1_000L })
+        assertNull(registry.resolve("n_deadbeef"))
     }
 
     @Test

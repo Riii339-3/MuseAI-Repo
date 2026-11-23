@@ -84,21 +84,23 @@ class ExactAlarmScheduler(
      * 次の 1 件を計算する（登録はしない）。
      */
     suspend fun computeNext(now: Long): NextAlarm? {
+        // ASSUMPTION: listScheduled() は `enabled=1 AND next_fire_at IS NOT NULL` を返すので、
+        //             next_fire_at を持つトリガーはすべて時刻系として扱う
+        //             （イベント系トリガーの next_fire_at は TriggerRegistrar が null にする）。
         val scheduled = triggerDao.listScheduled()
         val triggerAlarm = scheduled
             .filter { it.enabled && it.nextFireAt != null }
             .minByOrNull { it.nextFireAt!! }
             ?.let { trigger ->
-                val at = trigger.nextFireAt!!
-                NextAlarm(
-                    kind = if (trigger.type in TriggerTypes.SCHEDULED) NextAlarm.Kind.TRIGGER else NextAlarm.Kind.SYNC_HEARTBEAT,
-                    atMs = at,
-                    trigger = trigger,
-                )
+                val at = normalizeAtMs(trigger.nextFireAt!!, now)
+                NextAlarm(kind = NextAlarm.Kind.TRIGGER, atMs = at, trigger = trigger)
             }
-        val heartbeat = NextAlarm(NextAlarm.Kind.SYNC_HEARTBEAT, now + heartbeatMillis)
-        val watchdog = NextAlarm(NextAlarm.Kind.WATCHDOG, now + watchdogMillis)
-        return listOfNotNull(triggerAlarm, heartbeat, watchdog).minByOrNull { it.atMs }
+        val candidates = buildList {
+            if (triggerAlarm != null) add(triggerAlarm)
+            add(NextAlarm(NextAlarm.Kind.SYNC_HEARTBEAT, now + heartbeatMillis))
+            add(NextAlarm(NextAlarm.Kind.WATCHDOG, now + watchdogMillis))
+        }
+        return pickNext(candidates, now)
     }
 
     /**
@@ -109,7 +111,7 @@ class ExactAlarmScheduler(
     suspend fun scheduleNext(now: Long = System.currentTimeMillis()): NextAlarm? {
         val next = computeNext(now) ?: return null
         val (kind, atMs, trigger) = next
-        val useClock = kind == NextAlarm.Kind.TRIGGER && trigger != null
+        val useClock = kind == NextAlarm.Kind.TRIGGER && trigger != null && isClockTriggerType(trigger.type)
         val pending = pendingIntent(kind, trigger, now)
         try {
             if (useClock) {
@@ -206,6 +208,27 @@ class ExactAlarmScheduler(
 
         /** ウォッチドッグの間隔（設計書 §0.4: WorkManager 15 分周期の保険として 30 分）。 */
         const val DEFAULT_WATCHDOG_MILLIS = 30L * 60 * 1000
+
+        /**
+         * 時刻系トリガーか（=`setAlarmClock` を使うか）。
+         *
+         * ASSUMPTION: 設計書 §2.4 の 11 種のうち SCHEDULED 系（AT_TIME / DAILY_AT / EVERY）だけが
+         *             「ユーザーに見える時刻の約束」であり、setAlarmClock（正確・バッテリー最適化の対象外）を使う。
+         */
+        fun isClockTriggerType(type: String?): Boolean =
+            type != null && type in TriggerTypes.SCHEDULED
+
+        /**
+         * 過去時刻の丸め（cross した時刻で登録しない）。
+         */
+        fun normalizeAtMs(atMs: Long, now: Long): Long = if (atMs < now) now else atMs
+
+        /**
+         * 候補から「次に登録する 1 件」を選ぶ。候補が空なら同期ハートビート。
+         */
+        fun pickNext(candidates: List<NextAlarm>, now: Long): NextAlarm =
+            candidates.minByOrNull { it.atMs }
+                ?: NextAlarm(NextAlarm.Kind.SYNC_HEARTBEAT, now + DEFAULT_HEARTBEAT_MILLIS)
 
         var heartbeatMillis: Long = DEFAULT_HEARTBEAT_MILLIS
         var watchdogMillis: Long = DEFAULT_WATCHDOG_MILLIS

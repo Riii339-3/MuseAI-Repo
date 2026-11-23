@@ -6,6 +6,7 @@
 package app.muse.runtime.platform
 
 import app.muse.runtime.bridge.tier1.DefaultPackageDenylist
+import app.muse.runtime.platform.a11y.MuseAccessibilityService
 import app.muse.runtime.bridge.tier2.NodeSelector
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -72,23 +73,7 @@ class A11ySafetyRulesTest {
         assertFalse(isDeniedByDefaultForTest("com.example.memo"))
     }
 
-    /** MuseAccessibilityService.isDeniedByDefault と同じ規則（実装側は Android クラス参照を持つため、ここで複製）。 */
-    private fun isDeniedByDefaultForTest(pkg: String): Boolean {
-        val lower = pkg.lowercase()
-        val deny = setOf(
-            "app.muse.runtime",
-            "com.android.settings",
-            "com.android.settings.intelligence",
-            "com.google.android.settings",
-            "com.android.packageinstaller",
-            "com.google.android.packageinstaller",
-            "com.android.permissioncontroller",
-            "com.google.android.permissioncontroller",
-            "com.android.vending",
-            "com.android.systemui",
-            "com.google.android.gms",
-            "com.android.credentialmanager",
-        )
-        return lower in deny
-    }
+    /** MuseAccessibilityService.isDeniedByDefault と同じ規則（実装側の定数を参照する）。 */
+    private fun isDeniedByDefaultForTest(pkg: String): Boolean =
+        pkg.lowercase() in MuseAccessibilityService.defaultDenySet()
 }

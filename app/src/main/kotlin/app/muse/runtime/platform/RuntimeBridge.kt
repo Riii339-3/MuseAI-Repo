@@ -113,12 +113,12 @@ object RuntimeBridgeHolder {
     /** 現在の入口（未初期化なら何もしない実装）。 */
     suspend fun get(): RuntimeBridge {
         bridge?.let { return it }
-        synchronized(this) {
-            bridge?.let { return it }
-            val created = factory?.create() ?: UninitializedRuntime
-            bridge = created
-            return created
-        }
+        // ASSUMPTION: create() は suspend のため synchronized ブロックの外で実行する。
+        //             同時に複数から呼ばれた場合に二重生成し得るが、生成はアプリケーションスコープの
+        //             初期化 1 回だけであり、生成結果は最後に書いたものが勝つ（冪等）。
+        val created = factory?.create() ?: UninitializedRuntime
+        bridge = created
+        return created
     }
 
     /** テスト用。 */

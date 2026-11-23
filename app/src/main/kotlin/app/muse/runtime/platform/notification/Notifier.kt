@@ -106,10 +106,7 @@ class Notifier(
     /** スクリプト通知（設計書 §3.3 notify.show）。 */
     override fun show(ctx: ExecutionContext, title: String, body: String, requestedId: Int?): Int {
         ensureChannels()
-        val id = when {
-            requestedId == null || requestedId == 0 -> scriptIdBase + ctx.revisionId.toInt() * 10 + (title.hashCode() and 0x7)
-            else -> scriptIdBase + (requestedId and SCRIPT_ID_MASK)
-        }
+        val id = scriptNotificationId(ctx.revisionId, title, requestedId)
         val notification = Notification.Builder(appContext, CHANNEL_SCRIPT)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
@@ -199,6 +196,25 @@ class Notifier(
         /** スクリプト通知の id 帯（常駐系と衝突させない）。 */
         const val scriptIdBase = 10_000
         private const val SCRIPT_ID_MASK = 9_999
+
+        /**
+         * スクリプト通知の id 決定（設計書 §3.3）。
+         *
+         * - 要求 id が 1..9999 なら `scriptIdBase + id`（同一 id は上書き）
+         * - 0 / null は自動採番: `scriptIdBase + revisionId*10 + (title.hashCode and 7)`
+         *   → 同じスクリプト・同じタイトルは同じ id になり、通知が溜まらない
+         * - 常駐系（1..4）とは絶対に衝突しない（帯域 10_000 以上）
+         *
+         * ASSUMPTION: 自動採番の衝突は「同一スクリプトの同一タイトル」で意図的に許す。
+         *             異なるスクリプト間の衝突は revisionId の下位で分かれる。
+         */
+        fun scriptNotificationId(revisionId: Long, title: String, requestedId: Int?): Int {
+            if (requestedId != null && requestedId != 0) {
+                return scriptIdBase + (requestedId and SCRIPT_ID_MASK)
+            }
+            val rev = (revisionId and 0xFFFF).toInt()
+            return scriptIdBase + rev * 10 + (title.hashCode() and 0x7)
+        }
 
         private const val RC_OPEN_APP = 100
         private const val RC_APPROVAL = 101

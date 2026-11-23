@@ -112,7 +112,7 @@ class MuseAccessibilityService : AccessibilityService() {
      */
     private class ServiceBridge(private val service: MuseAccessibilityService) : A11yBridge {
 
-        override fun isConnected(): Boolean = service.instance === service
+        override fun isConnected(): Boolean = instance === service
 
         override suspend fun currentPackage(): String? = service.rootNode()?.packageName?.toString()
             ?: service.foregroundPackage.get()
@@ -260,6 +260,9 @@ class MuseAccessibilityService : AccessibilityService() {
 
         /** サービスが接続済みか（同期ブリッジから参照）。 */
         fun isRunning(): Boolean = instance != null
+
+        /** テスト用: 既定表のスナップショット（実装と同一の集合を返す）。 */
+        fun defaultDenySet(): Set<String> = DEFAULT_DENY + "app.muse.runtime"
 
         /** 既定の denylist（ユーザー設定が無い場合）。 */
         fun isDeniedByDefault(pkg: String): Boolean {

@@ -15,7 +15,7 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
-import app.muse.runtime.platform.ExactAlarmStatus
+import app.muse.runtime.platform.alarm.ExactAlarmStatus
 import app.muse.runtime.platform.RuntimeBridgeHolder
 import app.muse.runtime.platform.service.MuseForegroundService
 import java.util.concurrent.TimeUnit
