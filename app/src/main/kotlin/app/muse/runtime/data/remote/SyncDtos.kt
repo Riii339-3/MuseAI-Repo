@@ -132,6 +132,7 @@ object SyncDtos {
         val sig = when (val element = root["sig"]) {
             null, JsonNull -> null
             is JsonPrimitive -> element.takeIf { it.isString }?.content
+                ?: throw SyncParseException("sig must be a string")
             else -> throw SyncParseException("sig must be a string")
         }
         return SyncEnvelope(

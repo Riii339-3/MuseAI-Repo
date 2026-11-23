@@ -139,7 +139,8 @@ class ScriptSynchronizerTest {
         assertTrue(outcome is SyncOutcome.Discarded)
     }
 
-    private fun okResponse(): String = """{"schemaVersion":1,"generatedAt":$NOW,"entries":[]}"""
+    private fun okResponse(cursor: String = "cursor-1"): String =
+        """{"schemaVersion":1,"generatedAt":$NOW,"cursor":"$cursor","entries":[]}"""
 
     private fun readyConfig() = SyncConfig(
         enabled = true,

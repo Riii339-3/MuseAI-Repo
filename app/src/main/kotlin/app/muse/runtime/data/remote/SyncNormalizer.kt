@@ -15,6 +15,7 @@
 package app.muse.runtime.data.remote
 
 import app.muse.runtime.bridge.tier0.EventApi
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -89,7 +90,10 @@ object SyncNormalizer {
         put("declaredPermissions", sortKeys(EventApi.toJson(entry.declaredPermissions)))
         put("networkAllowlist", sortKeys(EventApi.toJson(entry.networkAllowlist.sorted())))
         put("minAppVersion", JsonPrimitive(entry.minAppVersion))
-        put("triggers", sortKeys(EventApi.toJson(entry.triggers.map { trigger -> triggerToJson(trigger).let { sortKeys(it) } })))
+        put(
+            "triggers",
+            buildJsonArray { entry.triggers.forEach { trigger -> add(sortKeys(triggerToJson(trigger))) } },
+        )
     }
 
     private fun triggerToJson(trigger: SyncTriggerDto): JsonObject = buildJsonObject {
@@ -112,7 +116,7 @@ object SyncNormalizer {
         is JsonObject -> buildJsonObject {
             element.keys.sorted().forEach { key -> put(key, sortKeys(element.getValue(key))) }
         }
-        is kotlinx.serialization.json.JsonArray -> buildJsonArray { element.forEach { add(sortKeys(it)) } }
+        is JsonArray -> buildJsonArray { element.forEach { add(sortKeys(it)) } }
         else -> element
     }
 }

@@ -100,16 +100,16 @@ class TriggerRegistrarTest {
     @Test
     fun `イベント系トリガーは next_fire_at を持たない`() {
         val now = at(2026, 1, 1, 0, 0)
-        val trigger = trigger(TriggerTypes.BATTERY, """{"below":20}""")
-        runBlocking { registrar.register(trigger.revisionId, now) }
+        dao.triggers += trigger(TriggerTypes.BATTERY, """{"below":20}""").copy(triggerId = 1L)
+        runBlocking { registrar.register(1L, now) }
         assertNull(dao.triggers.single().nextFireAt)
     }
 
     @Test
     fun `register は有効トリガーだけ登録し無効は null にする`() {
         val now = at(2026, 1, 1, 6, 0)
-        dao.triggers += trigger(TriggerTypes.DAILY_AT, """{"time":"07:30"}""", enabled = true)
-        dao.triggers += trigger(TriggerTypes.DAILY_AT, """{"time":"07:30"}""", enabled = false)
+        dao.triggers += trigger(TriggerTypes.DAILY_AT, """{"time":"07:30"}""", enabled = true).copy(triggerId = 1L)
+        dao.triggers += trigger(TriggerTypes.DAILY_AT, """{"time":"07:30"}""", enabled = false).copy(triggerId = 2L)
         val registered = runBlocking { registrar.register(1L, now) }
         assertEquals(1, registered)
         assertNotNull(dao.triggers[0].nextFireAt)
@@ -118,8 +118,8 @@ class TriggerRegistrarTest {
 
     @Test
     fun `unregister は全トリガーを無効化する`() {
-        dao.triggers += trigger(TriggerTypes.DAILY_AT, """{"time":"07:30"}""", enabled = true)
-        dao.triggers += trigger(TriggerTypes.EVERY, """{"intervalMs":900000}""", enabled = true)
+        dao.triggers += trigger(TriggerTypes.DAILY_AT, """{"time":"07:30"}""", enabled = true).copy(triggerId = 1L)
+        dao.triggers += trigger(TriggerTypes.EVERY, """{"intervalMs":900000}""", enabled = true).copy(triggerId = 2L)
         val count = runBlocking { registrar.unregister(1L) }
         assertEquals(2, count)
         assertTrue(dao.triggers.none { it.enabled })

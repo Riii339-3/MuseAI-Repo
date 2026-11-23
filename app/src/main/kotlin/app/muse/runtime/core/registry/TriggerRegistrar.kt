@@ -104,7 +104,9 @@ class DefaultTriggerRegistrar(
                 if (trigger.type in TriggerTypes.SCHEDULED) {
                     val next = computeNextFireAt(trigger, now, zone())
                     triggerDao.setNextFireAt(trigger.triggerId, next)
-                } else {
+                } else if (trigger.nextFireAt != null) {
+                    // イベント系は next_fire_at を使わない。既に null 以外が入っていれば
+                    // 壊れた行なので明示的に消す（冪等）。
                     triggerDao.setNextFireAt(trigger.triggerId, null)
                 }
                 registered++

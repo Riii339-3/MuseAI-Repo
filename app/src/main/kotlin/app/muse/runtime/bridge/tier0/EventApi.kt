@@ -71,6 +71,9 @@ object EventApi {
     /** JS の値を JSON へ正規化する（対応外の型は E_INVALID_ARG）。 */
     fun toJson(value: Any?): JsonElement = when (value) {
         null -> JsonNull
+        // JsonElement（JsonObject は Map、JsonArray は List を実装する）はそのまま返す。
+        // これを先に判定しないと JsonArray が List 分岐に入り、要素で E_INVALID_ARG になる。
+        is JsonElement -> value
         is Boolean -> JsonPrimitive(value)
         is Int -> JsonPrimitive(value)
         is Long -> JsonPrimitive(value)
