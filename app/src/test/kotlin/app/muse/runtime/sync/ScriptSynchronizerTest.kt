@@ -58,7 +58,8 @@ class ScriptSynchronizerTest {
         val sync = synchronizer({ okResponse() })
         runBlocking { sync.sync() }
         runBlocking { sync.sync() }
-        assertEquals(listOf(false), ingests.map { it.second })
+        // 1 回目は cursor 無し（全件）、2 回目は cursor 有り（差分）
+        assertEquals(listOf(true, false), ingests.map { it.second })
     }
 
     @Test
