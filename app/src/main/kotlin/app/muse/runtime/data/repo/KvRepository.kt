@@ -59,7 +59,7 @@ class DefaultKvRepository(
             throw KvQuotaException("value exceeds ${KvRepository.MAX_VALUE_BYTES} bytes")
         }
         val existing = dao.get(entryId, key)?.sizeBytes ?: 0L
-        val total = dao.totalBytes(entryId) - existing + valueBytes
+        val total = dao.totalBytes(entryId) - existing + valueBytes.toLong()
         if (total > KvRepository.MAX_TOTAL_BYTES) {
             throw KvQuotaException("entry kv exceeds ${KvRepository.MAX_TOTAL_BYTES} bytes")
         }

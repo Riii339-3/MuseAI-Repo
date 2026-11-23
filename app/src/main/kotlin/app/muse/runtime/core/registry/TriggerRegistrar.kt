@@ -93,7 +93,7 @@ class DefaultTriggerRegistrar(
     override suspend fun register(revisionId: Long, now: Long): Int {
         val triggers = triggerDao.listByRevision(revisionId)
         if (triggers.isEmpty()) return 0
-        lock.withLock {
+        return lock.withLock {
             var registered = 0
             triggers.forEach { trigger ->
                 if (!trigger.enabled) {

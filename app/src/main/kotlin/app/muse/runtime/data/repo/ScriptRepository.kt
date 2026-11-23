@@ -15,6 +15,7 @@ import app.muse.runtime.data.db.MuseDatabase
 import app.muse.runtime.data.db.entity.ScriptEntryEntity
 import app.muse.runtime.data.db.entity.ScriptRevisionEntity
 import app.muse.runtime.security.ApprovalManager
+import app.muse.runtime.security.ApprovalResult
 import app.muse.runtime.security.AuthResult
 import app.muse.runtime.security.JsonArrayCodec
 import kotlinx.coroutines.flow.Flow

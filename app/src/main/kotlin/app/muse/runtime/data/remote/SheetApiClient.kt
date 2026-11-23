@@ -137,6 +137,9 @@ class OkHttpSheetApiClient(
                 }
             }
         }
+        // Kotlin は while(true) を Nothing と推論しないため、到達不能な throw で型を確定させる
+        @Suppress("UNREACHABLE_CODE")
+        throw SyncNetworkException(SyncNetworkException.Kind.NETWORK)
     }
 
     /** 1 リクエスト分の結果（本文かリダイレクト）。 */
