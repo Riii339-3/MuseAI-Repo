@@ -24,13 +24,28 @@ import kotlinx.coroutines.sync.withPermit
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
+ * 1 回の実行要求の受け口（設計書 §3.1）。
+ *
+ * ASSUMPTION: EventDispatcher / トリガー発火はこのインタフェース越しに実行する。理由:
+ *             ユニットテストで QuickJS（ネイティブ）を起動せずにディスパッチ順序と
+ *             Request の組み立てを検証できるようにするため。
+ */
+interface TriggerExecutor {
+    /**
+     * @param grantedApiIds 承認済み api_id（null は Tier 1 扱い）
+     * @return 実行しなかった場合（停止中・深度超過）は null
+     */
+    suspend fun execute(request: ExecutionRequest, grantedApiIds: Set<String>? = null): ExecutionResult?
+}
+
+/**
  * 実行の受付と直列化（設計書 §3.1）。
  */
 class ExecutionScheduler(
     private val runner: ScriptRunner,
     private val registry: BridgeRegistry,
     private val triggerDao: TriggerDao,
-) {
+) : TriggerExecutor {
 
     /** 同時実行 2（設計書 §3.1）。 */
     private val permits = Semaphore(2)
@@ -62,10 +77,9 @@ class ExecutionScheduler(
      *
      * @return 実行しなかった場合（停止中・無効トリガー）は null
      */
-    suspend fun execute(
+    override suspend fun execute(
         request: ExecutionRequest,
-        /** 承認済み api_id（Tier 2 判定に使う。null なら Tier 1 として扱う）。 */
-        grantedApiIds: Set<String>? = null,
+        grantedApiIds: Set<String>?,
     ): ExecutionResult? {
         if (halted.get()) return null
         if (request.depth > MAX_DEPTH) return null

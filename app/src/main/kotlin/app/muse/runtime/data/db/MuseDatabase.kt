@@ -20,6 +20,7 @@ import app.muse.runtime.data.db.dao.ScriptEntryDao
 import app.muse.runtime.data.db.dao.ScriptKvDao
 import app.muse.runtime.data.db.dao.ScriptRevisionDao
 import app.muse.runtime.data.db.dao.SecurityEventDao
+import app.muse.runtime.data.db.dao.SyncIngestDao
 import app.muse.runtime.data.db.dao.SyncStateDao
 import app.muse.runtime.data.db.dao.TriggerDao
 import app.muse.runtime.data.db.entity.ApprovalRecordEntity
@@ -73,6 +74,9 @@ abstract class MuseDatabase : RoomDatabase() {
     abstract fun securityEventDao(): SecurityEventDao
 
     abstract fun syncStateDao(): SyncStateDao
+
+    /** 取り込み専用（設計書 §2.5）。 */
+    abstract fun syncIngestDao(): SyncIngestDao
 
     companion object {
         const val DB_NAME = "muse.db"
