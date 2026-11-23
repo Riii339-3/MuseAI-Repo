@@ -15,6 +15,7 @@ import androidx.compose.runtime.compositionLocalOf
  */
 val LocalAppContainer = compositionLocalOf<AppContainer?> { null }
 
-/** 画面から合成根を取り出す（未設定は明示的なエラーにする）。 */
+/** 画面から合成根を取り出す（未設定は明示的なエラーにする）。必ず @Composable 内で呼ぶ。 */
+@androidx.compose.runtime.Composable
 fun requireContainer(): AppContainer =
     LocalAppContainer.current ?: error("AppContainer is not provided by the Activity")

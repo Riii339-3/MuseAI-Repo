@@ -93,7 +93,7 @@ import kotlinx.coroutines.SupervisorJob
  * ASSUMPTION: 生成はすべて遅延（by lazy）。プロセス起動直後（受信機のみ）でも
  *             触った部品だけが初期化される。
  */
-class AppContainer(private val context: Context) {
+class AppContainer(context: Context) {
 
     private val appContext = context.applicationContext
 
@@ -341,12 +341,13 @@ class AppContainer(private val context: Context) {
     val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     /** versionCode（BuildConfig 禁止のため PackageManager から取る）。 */
-    fun appVersionCode(): Int = runCatching {
-        appContext.packageManager.getPackageInfo(appContext.packageName, 0).let { info ->
-            @Suppress("DEPRECATION")
-            info.versionCode
-        }
-    }.getOrDefault(0)
+    fun appVersionCode(): Int {
+        val info = runCatching {
+            appContext.packageManager.getPackageInfo(appContext.packageName, 0)
+        }.getOrNull() ?: return 0
+        @Suppress("DEPRECATION")
+        return info.versionCode
+    }
 
     private companion object {
         const val DATASTORE_NAME = "muse_sync_settings"
