@@ -19,8 +19,8 @@
 | P6 | UI（承認画面・設定・ヘルスチェック）と AppContainer | ✅ |
 | P7 | README・GAS サンプル・Tier0/1/2 サンプル | ✅ |
 
-ユニットテストは約 300 件。CI は test / lint / assembleRelease の 3 段で、すべて緑が前提です。
-最新の件数は CI の artifact `muse-test-reports` で確認できます。
+ユニットテストは **297 件**。CI は test / lint / assembleRelease の 3 段で、すべて緑が前提です。
+最新の結果は CI の artifact `muse-test-reports` で確認できます。
 
 ## クイックスタート
 
@@ -170,3 +170,8 @@ adb shell "run-as app.muse.runtime sqlite3 databases/muse.db \
   （実行時に DB を読み直さない = INV-1）。
 - `alarm.*` は専用テーブルを作らず `triggers` 行として永続化（`trigger_key = alarm:N`）。
 - `ScriptSummary` に `revisionId` を追加（一覧 → 承認詳細の遷移キー）。
+- **承認・取消・同期後のトリガー整合**は `ApprovalTriggerHooks` に集約し、承認成功で
+  `TriggerRegistrar.register` → `ExactAlarmScheduler.scheduleNext`、取消で `unregister` を行います。
+  フックの失敗は承認の成否に影響させず、起動時・同期後の `ScriptRegistrar.registerAllActive` で回復します。
+- 同期は `AppRuntimeBridge.onPeriodicSync` が `ScriptRegistrar.afterIngest` を必ず呼びます
+  （Tier 0 の自動 ACTIVE 登録と承認待ち通知はここで行われます）。
