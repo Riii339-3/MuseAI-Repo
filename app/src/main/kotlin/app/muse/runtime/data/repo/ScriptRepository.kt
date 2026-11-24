@@ -106,6 +106,8 @@ interface ScriptRepository {
 class DefaultScriptRepository(
     private val database: MuseDatabase,
     private val approvalManager: ApprovalManager,
+    /** 承認結果に応じたトリガー整合（§4.4-5）。既定は何もしない（テスト・UI 専用構築用）。 */
+    private val hooks: ApprovalTriggerHooks = ApprovalTriggerHooks(),
 ) : ScriptRepository {
 
     override fun observeSummaries(): Flow<List<ScriptSummary>> =
@@ -133,11 +135,22 @@ class DefaultScriptRepository(
         }
 
     override suspend fun approve(revisionId: Long, displayedSha256: String, auth: AuthResult): ApprovalResult =
-        approvalManager.approve(revisionId, displayedSha256, auth)
+        approvalManager.approve(revisionId, displayedSha256, auth).also { result ->
+            hooks.afterApprove(revisionId, result)
+        }
 
-    override suspend fun reject(revisionId: Long): ApprovalResult = approvalManager.reject(revisionId)
+    override suspend fun reject(revisionId: Long): ApprovalResult =
+        approvalManager.reject(revisionId).also { result ->
+            hooks.afterReject(revisionId, result)
+        }
 
-    override suspend fun revoke(entryId: EntryId): Int = approvalManager.revoke(entryId)
+    override suspend fun revoke(entryId: EntryId): Int {
+        // 取消前に ACTIVE な revision を控える（取消後は active_revision_id が消えるため）
+        val activeRevisionId = database.scriptEntryDao().get(entryId)?.activeRevisionId
+        val rows = approvalManager.revoke(entryId)
+        hooks.afterRevoke(activeRevisionId, rows)
+        return rows
+    }
 
     private suspend fun toSummary(entry: ScriptEntryEntity): ScriptSummary {
         val revisionId = entry.activeRevisionId ?: entry.latestRevisionId

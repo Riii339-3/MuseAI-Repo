@@ -113,7 +113,19 @@ class AppRuntimeBridge(
     }
 
     override suspend fun onPeriodicSync(reason: String): SyncOutcome = runCatching {
-        container.scriptSynchronizer.sync()
+        when (val outcome = container.scriptSynchronizer.sync()) {
+            is SyncOutcome.Success -> {
+                // 設計書 §0.2 / §4.4-1: 取り込み後の事後処理。
+                //   - 新規 ACTIVE（Tier 0 の自動承認）と既存 ACTIVE のトリガーを登録する
+                //     （これを忘れると next_fire_at が null のまま時刻トリガーが発火しない）
+                //   - 承認待ちがあれば承認通知を 1 回だけ出す
+                // 失敗しても同期自体は成功として返す（次回の registerAllActive で回復する）。
+                runCatching { container.scriptRegistrar.afterIngest(outcome.ingest) }
+                runCatching { container.exactAlarmScheduler.scheduleNext() }
+                outcome
+            }
+            else -> outcome
+        }
     }.getOrElse { SyncOutcome.Failed(it.javaClass.simpleName) }
 
     override suspend fun onWatchdog(): WatchdogReport {

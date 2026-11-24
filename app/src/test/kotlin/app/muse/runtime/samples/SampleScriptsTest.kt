@@ -9,6 +9,7 @@
 // INV-2: Tier 表は ApiIdTable（宣言表）を唯一の情報源にする。
 package app.muse.runtime.samples
 
+import app.muse.runtime.core.Tier
 import app.muse.runtime.core.registry.ApiIdTable
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -97,14 +98,14 @@ class SampleScriptsTest {
     @Test
     fun `Tier0 は Tier0 の API だけを使う`() {
         samples[0].declared.forEach { apiId ->
-            assertEquals(apiId, ApiIdTable.all[apiId], 0)
+            assertEquals(apiId, Tier.SAFE, ApiIdTable.all[apiId])
         }
     }
 
     @Test
     fun `Tier1 は Tier2 の API を使わない`() {
         samples[1].declared.forEach { apiId ->
-            assertFalse(apiId, (ApiIdTable.all[apiId]?.level ?: 0) >= 2)
+            assertFalse(apiId, ApiIdTable.all[apiId] == Tier.CRITICAL)
         }
     }
 

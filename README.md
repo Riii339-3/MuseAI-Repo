@@ -19,7 +19,8 @@
 | P6 | UI（承認画面・設定・ヘルスチェック）と AppContainer | ✅ |
 | P7 | README・GAS サンプル・Tier0/1/2 サンプル | ✅ |
 
-テスト **300 件超**（ユニット）。CI は test / lint / assembleRelease の 3 段で、すべて緑が前提です。
+ユニットテストは約 300 件。CI は test / lint / assembleRelease の 3 段で、すべて緑が前提です。
+最新の件数は CI の artifact `muse-test-reports` で確認できます。
 
 ## クイックスタート
 

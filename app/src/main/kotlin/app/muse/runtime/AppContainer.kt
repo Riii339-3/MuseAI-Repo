@@ -57,6 +57,7 @@ import app.muse.runtime.data.remote.RoomIngestStore
 import app.muse.runtime.data.remote.RoomSyncStateStore
 import app.muse.runtime.data.repo.DefaultExecutionLogRepository
 import app.muse.runtime.data.repo.DefaultKvRepository
+import app.muse.runtime.data.repo.ApprovalTriggerHooks
 import app.muse.runtime.data.repo.DefaultScriptRepository
 import app.muse.runtime.data.repo.ExecutionLogRepository
 import app.muse.runtime.data.repo.ScriptRepository
@@ -291,7 +292,23 @@ class AppContainer(context: Context) {
     // ---- リポジトリ ----
 
     val scriptRepository: ScriptRepository by lazy {
-        DefaultScriptRepository(database = database, approvalManager = approvalManager)
+        DefaultScriptRepository(
+            database = database,
+            approvalManager = approvalManager,
+            // 承認直後にトリガーを登録し、次の 1 件をアラームへ載せる（設計書 §4.4-5）。
+            // ASSUMPTION: ApprovalManager のトランザクション内からは呼ばず、承認成功後に呼ぶ。
+            //             失敗しても承認自体は成立させる（trigger 登録は起動時の registerAllActive でも回復する）。
+            hooks = ApprovalTriggerHooks(
+                onApproved = { revisionId, now ->
+                    triggerRegistrar.register(revisionId, now)
+                    exactAlarmScheduler.scheduleNext(now)
+                },
+                onRevoked = { revisionId ->
+                    triggerRegistrar.unregister(revisionId)
+                    exactAlarmScheduler.scheduleNext()
+                },
+            ),
+        )
     }
 
     val executionLogRepository: ExecutionLogRepository by lazy {

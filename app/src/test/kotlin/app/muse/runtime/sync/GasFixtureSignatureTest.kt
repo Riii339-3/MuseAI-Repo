@@ -36,11 +36,14 @@ class GasFixtureSignatureTest {
 
     @Test
     fun `署名を 1 文字変えると失効する`() {
-        // 末尾の 1 文字（hex の最後）だけを変える
+        // 末尾の 1 文字（hex の最後）だけを変える。
+        // 同じ文字に置き換えると「改変していない」ことになるため、必ず別の文字にする。
         val raw = fixture()
         val sigStart = raw.indexOf("\"sig\":\"") + "\"sig\":\"".length
         val sigEnd = raw.indexOf('"', sigStart)
-        val tampered = raw.substring(0, sigStart) + "0" + raw.substring(sigStart + 1, sigEnd) + raw.substring(sigEnd)
+        val last = raw[sigEnd - 1]
+        val replacement = if (last == '0') '1' else '0'
+        val tampered = raw.substring(0, sigEnd - 1) + replacement + raw.substring(sigEnd)
         val envelope = SyncDtos.decode(tampered)
         val verifier = HmacSyncSignatureVerifier { secret }
         assertTrue(kotlinx.coroutines.runBlocking { verifier.verify(envelope) } is SignatureResult.Invalid)
