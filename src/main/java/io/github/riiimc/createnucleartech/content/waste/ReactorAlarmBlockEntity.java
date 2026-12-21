@@ -37,7 +37,7 @@ public class ReactorAlarmBlockEntity extends BlockEntity {
         if (level == null || level.isClientSide) {
             return;
         }
-        if (level.getGameTime() % 20 != 0) {
+        if (runningTicks() % 20 != 0) {
             return;
         }
         int found = 0;

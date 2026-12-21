@@ -34,7 +34,7 @@ public class DecontaminationShowerBlockEntity extends MachineBlockEntity {
 
     @Override
     protected void serverTick(Level level, BlockPos pos, BlockState state) {
-        if (level.getGameTime() % 10 != 0) {
+        if (runningTicks() % 10 != 0) {
             return;
         }
         FluidTank tank = machine.tank(0);

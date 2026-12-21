@@ -105,3 +105,24 @@ idea {
         downloadJavadoc = true
     }
 }
+
+// ---------------------------------------------------------------------------
+// Development runs
+//
+// `runServer` doubles as the self test harness: set CNT_SELFTEST=1 and the mod
+// verifies registries, resources, machines and radiation before halting.
+// `runClient` with CNT_SMOKE=1 boots to the title screen, validates every asset
+// and exits, which is what CI uses to catch client side problems.
+// ---------------------------------------------------------------------------
+runs {
+    client {
+        client()
+    }
+    server {
+        server()
+        programArgument '--nogui'
+    }
+    gameTestServer {
+        type = 'gameTestServer'
+    }
+}

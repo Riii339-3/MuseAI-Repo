@@ -265,6 +265,7 @@ def fluid(name, amount):
     return {"type": "neoforge:single", "amount": amount, "fluid": name}
 
 
+
 def shaped(name, pattern, key, result, count=1, category="misc"):
     recipe(name, {
         "type": "minecraft:crafting_shaped",
@@ -391,7 +392,7 @@ def gen_recipes():
     # --- plates (Create press) --------------------------------------------
     pressing("steel_plate", steel, item("steel_plate"))
     pressing("lead_plate", lead, item("lead_plate"))
-    pressing("graphite_rod", item("graphite_dust"), item("graphite_rod"))
+    pressing("graphite_rod", {"item": ours("graphite_dust")}, item("graphite_rod"))
 
     # --- phase 1: steel / graphite ----------------------------------------
     mixing("steel_ingot", [{"item": "minecraft:iron_ingot"}, {"item": "minecraft:coal"}],
@@ -757,6 +758,9 @@ def gen_lang():
                  "tritium", "steam", "dense_steam", "superheated_steam"]:
         en[f"fluid.{NS}.{name}"] = EN.get(name, name)
         ja[f"fluid.{NS}.{name}"] = JA.get(name, name)
+        # the matching LiquidBlock needs a block.* key as well
+        en[f"block.{NS}.{name}"] = EN.get(f"block_{name}", EN.get(name, name))
+        ja[f"block.{NS}.{name}"] = JA.get(f"block_{name}", JA.get(name, name))
     en.update(EXTRA_EN)
     ja.update(EXTRA_JA)
     write_json(f"src/main/resources/assets/{NS}/lang/en_us.json", dict(sorted(en.items())))

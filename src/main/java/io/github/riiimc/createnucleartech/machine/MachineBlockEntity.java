@@ -29,6 +29,11 @@ public abstract class MachineBlockEntity extends BlockEntity implements IMachine
     protected final MachineInventory machine;
     private int ticks;
 
+    /** Ticks this block entity has been running; used by machines whose logic runs once per second. */
+    protected int runningTicks() {
+        return ticks;
+    }
+
     protected MachineBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         this(type, pos, state, 0, new int[0]);
     }

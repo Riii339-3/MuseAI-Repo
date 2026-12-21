@@ -70,6 +70,68 @@
 - 起爆: 火打ち石 / 爆薬 / レッドストーン、導火 10 秒
 - `en_us.json` / `ja_jp.json` を生成器から出力
 
+## 検証スタック
+
+「コンパイルが通る」だけでは Minecraft Mod は動かないので、4 段階で検証する。
+
+| 段階 | コマンド | 見るもの |
+| --- | --- | --- |
+| 静的検査 | `python3 tools/validate.py` | 登録名とアセット/データの相互参照（モデル・lang・タグ・レシピの形・loot・worldgen） |
+| GameTest | `./gradlew runGameTestServer` | registries / BE生成 / NBT往復 / レシピ読込 / worldgen / 遠心 / タービン / 炉 / 放射線 / 爆発 |
+| セルフテスト | `CNT_SELFTEST=1 ./gradlew runServer` | 上記全部を実サーバで。`SELFTEST RESULT: PASS` で終了コード 0 |
+| クライアント | `CNT_SMOKE=1 xvfb-run ./gradlew runClient` | タイトル画面到達・全アイテム/ブロックのモデル解決・GUIテクスチャ存在 |
+
+### 静的検査 (`tools/validate.py`)
+
+`ModBlocks` / `ModItems` / `ModFluids` の登録名をソースから抽出し、次を突き合わせる。
+
+- ブロック → blockstate / block model / loot table / lang / BlockItem
+- アイテム → item model / lang
+- モデルの `parent` と `textures` の参照先が実在するか
+- レシピの型ごとの必須キー（`create:mixing` は `ingredients`+`results`、`create:crushing` は
+  `processing_time` も、`create:sequenced_assembly` は `transitional_item` も…）
+- `pattern` の行長と key の整合、イングリディエントが `item`/`tag`/`neoforge:single` のいずれか
+- レシピ・loot・worldgen が参照する `createnucleartech:` ID の実在
+- 静的リスト（`ModFluids.ALL` など）の宣言順（フィールド初期化順バグの検出）
+
+実際にこれで `pressing/graphite_rod.json` のイングリディエントが `{"id": ...}`（不正、
+Ingredient は `{"item": ...}`）になっているバグを検出した。
+
+### GameTest / セルフテスト
+
+`gametest/CNTChecks` にチェック本体を置き、`CNTGameTests`（`RegisterGameTestsEvent`）と
+`CNTSelfTest`（`ServerStartedEvent` + 環境変数）の両方から呼ぶ。チェックは互いに独立に走り、
+失敗しても残りを実行するので 1 回の CI で最大限の情報が得られる。
+
+主なチェック:
+
+- 全 BlockEntity: 設置 → 生成確認 → `saveWithFullMetadata` → 新規 BE に `loadWithComponents` →
+  再保存して NBT が一致するか（＝保存/読込のバグ検出）
+- loot: `Block.getDrops(...)` をダイヤ工具で評価し、鉱石と機械が実際にドロップするか
+- レシピ: 読み込まれた自前レシピ数と、結果が空でないか
+- worldgen: configured/placed feature と biome modifier が実際にレジストリに載っているか
+- Gas Centrifuge: 128 RPM で UF6 → 濃縮/劣化、8 RPM では処理しないこと
+- Steam Turbine: 過熱蒸気で 128 RPM / 2048 SU、蒸気を抜くと 0 RPM
+- ZIRNOX: 燃料 + 水で蒸気が出るか / シカゴパイル: 黒鉛 26 個で臨界、1 個壊すと停止
+- 放射線: 加算・減算・上限・防御・フィールド・シュラビジウム所持線量
+- 核爆発: 試験用の石の塊を実際に削るか
+
+### クライアントスモークテスト
+
+`CNT_SMOKE=1` で起動すると、タイトル画面到達後に
+
+1. GUI テクスチャ / モデル / lang / blockstate が ResourceManager から読めるか
+2. 全アイテムと全ブロックが `missing model` ではない焼成モデルを持つか
+
+を確認して `SMOKE RESULT: PASS|FAIL` を出して JVM を終了する。CI はさらにログから
+`Unable to load model` / `Missing textures in model` / `Texture ... does not exist` を grep する。
+
+### CI のログ公開
+
+Actions のログアーカイブに到達できない環境でも原因を追えるよう、各ジョブは抜粋ログを
+`.ci/{build,tests,client}.log` としてブランチへ push する（コミットメッセージに `[skip ci]`）。
+`bash .github/publish-log.sh <name>` が競合時に rebase リトライする。
+
 ## 既知の制限 / 次の一手
 
 - ミサイルは未実装 (DESIGN §9 ロードマップ)

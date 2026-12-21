@@ -82,10 +82,12 @@ public abstract class AbstractReactorBlockEntity extends MachineBlockEntity impl
 
     @Override
     public void serverTick(Level level, BlockPos pos, BlockState state) {
-        if (level.getGameTime() % 20 != 0) {
+        // The reactor logic runs once per second. Using the block entity's own tick counter (instead
+        // of level.getGameTime()) keeps it deterministic and testable.
+        if (runningTicks() % 20 != 0) {
             return;
         }
-        if (level.getGameTime() % 100 == 0) {
+        if (runningTicks() % 100 == 0) {
             formed = checkStructure();
         }
 

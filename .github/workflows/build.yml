@@ -1,4 +1,4 @@
-name: Build
+name: Build and verify
 
 on:
   push:
@@ -9,18 +9,18 @@ on:
 permissions:
   contents: write
 
+env:
+  GRADLE_OPTS: -Dorg.gradle.console=plain
+
 jobs:
   build:
+    name: Compile and package
     runs-on: ubuntu-latest
-    timeout-minutes: 120
-    env:
-      GRADLE_OPTS: -Dorg.gradle.console=plain
+    timeout-minutes: 90
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          fetch-tags: true
 
       - name: Setup JDK 21
         uses: actions/setup-java@v4
@@ -28,56 +28,193 @@ jobs:
           java-version: '21'
           distribution: 'temurin'
 
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v4
 
-      - name: Validate resources (JSON syntax)
+      - name: Validate resources (json + cross references)
         run: |
           python3 - <<'PY'
           import json, pathlib, sys
           bad = []
-          root = pathlib.Path('src/main/resources')
-          for p in root.rglob('*.json'):
+          for p in pathlib.Path('src/main/resources').rglob('*.json'):
               try:
                   json.loads(p.read_text(encoding='utf-8'))
               except Exception as e:
                   bad.append(f'{p}: {e}')
           if bad:
-              print('\n'.join(bad))
-              sys.exit(1)
+              print('\n'.join(bad)); sys.exit(1)
           print('all json ok')
           PY
+          python3 tools/validate.py
 
-      - name: Compile (compileJava)
-        id: compile
+      - name: Compile and build
+        id: build
         continue-on-error: true
-        run: ./gradlew --no-daemon --console=plain compileJava 2>&1 | tee build-compile.log
+        run: ./gradlew --console=plain build -x test 2>&1 | tee build.log
 
-      - name: Build (jar)
-        id: jar
-        if: steps.compile.outcome == 'success'
-        run: ./gradlew --no-daemon --console=plain build -x test 2>&1 | tee build-jar.log
-
-      # Publish the compile log back to the branch so that the log is readable without
-      # access to the Actions log archive (see docs/PHASES.md).
-      - name: Publish build log on failure
-        if: steps.compile.outcome != 'success' || steps.jar.outcome == 'failure'
-        run: |
-          mkdir -p .ci
-          { echo "# last build log"; echo; echo '```'; tail -c 60000 build-compile.log build-jar.log 2>/dev/null; echo '```'; } > .ci/last-build.log
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add -A .ci
-          git commit -m "ci: build log [skip ci]" || true
-          git push origin HEAD:${GITHUB_REF_NAME} || true
-
-      - name: Fail if compile failed
-        if: steps.compile.outcome != 'success'
-        run: exit 1
-
-      - name: Upload artifact
+      - name: Upload jar
+        if: steps.build.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: createnucleartech-jar
           path: build/libs/*.jar
           if-no-files-found: warn
+
+      - name: Publish log
+        if: always()
+        run: |
+          mkdir -p .ci
+          { echo '## build'; grep -nE 'error:|warning:|FAILED|BUILD (SUCCESSFUL|FAILED)|^ERROR|^WARN' build.log | tail -400 ; } > .ci/build.log || true
+          bash .github/publish-log.sh build
+
+      - name: Fail if the build failed
+        if: steps.build.outcome != 'success'
+        run: exit 1
+
+  tests:
+    name: Self test and game tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Prepare run directories
+        run: |
+          mkdir -p run/server
+          echo "eula=true" > run/server/eula.txt
+          cat > run/server/server.properties <<'EOF'
+          online-mode=false
+          level-type=minecraft\:flat
+          spawn-protection=0
+          max-tick-time=-1
+          sync-chunk-writes=false
+          EOF
+
+      - name: Self test (dedicated server)
+        id: selftest
+        continue-on-error: true
+        env:
+          CNT_SELFTEST: '1'
+        run: timeout 1500 ./gradlew --console=plain runServer 2>&1 | tee selftest.log || true
+
+      - name: Game tests
+        id: gametest
+        continue-on-error: true
+        run: timeout 1500 ./gradlew --console=plain runGameTestServer 2>&1 | tee gametest.log || true
+
+      - name: Report
+        id: report
+        run: |
+          status=0
+          echo "--- self test ---"
+          grep -E "SELFTEST (PASS|FAIL|RESULT)|checks passed" selftest.log || echo "(no self test output)"
+          grep -q "SELFTEST RESULT: PASS" selftest.log || { echo "self test did not pass"; status=1; }
+          echo "--- game tests ---"
+          grep -E "GameTest|All required tests|tests passed|failed" gametest.log | tail -40 || true
+          if grep -qE "GameTest.*(failed|error)|Failed to run|1 required test" gametest.log; then
+            echo "game tests failed"; status=1
+          fi
+          grep -qE "All required tests passed|All [0-9]+ required tests passed" gametest.log || { echo "game test server did not report success"; status=1; }
+          exit $status
+
+      - name: Publish log
+        if: always()
+        run: |
+          mkdir -p .ci
+          { echo '## self test'; grep -E "SELFTEST|checks passed|FAIL" selftest.log | tail -120 ;
+            echo; echo '## game tests'; grep -E "GameTest|required tests|Exception|FAIL" gametest.log | tail -120 ;
+            echo; echo '## errors'; grep -nE "ERROR|Exception|Failed to load|Couldn't parse|Parsing error" selftest.log gametest.log | tail -200 ; } > .ci/tests.log || true
+          bash .github/publish-log.sh tests
+
+      - name: Fail if the tests failed
+        if: steps.report.outcome != 'success'
+        run: exit 1
+
+  client:
+    name: Client smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Install virtual display and software GL
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb mesa-utils libgl1-mesa-dri libglu1-mesa || true
+
+      - name: Prepare client directory
+        run: |
+          mkdir -p run/client
+          cat > run/client/options.txt <<'EOF'
+          version:3955
+          onboardAccessibility:false
+          tutorialStep:none
+          skipMultiplayerWarning:true
+          pauseOnLostFocus:false
+          fullscreen:false
+          renderDistance:2
+          simulationDistance:2
+          graphicsMode:0
+          guiScale:0
+          soundCategory_master:0.0
+          FOV:0.0
+          EOF
+
+      - name: Client smoke run
+        id: smoke
+        continue-on-error: true
+        env:
+          CNT_SMOKE: '1'
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          MESA_GL_VERSION_OVERRIDE: '4.5'
+          MESA_GLSL_VERSION_OVERRIDE: '450'
+        run: |
+          timeout 1500 xvfb-run -a -s "-screen 0 1280x720x24" \
+            ./gradlew --console=plain runClient 2>&1 | tee client.log || true
+
+      - name: Report
+        id: report
+        run: |
+          status=0
+          grep -E "SMOKE (FAIL|RESULT|checked)" client.log || echo "(no smoke output)"
+          grep -q "SMOKE RESULT: PASS" client.log || { echo "client smoke test did not pass"; status=1; }
+          # asset / model problems are only logged, never fatal
+          if grep -qE "Unable to load model|Missing textures in model|Missing model for|Failed to load model|Texture .* does not exist" client.log; then
+            echo "asset problems found"; grep -E "Unable to load model|Missing textures in model|Missing model for|Failed to load model|Texture .* does not exist" client.log | head -40; status=1
+          fi
+          if grep -qE "Caused by: java.lang.(NullPointerException|ClassCastException)|Reported exception thrown!" client.log; then
+            echo "exceptions during client startup"; grep -E -A5 "Reported exception thrown!" client.log | head -60; status=1
+          fi
+          exit $status
+
+      - name: Publish log
+        if: always()
+        run: |
+          mkdir -p .ci
+          { echo '## smoke'; grep -E "SMOKE" client.log | tail -80 ;
+            echo; echo '## asset problems'; grep -nE "Unable to load model|Missing textures|does not exist|Failed to load" client.log | tail -80 ;
+            echo; echo '## errors'; grep -nE "ERROR|Exception|Caused by" client.log | tail -150 ; } > .ci/client.log || true
+          bash .github/publish-log.sh client
+
+      - name: Fail if the smoke test failed
+        if: steps.report.outcome != 'success'
+        run: exit 1

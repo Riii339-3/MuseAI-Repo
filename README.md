@@ -30,6 +30,17 @@ HBM's Nuclear Tech Mod の題材を Create の文法 (回転動力 SU・流体�
 
 設計方針・フェーズ計画は [docs/DESIGN.md](docs/DESIGN.md)、実装メモは [docs/PHASES.md](docs/PHASES.md)。
 
+## 検証
+
+```bash
+python3 tools/validate.py                       # 静的検査（数秒）
+./gradlew runGameTestServer                     # GameTest
+CNT_SELFTEST=1 ./gradlew runServer              # セルフテスト（実サーバで全部）
+CNT_SMOKE=1 xvfb-run ./gradlew runClient        # クライアントスモーク
+```
+
+詳細は [docs/PHASES.md](docs/PHASES.md#検証スタック)。
+
 ## ビルド
 
 ```bash
