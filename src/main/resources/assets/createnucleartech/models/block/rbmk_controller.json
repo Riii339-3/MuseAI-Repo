@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "up": "createnucleartech:block/rbmk_controller_top",
+    "north": "createnucleartech:block/rbmk_controller_front",
+    "east": "createnucleartech:block/rbmk_controller_side",
+    "west": "createnucleartech:block/rbmk_controller_side",
+    "south": "createnucleartech:block/rbmk_controller_side",
+    "down": "createnucleartech:block/rbmk_controller_top",
+    "particle": "createnucleartech:block/rbmk_controller_side"
+  }
+}

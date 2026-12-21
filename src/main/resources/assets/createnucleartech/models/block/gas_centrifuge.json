@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "up": "createnucleartech:block/gas_centrifuge_top",
+    "north": "createnucleartech:block/gas_centrifuge_front",
+    "east": "createnucleartech:block/gas_centrifuge_side",
+    "west": "createnucleartech:block/gas_centrifuge_side",
+    "south": "createnucleartech:block/gas_centrifuge_side",
+    "down": "createnucleartech:block/gas_centrifuge_top",
+    "particle": "createnucleartech:block/gas_centrifuge_side"
+  }
+}

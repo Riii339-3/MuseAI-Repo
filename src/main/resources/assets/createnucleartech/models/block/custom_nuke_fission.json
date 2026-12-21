@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "up": "createnucleartech:block/custom_nuke_fission_top",
+    "north": "createnucleartech:block/custom_nuke_fission_front",
+    "east": "createnucleartech:block/custom_nuke_fission_side",
+    "west": "createnucleartech:block/custom_nuke_fission_side",
+    "south": "createnucleartech:block/custom_nuke_fission_side",
+    "down": "createnucleartech:block/custom_nuke_fission_top",
+    "particle": "createnucleartech:block/custom_nuke_fission_side"
+  }
+}

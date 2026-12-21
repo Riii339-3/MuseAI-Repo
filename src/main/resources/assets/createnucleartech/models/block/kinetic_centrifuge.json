@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "up": "createnucleartech:block/kinetic_centrifuge_top",
+    "north": "createnucleartech:block/kinetic_centrifuge_front",
+    "east": "createnucleartech:block/kinetic_centrifuge_side",
+    "west": "createnucleartech:block/kinetic_centrifuge_side",
+    "south": "createnucleartech:block/kinetic_centrifuge_side",
+    "down": "createnucleartech:block/kinetic_centrifuge_top",
+    "particle": "createnucleartech:block/kinetic_centrifuge_side"
+  }
+}

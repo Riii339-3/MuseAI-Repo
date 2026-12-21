@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "up": "createnucleartech:block/zirnox_top",
+    "north": "createnucleartech:block/zirnox_front",
+    "east": "createnucleartech:block/zirnox_side",
+    "west": "createnucleartech:block/zirnox_side",
+    "south": "createnucleartech:block/zirnox_side",
+    "down": "createnucleartech:block/zirnox_top",
+    "particle": "createnucleartech:block/zirnox_side"
+  }
+}

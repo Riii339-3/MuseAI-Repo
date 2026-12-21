@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "up": "createnucleartech:block/chicago_pile_controller_top",
+    "north": "createnucleartech:block/chicago_pile_controller_front",
+    "east": "createnucleartech:block/chicago_pile_controller_side",
+    "west": "createnucleartech:block/chicago_pile_controller_side",
+    "south": "createnucleartech:block/chicago_pile_controller_side",
+    "down": "createnucleartech:block/chicago_pile_controller_top",
+    "particle": "createnucleartech:block/chicago_pile_controller_side"
+  }
+}

@@ -1,0 +1,36 @@
+# eclipse
+bin
+*.launch
+.settings
+.metadata
+.classpath
+.project
+
+# idea
+out
+*.ipr
+*.iws
+*.iml
+.idea
+
+# gradle
+build
+.gradle
+.gradletasknamecache
+
+# run directories
+run
+runs
+run-data
+run-client
+run-server
+
+# generated / local
+repo
+*.log
+.DS_Store
+__pycache__/
+.venv/
+
+# tooling scratch
+tools/out/

@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "up": "createnucleartech:block/control_rod_top",
+    "north": "createnucleartech:block/control_rod_front",
+    "east": "createnucleartech:block/control_rod_side",
+    "west": "createnucleartech:block/control_rod_side",
+    "south": "createnucleartech:block/control_rod_side",
+    "down": "createnucleartech:block/control_rod_top",
+    "particle": "createnucleartech:block/control_rod_side"
+  }
+}

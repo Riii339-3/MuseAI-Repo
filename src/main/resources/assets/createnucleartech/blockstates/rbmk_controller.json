@@ -1,0 +1,20 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "createnucleartech:block/rbmk_controller",
+      "y": 0
+    },
+    "facing=east": {
+      "model": "createnucleartech:block/rbmk_controller",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "createnucleartech:block/rbmk_controller",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "createnucleartech:block/rbmk_controller",
+      "y": 270
+    }
+  }
+}

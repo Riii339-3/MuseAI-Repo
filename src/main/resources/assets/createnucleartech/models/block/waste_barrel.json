@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "up": "createnucleartech:block/waste_barrel_top",
+    "north": "createnucleartech:block/waste_barrel_front",
+    "east": "createnucleartech:block/waste_barrel_side",
+    "west": "createnucleartech:block/waste_barrel_side",
+    "south": "createnucleartech:block/waste_barrel_side",
+    "down": "createnucleartech:block/waste_barrel_top",
+    "particle": "createnucleartech:block/waste_barrel_side"
+  }
+}

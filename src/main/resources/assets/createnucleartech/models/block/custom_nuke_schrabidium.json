@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "up": "createnucleartech:block/custom_nuke_schrabidium_top",
+    "north": "createnucleartech:block/custom_nuke_schrabidium_front",
+    "east": "createnucleartech:block/custom_nuke_schrabidium_side",
+    "west": "createnucleartech:block/custom_nuke_schrabidium_side",
+    "south": "createnucleartech:block/custom_nuke_schrabidium_side",
+    "down": "createnucleartech:block/custom_nuke_schrabidium_top",
+    "particle": "createnucleartech:block/custom_nuke_schrabidium_side"
+  }
+}

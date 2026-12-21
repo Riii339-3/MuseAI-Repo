@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "up": "createnucleartech:block/rtg_top",
+    "north": "createnucleartech:block/rtg_front",
+    "east": "createnucleartech:block/rtg_side",
+    "west": "createnucleartech:block/rtg_side",
+    "south": "createnucleartech:block/rtg_side",
+    "down": "createnucleartech:block/rtg_top",
+    "particle": "createnucleartech:block/rtg_side"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "up": "createnucleartech:block/rbmk_fuel_channel_top",
+    "north": "createnucleartech:block/rbmk_fuel_channel_front",
+    "east": "createnucleartech:block/rbmk_fuel_channel_side",
+    "west": "createnucleartech:block/rbmk_fuel_channel_side",
+    "south": "createnucleartech:block/rbmk_fuel_channel_side",
+    "down": "createnucleartech:block/rbmk_fuel_channel_top",
+    "particle": "createnucleartech:block/rbmk_fuel_channel_side"
+  }
+}

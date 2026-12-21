@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "up": "createnucleartech:block/decontamination_shower_top",
+    "north": "createnucleartech:block/decontamination_shower_front",
+    "east": "createnucleartech:block/decontamination_shower_side",
+    "west": "createnucleartech:block/decontamination_shower_side",
+    "south": "createnucleartech:block/decontamination_shower_side",
+    "down": "createnucleartech:block/decontamination_shower_top",
+    "particle": "createnucleartech:block/decontamination_shower_side"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "createnucleartech:block/decontamination_shower",
+      "y": 0
+    },
+    "facing=east": {
+      "model": "createnucleartech:block/decontamination_shower",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "createnucleartech:block/decontamination_shower",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "createnucleartech:block/decontamination_shower",
+      "y": 270
+    }
+  }
+}
