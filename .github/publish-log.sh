@@ -26,6 +26,11 @@ if [ "$(wc -c < "$log")" -gt 200000 ]; then
   tail -c 200000 "$log" > "$log.tmp" && mv "$log.tmp" "$log"
 fi
 
+# The repository is reset to the published state below, which would restore the *old* tracked log,
+# so keep the fresh one outside the working tree first.
+scratch="$(mktemp -d)"
+cp "$log" "$scratch/published.log" || exit 0
+
 git config user.name "github-actions[bot]"
 git config user.email "github-actions[bot]@users.noreply.github.com"
 
@@ -33,6 +38,7 @@ for attempt in 1 2 3 4 5; do
   git fetch --quiet origin "$branch" || true
   git reset --hard --quiet "origin/$branch" || true
   mkdir -p .ci
+  cp "$scratch/published.log" "$log"
   git add -f "$log"
   if git diff --cached --quiet; then
     echo "log unchanged"
