@@ -1,50 +1,6 @@
 ## self test markers
 
 ## self test tail
-Downloading https://services.gradle.org/distributions/gradle-8.14.2-bin.zip
-.............10%.............20%.............30%.............40%.............50%.............60%.............70%.............80%.............90%..............100%
-
-Welcome to Gradle 8.14.2!
-
-Here are the highlights of this release:
- - Java 24 support
- - GraalVM Native Image toolchain selection
- - Enhancements to test reporting
- - Build Authoring improvements
-
-For more details see https://docs.gradle.org/8.14.2/release-notes.html
-
-To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.14.2/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
-Daemon will be stopped at the end of the build 
-> Task :cacheVersionManifest1.21.1
-> Task :cacheVersionExecutableClient1.21.1
-> Task :cacheVersionExecutableServer1.21.1
-> Task :cacheVersionMappingsClient1.21.1
-> Task :cacheVersionMappingsServer1.21.1
-> Task :neoFormListLibraries
-> Task :neoFormStripClient
-> Task :neoFormExtractServer
-> Task :neoFormStripServer
-> Task :neoFormMerge
-> Task :neoFormMergeMappings
-> Task :neoFormRename
-> Task :neoFormDecompile
-> Task :neoFormApplyForgesAccessTransformer
-> Task :neoFormInject
-> Task :neoFormPatch
-> Task :neoFormPatchUserDev
-> Task :neoFormApplyOfficialMappings
-
-> Task :neoFormApplyParchment
-Failed to create binary representation for type net.neoforged.fml.common.asm.enumextension.ExtensionInfo
-Failed to create binary representation for type net.neoforged.fml.common.asm.enumextension.ExtensionInfo
-Failed to create binary representation for type net.neoforged.fml.common.asm.enumextension.ExtensionInfo
-Failed to create binary representation for type net.neoforged.fml.common.asm.enumextension.ExtensionInfo
-Failed to create binary representation for type net.neoforged.fml.common.asm.enumextension.ExtensionInfo
-Failed to create binary representation for type net.neoforged.fml.common.asm.enumextension.ExtensionInfo
-Failed to create binary representation for type net.neoforged.fml.common.asm.enumextension.ExtensionInfo
-Failed to create binary representation for type net.neoforged.fml.common.asm.enumextension.ExtensionInfo
-Failed to create binary representation for type net.neoforged.fml.common.asm.enumextension.ExtensionInfo
 Failed to create binary representation for type net.neoforged.fml.common.asm.enumextension.ExtensionInfo
 Failed to create binary representation for type net.neoforged.fml.common.asm.enumextension.ExtensionInfo
 Failed to create binary representation for type net.neoforged.fml.common.asm.enumextension.ExtensionInfo
@@ -86,10 +42,6 @@ Note: Recompile with -Xlint:unchecked for details.
 /home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/gametest/CNTGameTests.java:17: warning: [removal] Bus in EventBusSubscriber has been deprecated and marked for removal
 @EventBusSubscriber(modid = CNT.ID, bus = EventBusSubscriber.Bus.MOD)
                                                             ^
-/home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/machine/menu/MachineMenu.java:69: error: incompatible types: bad return type in method reference
-        ItemHandlerContainer container = new ItemHandlerContainer(this::resolveHandler, slotCount);
-                                                                  ^
-    IItemHandler cannot be converted to IItemHandlerModifiable
 /home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/registry/ModCapabilities.java:11: warning: [removal] bus() in EventBusSubscriber has been deprecated and marked for removal
 @EventBusSubscriber(modid = CNT.ID, bus = EventBusSubscriber.Bus.MOD)
                                     ^
@@ -101,72 +53,159 @@ Note: Recompile with -Xlint:unchecked for details.
                     ^
 Note: Some input files use or override a deprecated API.
 Note: Recompile with -Xlint:deprecation for details.
-Note: Some messages have been simplified; recompile with -Xdiags:verbose to get full output
-1 error
 9 warnings
 
-> Task :compileJava FAILED
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/selftest-1797836887790.json
+> Task :processResources
+> Task :classes
+> Task :neoFormJoined1.21.1-20240808.144430DownloadAssets
+> Task :neoFormJoined1.21.1-20240808.144430ExtractNatives
+> Task :writeMinecraftClasspathServer
+
+> Task :runServer
+[32m[07:24:53.617] [main/INFO] [Launcher/MODLAUNCHER]: ModLauncher running: args [--nogui, --launchTarget, forgeserverdev, --gameDir, ., --fml.fmlVersion, 4.0.42, --fml.mcVersion, 1.21.1, --fml.neoForgeVersion, 21.1.219, --fml.neoFormVersion, 20240808.144430] 
+[m[32m[07:24:53.619] [main/INFO] [Launcher/MODLAUNCHER]: JVM identified as Eclipse Adoptium OpenJDK 64-Bit Server VM 21.0.13.1+2-LTS 
+[m[32m[07:24:53.622] [main/INFO] [Launcher/MODLAUNCHER]: ModLauncher 11.0.5+main.901c6ea8 starting: java version 21.0.13.1 by Eclipse Adoptium; OS Linux arch amd64 version 7.0.0-1024-azure 
+[m[32m[07:24:53.771] [main/INFO] [loading.ImmediateWindowHandler/]: ImmediateWindowProvider not loading because launch target is forgeserverdev 
+[m[32m[07:24:53.858] [main/INFO] [mixin/]: SpongePowered MIXIN Subsystem Version=0.8.7 Source=union:/home/runner/.gradle/caches/modules-2/files-2.1/net.fabricmc/sponge-mixin/0.15.2+mixin.0.8.7/2af2f021d8e02a0220dc27a7a72b4666d66d44ca/sponge-mixin-0.15.2+mixin.0.8.7.jar%23130!/ Service=ModLauncher Env=SERVER 
+[m[32m[07:24:54.160] [main/INFO] [loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "neoforge-21.1.219.jar" [locator: neoforge devenv provider ([/home/runner/work/MuseAI-Repo/MuseAI-Repo/.gradle/repositories/ng_dummy_ng/net/neoforged/neoforge/21.1.219/neoforge-21.1.219.jar])] 
+[m[32m[07:24:54.196] [main/INFO] [loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "neoforge-21.1.219.jar" [locator: neoforge devenv provider ([/home/runner/work/MuseAI-Repo/MuseAI-Repo/.gradle/repositories/ng_dummy_ng/net/neoforged/neoforge/21.1.219/neoforge-21.1.219.jar])] 
+[m[32m[07:24:54.216] [main/INFO] [loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "main" [locator: userdev mods and services, reader: mod manifest] 
+[m[32m[07:24:54.236] [main/INFO] [loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "neoforge-21.1.219.jar" [locator: userdev mods and services, reader: mod manifest] 
+[m[32m[07:24:54.255] [main/INFO] [loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "create-1.21.1-6.0.10-280-slim.jar" [locator: userdev mods and services, reader: mod manifest] 
+[m[32m[07:24:54.279] [main/INFO] [loading.moddiscovery.ModDiscoverer/SCAN]: Found gamelibrary file "mixinextras-neoforge-0.5.0.jar" [locator: userdev mods and services, reader: mod manifest] 
+[m[33m[07:24:54.395] [main/WARN] [selection.JarSelector/]: Attempted to select a dependency jar for JarJar which was passed in as source: library:mixinextras.neoforge. Using Mod File: /home/runner/.gradle/caches/modules-2/files-2.1/io.github.llamalad7/mixinextras-neoforge/0.5.0/d734b83ce6542bb70ea31755c1595b88992dbe65/mixinextras-neoforge-0.5.0.jar 
+[m[32m[07:24:54.395] [main/INFO] [loading.moddiscovery.locators.JarInJarDependencyLocator/]: Found 1 dependencies adding them to mods collection 
+[m[32m[07:24:54.395] [main/INFO] [loading.moddiscovery.ModDiscoverer/SCAN]: Found library file "net.neoforged.neoforge-coremods-21.1.219.jar" [parent: neoforge-21.1.219.jar, locator: jarinjar, reader: mod manifest] 
+[m[32m[07:24:54.397] [main/INFO] [loading.moddiscovery.ModDiscoverer/]: 
+     Mod List:
+		Name Version (Mod Id)
+
+		Create 6.0.10 (create)
+		Create Nuclear Tech 0.1.0 (createnucleartech)
+		Minecraft 1.21.1 (minecraft)
+		NeoForge 21.1.219 (neoforge) 
+[m[1;31m[07:24:54.465] [main/ERROR] [loading.ModSorter/LOADING]: Missing or unsupported mandatory dependencies:
+	Mod ID: 'ponder', Requested by: 'create', Expected range: '[1.0.82,)', Actual version: '[MISSING]' 
+[m[32m[07:24:55.214] [main/INFO] [LaunchServiceHandler/MODLAUNCHER]: Launching target 'forgeserverdev' with arguments [--gameDir, ., --nogui] 
+[mWARN StatusConsoleListener Advanced terminal features are not available in this environment
+[07:24:57] [main/INFO] [MixinExtras|Service/]: Initializing MixinExtras via com.llamalad7.mixinextras.service.MixinExtrasServiceImpl(version=0.5.0).
+[07:25:06] [main/WARN] [minecraft/Commands]: Ambiguity between arguments [teleport, location] and [teleport, destination] with inputs: [0.1 -0.5 .9, 0 0 0]
+[07:25:06] [main/WARN] [minecraft/Commands]: Ambiguity between arguments [teleport, location] and [teleport, targets] with inputs: [0.1 -0.5 .9, 0 0 0]
+[07:25:06] [main/WARN] [minecraft/Commands]: Ambiguity between arguments [teleport, destination] and [teleport, targets] with inputs: [Player, 0123, @e, dd12be42-52a9-4a91-a8a1-11c01849e498]
+[07:25:06] [main/WARN] [minecraft/Commands]: Ambiguity between arguments [teleport, targets] and [teleport, destination] with inputs: [Player, 0123, dd12be42-52a9-4a91-a8a1-11c01849e498]
+[07:25:06] [main/WARN] [minecraft/Commands]: Ambiguity between arguments [teleport, targets, location] and [teleport, targets, destination] with inputs: [0.1 -0.5 .9, 0 0 0]
+[07:25:06] [main/FATAL] [ne.ne.fm.ModLoader/CORE]: Error during pre-loading phase: Mod create requires ponder 1.0.82 or above
+Currently, ponder is not installed
+
+[07:25:07] [main/ERROR] [minecraft/CrashReport]: Negative index in crash report handler (0/18)
+[07:25:07] [main/FATAL] [ne.ne.ne.se.lo.ServerModLoader/]: Crash report saved to ./crash-reports/crash-2026-12-21_07.25.07-fml.txt
+---- Minecraft Crash Report ----
+// Don't do that.
+
+Time: 2026-12-21 07:25:07
+Description: Mod loading failures have occurred; consult the issue messages for more details
+
+net.neoforged.neoforge.logging.CrashReportExtender$ModLoadingCrashException: Mod loading has failed
+
+
+A detailed walkthrough of the error, its code path and all known details is as follows:
+---------------------------------------------------------------------------------------
+
+-- Mod loading issue for: create --
+Details:
+	Mod file: /home/runner/.gradle/caches/modules-2/files-2.1/com.simibubi.create/create-1.21.1/6.0.10-280/92471e8fc5ed4e3c2279001d77ebcec6fd38bcab/create-1.21.1-6.0.10-280-slim.jar
+	Failure message: Mod create requires ponder 1.0.82 or above
+		Currently, ponder is not installed
+		
+	Mod version: 6.0.10
+	Mod issues URL: https://github.com/Creators-of-Create/Create/issues
+	Exception message: <No associated exception found>
+
+-- System Details --
+Details:
+	Minecraft Version: 1.21.1
+	Minecraft Version ID: 1.21.1
+	Operating System: Linux (amd64) version 7.0.0-1024-azure
+	Java Version: 21.0.13.1, Eclipse Adoptium
+	Java VM Version: OpenJDK 64-Bit Server VM (mixed mode, sharing), Eclipse Adoptium
+	Memory: 269484032 bytes (257 MiB) / 500170752 bytes (477 MiB) up to 2080374784 bytes (1984 MiB)
+	CPUs: 2
+	Processor Vendor: AuthenticAMD
+	Processor Name: AMD EPYC 7763 64-Core Processor
+	Identifier: AuthenticAMD Family 25 Model 1 Stepping 1
+	Microarchitecture: Zen 3
+	Frequency (GHz): -0.00
+	Number of physical packages: 1
+	Number of physical CPUs: 1
+	Number of logical CPUs: 2
+	Graphics card #0 name: hyperv_drmdrmfb
+	Graphics card #0 vendor: unknown
+	Graphics card #0 VRAM (MiB): 0.00
+	Graphics card #0 deviceId: unknown
+	Graphics card #0 versionInfo: unknown
+	Virtual memory max (MiB): 7037.84
+	Virtual memory used (MiB): 4056.23
+	Swap memory total (MiB): 3072.00
+	Swap memory used (MiB): 0.07
+	Space in storage for jna.tmpdir (MiB): <path not set>
+	Space in storage for org.lwjgl.system.SharedLibraryExtractPath (MiB): <path not set>
+	Space in storage for io.netty.native.workdir (MiB): <path not set>
+	Space in storage for java.io.tmpdir (MiB): available: 9961.43, total: 73317.05
+	Space in storage for workdir (MiB): available: 9961.43, total: 73317.05
+	JVM Flags: 0 total; 
+	ModLauncher: 11.0.5+main.901c6ea8
+	ModLauncher launch target: forgeserverdev
+	ModLauncher services: 
+		sponge-mixin-0.15.2+mixin.0.8.7.jar mixin PLUGINSERVICE 
+		loader-4.0.42.jar slf4jfixer PLUGINSERVICE 
+		loader-4.0.42.jar runtime_enum_extender PLUGINSERVICE 
+		at-modlauncher-10.0.1.jar accesstransformer PLUGINSERVICE 
+		loader-4.0.42.jar runtimedistcleaner PLUGINSERVICE 
+		modlauncher-11.0.5.jar mixin TRANSFORMATIONSERVICE 
+		modlauncher-11.0.5.jar fml TRANSFORMATIONSERVICE 
+	FML Language Providers: 
+		javafml@4.0
+		lowcodefml@4.0
+		minecraft@4.0
+	Mod List: 
+		neoforge-21.1.219.jar                             |Minecraft                     |minecraft                     |1.21.1              |Manifest: a1:d4:5e:04:4f:d3:d6:e0:7b:37:97:cf:77:b0:de:ad:4a:47:ce:8c:96:49:5f:0a:cf:8c:ae:b2:6d:4b:8a:3f
+		neoforge-21.1.219.jar                             |NeoForge                      |neoforge                      |21.1.219            |Manifest: NOSIGNATURE
+[07:25:07] [main/ERROR] [minecraft/Main]: Failed to start the minecraft server
+net.neoforged.fml.ModLoadingException: Loading errors encountered:
+	- Mod create requires ponder 1.0.82 or above
+	  Currently, ponder is not installed
+	  
+
+	at MC-BOOTSTRAP/fml_loader@4.0.42/net.neoforged.fml.ModLoader.gatherAndInitializeMods(ModLoader.java:110) ~[loader-4.0.42.jar%23138!/:4.0] {}
+	at TRANSFORMER/neoforge@21.1.219/net.neoforged.neoforge.internal.CommonModLoader.begin(CommonModLoader.java:49) ~[neoforge-21.1.219.jar%23184!/:?] {re:classloading}
+	at TRANSFORMER/neoforge@21.1.219/net.neoforged.neoforge.server.loading.ServerModLoader.load(ServerModLoader.java:34) ~[neoforge-21.1.219.jar%23184!/:?] {re:classloading}
+	at TRANSFORMER/minecraft@1.21.1/net.minecraft.server.Main.main(Main.java:124) ~[neoforge-21.1.219.jar%23183!/:?] {re:classloading}
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103) ~[?:?] {}
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580) ~[?:?] {}
+	at MC-BOOTSTRAP/fml_loader@4.0.42/net.neoforged.fml.loading.targets.CommonLaunchHandler.runTarget(CommonLaunchHandler.java:136) ~[loader-4.0.42.jar%23138!/:4.0] {}
+	at MC-BOOTSTRAP/fml_loader@4.0.42/net.neoforged.fml.loading.targets.CommonLaunchHandler.serverService(CommonLaunchHandler.java:128) ~[loader-4.0.42.jar%23138!/:4.0] {}
+	at MC-BOOTSTRAP/fml_loader@4.0.42/net.neoforged.fml.loading.targets.NeoForgeServerDevLaunchHandler.runService(NeoForgeServerDevLaunchHandler.java:23) ~[loader-4.0.42.jar%23138!/:4.0] {}
+	at MC-BOOTSTRAP/fml_loader@4.0.42/net.neoforged.fml.loading.targets.CommonLaunchHandler.lambda$launchService$4(CommonLaunchHandler.java:118) ~[loader-4.0.42.jar%23138!/:4.0] {}
+	at MC-BOOTSTRAP/cpw.mods.modlauncher@11.0.5/cpw.mods.modlauncher.LaunchServiceHandlerDecorator.launch(LaunchServiceHandlerDecorator.java:30) [modlauncher-11.0.5.jar%23118!/:?] {}
+	at MC-BOOTSTRAP/cpw.mods.modlauncher@11.0.5/cpw.mods.modlauncher.LaunchServiceHandler.launch(LaunchServiceHandler.java:53) [modlauncher-11.0.5.jar%23118!/:?] {}
+	at MC-BOOTSTRAP/cpw.mods.modlauncher@11.0.5/cpw.mods.modlauncher.LaunchServiceHandler.launch(LaunchServiceHandler.java:71) [modlauncher-11.0.5.jar%23118!/:?] {}
+	at MC-BOOTSTRAP/cpw.mods.modlauncher@11.0.5/cpw.mods.modlauncher.Launcher.run(Launcher.java:103) [modlauncher-11.0.5.jar%23118!/:?] {}
+	at MC-BOOTSTRAP/cpw.mods.modlauncher@11.0.5/cpw.mods.modlauncher.Launcher.main(Launcher.java:74) [modlauncher-11.0.5.jar%23118!/:?] {}
+	at MC-BOOTSTRAP/cpw.mods.modlauncher@11.0.5/cpw.mods.modlauncher.BootstrapLaunchConsumer.accept(BootstrapLaunchConsumer.java:26) [modlauncher-11.0.5.jar%23118!/:?] {}
+	at MC-BOOTSTRAP/cpw.mods.modlauncher@11.0.5/cpw.mods.modlauncher.BootstrapLaunchConsumer.accept(BootstrapLaunchConsumer.java:23) [modlauncher-11.0.5.jar%23118!/:?] {}
+	at cpw.mods.bootstraplauncher@2.0.2/cpw.mods.bootstraplauncher.BootstrapLauncher.run(BootstrapLauncher.java:210) [bootstraplauncher-2.0.2.jar:?] {}
+	at cpw.mods.bootstraplauncher@2.0.2/cpw.mods.bootstraplauncher.BootstrapLauncher.main(BootstrapLauncher.java:69) [bootstraplauncher-2.0.2.jar:?] {}
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/selftest-1797837453083.json
 
 [Incubating] Problems report is available at: file:///home/runner/work/MuseAI-Repo/MuseAI-Repo/build/reports/problems/problems-report.html
 
-FAILURE: Build failed with an exception.
-
-* What went wrong:
-Execution failed for task ':compileJava'.
-> Compilation failed; see the compiler output below.
-  Note: Recompile with -Xlint:deprecation for details.
-  /home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/machine/menu/MachineMenu.java:69: error: incompatible types: bad return type in method reference
-          ItemHandlerContainer container = new ItemHandlerContainer(this::resolveHandler, slotCount);
-                                                                    ^
-      IItemHandler cannot be converted to IItemHandlerModifiable
-  Note: Some input files use or override a deprecated API.
-  /home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/client/ClientSmokeTest.java:34: warning: [removal] bus() in EventBusSubscriber has been deprecated and marked for removal
-  @EventBusSubscriber(modid = CNT.ID, bus = EventBusSubscriber.Bus.GAME, value = Dist.CLIENT)
-                                      ^
-  /home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/client/ClientSmokeTest.java:34: warning: [removal] Bus in EventBusSubscriber has been deprecated and marked for removal
-  @EventBusSubscriber(modid = CNT.ID, bus = EventBusSubscriber.Bus.GAME, value = Dist.CLIENT)
-                                                              ^
-  /home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/client/ClientEvents.java:11: warning: [removal] bus() in EventBusSubscriber has been deprecated and marked for removal
-  @EventBusSubscriber(modid = CNT.ID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
-                                      ^
-  /home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/client/ClientEvents.java:11: warning: [removal] Bus in EventBusSubscriber has been deprecated and marked for removal
-  @EventBusSubscriber(modid = CNT.ID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
-                                                              ^
-  /home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/gametest/CNTGameTests.java:17: warning: [removal] bus() in EventBusSubscriber has been deprecated and marked for removal
-  @EventBusSubscriber(modid = CNT.ID, bus = EventBusSubscriber.Bus.MOD)
-                                      ^
-  /home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/gametest/CNTGameTests.java:17: warning: [removal] Bus in EventBusSubscriber has been deprecated and marked for removal
-  @EventBusSubscriber(modid = CNT.ID, bus = EventBusSubscriber.Bus.MOD)
-                                                              ^
-  /home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/registry/ModCapabilities.java:11: warning: [removal] bus() in EventBusSubscriber has been deprecated and marked for removal
-  @EventBusSubscriber(modid = CNT.ID, bus = EventBusSubscriber.Bus.MOD)
-                                      ^
-  /home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/registry/ModCapabilities.java:11: warning: [removal] Bus in EventBusSubscriber has been deprecated and marked for removal
-  @EventBusSubscriber(modid = CNT.ID, bus = EventBusSubscriber.Bus.MOD)
-                                                              ^
-  /home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/registry/ModFluids.java:185: warning: [removal] initializeClient(Consumer<IClientFluidTypeExtensions>) in FluidType has been deprecated and marked for removal
-          public void initializeClient(Consumer<IClientFluidTypeExtensions> consumer) {
-                      ^
-  Note: Some messages have been simplified; recompile with -Xdiags:verbose to get full output
-  1 error
-  9 warnings
-
-* Try:
-> Check your code and dependencies to fix the compilation error(s)
-> Run with --scan to get full insights.
-
-BUILD FAILED in 5m 33s
-27 actionable tasks: 27 executed
+BUILD SUCCESSFUL in 7m 45s
+32 actionable tasks: 32 executed
 
 ## game test markers
-/home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/gametest/CNTGameTests.java:17: warning: [removal] bus() in EventBusSubscriber has been deprecated and marked for removal
-/home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/gametest/CNTGameTests.java:17: warning: [removal] Bus in EventBusSubscriber has been deprecated and marked for removal
-FAILURE: Build failed with an exception.
-Execution failed for task ':compileJava'.
-> Compilation failed; see the compiler output below.
-  /home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/gametest/CNTGameTests.java:17: warning: [removal] bus() in EventBusSubscriber has been deprecated and marked for removal
-  /home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/gametest/CNTGameTests.java:17: warning: [removal] Bus in EventBusSubscriber has been deprecated and marked for removal
+> Task :writeMinecraftClasspathGameTestServer
+> Task :runGameTestServer
+net.neoforged.neoforge.logging.CrashReportExtender$ModLoadingCrashException: Mod loading has failed
 
 ## game test tail
 To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.14.2/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
@@ -197,99 +236,162 @@ Daemon will be stopped at the end of the build
 > Task :neoFormPackRecomp UP-TO-DATE
 > Task :supplyRawJarForneoFormJoined1.21.1-20240808.144430 UP-TO-DATE
 > Task :selectRawArtifactNg_dummy_ng.net.neoforged_neoforge_21.1.219 UP-TO-DATE
+> Task :compileJava UP-TO-DATE
+> Task :processResources UP-TO-DATE
+> Task :classes UP-TO-DATE
+> Task :neoFormJoined1.21.1-20240808.144430DownloadAssets UP-TO-DATE
+> Task :neoFormJoined1.21.1-20240808.144430ExtractNatives UP-TO-DATE
+> Task :writeMinecraftClasspathGameTestServer
 
-> Task :compileJava
-/home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/client/ClientSmokeTest.java:34: warning: [removal] bus() in EventBusSubscriber has been deprecated and marked for removal
-@EventBusSubscriber(modid = CNT.ID, bus = EventBusSubscriber.Bus.GAME, value = Dist.CLIENT)
-                                    ^
-/home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/client/ClientSmokeTest.java:34: warning: [removal] Bus in EventBusSubscriber has been deprecated and marked for removal
-@EventBusSubscriber(modid = CNT.ID, bus = EventBusSubscriber.Bus.GAME, value = Dist.CLIENT)
-                                                            ^
-/home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/client/ClientEvents.java:11: warning: [removal] bus() in EventBusSubscriber has been deprecated and marked for removal
-@EventBusSubscriber(modid = CNT.ID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
-                                    ^
-/home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/client/ClientEvents.java:11: warning: [removal] Bus in EventBusSubscriber has been deprecated and marked for removal
-@EventBusSubscriber(modid = CNT.ID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
-                                                            ^
-/home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/gametest/CNTGameTests.java:17: warning: [removal] bus() in EventBusSubscriber has been deprecated and marked for removal
-@EventBusSubscriber(modid = CNT.ID, bus = EventBusSubscriber.Bus.MOD)
-                                    ^
-/home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/gametest/CNTGameTests.java:17: warning: [removal] Bus in EventBusSubscriber has been deprecated and marked for removal
-@EventBusSubscriber(modid = CNT.ID, bus = EventBusSubscriber.Bus.MOD)
-                                                            ^
-/home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/machine/menu/MachineMenu.java:69: error: incompatible types: bad return type in method reference
-        ItemHandlerContainer container = new ItemHandlerContainer(this::resolveHandler, slotCount);
-                                                                  ^
-    IItemHandler cannot be converted to IItemHandlerModifiable
-/home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/registry/ModCapabilities.java:11: warning: [removal] bus() in EventBusSubscriber has been deprecated and marked for removal
-@EventBusSubscriber(modid = CNT.ID, bus = EventBusSubscriber.Bus.MOD)
-                                    ^
-/home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/registry/ModCapabilities.java:11: warning: [removal] Bus in EventBusSubscriber has been deprecated and marked for removal
-@EventBusSubscriber(modid = CNT.ID, bus = EventBusSubscriber.Bus.MOD)
-                                                            ^
-/home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/registry/ModFluids.java:185: warning: [removal] initializeClient(Consumer<IClientFluidTypeExtensions>) in FluidType has been deprecated and marked for removal
-        public void initializeClient(Consumer<IClientFluidTypeExtensions> consumer) {
-                    ^
-Note: Some input files use or override a deprecated API.
-Note: Recompile with -Xlint:deprecation for details.
-Note: Some messages have been simplified; recompile with -Xdiags:verbose to get full output
-1 error
-9 warnings
+> Task :runGameTestServer
+[32m[07:25:29.794] [main/INFO] [Launcher/MODLAUNCHER]: ModLauncher running: args [--launchTarget, forgeserverdev, --gameDir, ., --fml.fmlVersion, 4.0.42, --fml.mcVersion, 1.21.1, --fml.neoForgeVersion, 21.1.219, --fml.neoFormVersion, 20240808.144430] 
+[m[32m[07:25:29.798] [main/INFO] [Launcher/MODLAUNCHER]: JVM identified as Eclipse Adoptium OpenJDK 64-Bit Server VM 21.0.13.1+2-LTS 
+[m[32m[07:25:29.801] [main/INFO] [Launcher/MODLAUNCHER]: ModLauncher 11.0.5+main.901c6ea8 starting: java version 21.0.13.1 by Eclipse Adoptium; OS Linux arch amd64 version 7.0.0-1024-azure 
+[m[32m[07:25:29.944] [main/INFO] [loading.ImmediateWindowHandler/]: ImmediateWindowProvider not loading because launch target is forgeserverdev 
+[m[32m[07:25:30.023] [main/INFO] [mixin/]: SpongePowered MIXIN Subsystem Version=0.8.7 Source=union:/home/runner/.gradle/caches/modules-2/files-2.1/net.fabricmc/sponge-mixin/0.15.2+mixin.0.8.7/2af2f021d8e02a0220dc27a7a72b4666d66d44ca/sponge-mixin-0.15.2+mixin.0.8.7.jar%23130!/ Service=ModLauncher Env=SERVER 
+[m[32m[07:25:30.354] [main/INFO] [loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "neoforge-21.1.219.jar" [locator: neoforge devenv provider ([/home/runner/work/MuseAI-Repo/MuseAI-Repo/.gradle/repositories/ng_dummy_ng/net/neoforged/neoforge/21.1.219/neoforge-21.1.219.jar])] 
+[m[32m[07:25:30.394] [main/INFO] [loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "neoforge-21.1.219.jar" [locator: neoforge devenv provider ([/home/runner/work/MuseAI-Repo/MuseAI-Repo/.gradle/repositories/ng_dummy_ng/net/neoforged/neoforge/21.1.219/neoforge-21.1.219.jar])] 
+[m[32m[07:25:30.414] [main/INFO] [loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "main" [locator: userdev mods and services, reader: mod manifest] 
+[m[32m[07:25:30.433] [main/INFO] [loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "neoforge-21.1.219.jar" [locator: userdev mods and services, reader: mod manifest] 
+[m[32m[07:25:30.456] [main/INFO] [loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "create-1.21.1-6.0.10-280-slim.jar" [locator: userdev mods and services, reader: mod manifest] 
+[m[32m[07:25:30.483] [main/INFO] [loading.moddiscovery.ModDiscoverer/SCAN]: Found gamelibrary file "mixinextras-neoforge-0.5.0.jar" [locator: userdev mods and services, reader: mod manifest] 
+[m[33m[07:25:30.605] [main/WARN] [selection.JarSelector/]: Attempted to select a dependency jar for JarJar which was passed in as source: library:mixinextras.neoforge. Using Mod File: /home/runner/.gradle/caches/modules-2/files-2.1/io.github.llamalad7/mixinextras-neoforge/0.5.0/d734b83ce6542bb70ea31755c1595b88992dbe65/mixinextras-neoforge-0.5.0.jar 
+[m[32m[07:25:30.607] [main/INFO] [loading.moddiscovery.locators.JarInJarDependencyLocator/]: Found 1 dependencies adding them to mods collection 
+[m[32m[07:25:30.607] [main/INFO] [loading.moddiscovery.ModDiscoverer/SCAN]: Found library file "net.neoforged.neoforge-coremods-21.1.219.jar" [parent: neoforge-21.1.219.jar, locator: jarinjar, reader: mod manifest] 
+[m[32m[07:25:30.610] [main/INFO] [loading.moddiscovery.ModDiscoverer/]: 
+     Mod List:
+		Name Version (Mod Id)
 
-> Task :compileJava FAILED
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/gametest-1797837213693.json
+		Create 6.0.10 (create)
+		Create Nuclear Tech 0.1.0 (createnucleartech)
+		Minecraft 1.21.1 (minecraft)
+		NeoForge 21.1.219 (neoforge) 
+[m[1;31m[07:25:30.676] [main/ERROR] [loading.ModSorter/LOADING]: Missing or unsupported mandatory dependencies:
+	Mod ID: 'ponder', Requested by: 'create', Expected range: '[1.0.82,)', Actual version: '[MISSING]' 
+[m[32m[07:25:31.360] [main/INFO] [LaunchServiceHandler/MODLAUNCHER]: Launching target 'forgeserverdev' with arguments [--gameDir, .] 
+[mWARN StatusConsoleListener Advanced terminal features are not available in this environment
+[07:25:33] [main/INFO] [MixinExtras|Service/]: Initializing MixinExtras via com.llamalad7.mixinextras.service.MixinExtrasServiceImpl(version=0.5.0).
+[07:25:42] [main/WARN] [minecraft/Commands]: Ambiguity between arguments [teleport, location] and [teleport, destination] with inputs: [0.1 -0.5 .9, 0 0 0]
+[07:25:42] [main/WARN] [minecraft/Commands]: Ambiguity between arguments [teleport, location] and [teleport, targets] with inputs: [0.1 -0.5 .9, 0 0 0]
+[07:25:42] [main/WARN] [minecraft/Commands]: Ambiguity between arguments [teleport, destination] and [teleport, targets] with inputs: [Player, 0123, @e, dd12be42-52a9-4a91-a8a1-11c01849e498]
+[07:25:42] [main/WARN] [minecraft/Commands]: Ambiguity between arguments [teleport, targets] and [teleport, destination] with inputs: [Player, 0123, dd12be42-52a9-4a91-a8a1-11c01849e498]
+[07:25:42] [main/WARN] [minecraft/Commands]: Ambiguity between arguments [teleport, targets, location] and [teleport, targets, destination] with inputs: [0.1 -0.5 .9, 0 0 0]
+[07:25:42] [main/FATAL] [ne.ne.fm.ModLoader/CORE]: Error during pre-loading phase: Mod create requires ponder 1.0.82 or above
+Currently, ponder is not installed
 
-[Incubating] Problems report is available at: file:///home/runner/work/MuseAI-Repo/MuseAI-Repo/build/reports/problems/problems-report.html
+[07:25:42] [main/ERROR] [minecraft/CrashReport]: Negative index in crash report handler (0/18)
+[07:25:42] [main/FATAL] [ne.ne.ne.se.lo.ServerModLoader/]: Crash report saved to ./crash-reports/crash-2026-12-21_07.25.42-fml.txt
+---- Minecraft Crash Report ----
+// This doesn't make any sense!
 
-FAILURE: Build failed with an exception.
+Time: 2026-12-21 07:25:42
+Description: Mod loading failures have occurred; consult the issue messages for more details
 
-* What went wrong:
-Execution failed for task ':compileJava'.
-> Compilation failed; see the compiler output below.
-  Note: Recompile with -Xlint:deprecation for details.
-  /home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/machine/menu/MachineMenu.java:69: error: incompatible types: bad return type in method reference
-          ItemHandlerContainer container = new ItemHandlerContainer(this::resolveHandler, slotCount);
-                                                                    ^
-      IItemHandler cannot be converted to IItemHandlerModifiable
-  Note: Some input files use or override a deprecated API.
-  /home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/client/ClientSmokeTest.java:34: warning: [removal] bus() in EventBusSubscriber has been deprecated and marked for removal
-  @EventBusSubscriber(modid = CNT.ID, bus = EventBusSubscriber.Bus.GAME, value = Dist.CLIENT)
-                                      ^
-  /home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/client/ClientSmokeTest.java:34: warning: [removal] Bus in EventBusSubscriber has been deprecated and marked for removal
-  @EventBusSubscriber(modid = CNT.ID, bus = EventBusSubscriber.Bus.GAME, value = Dist.CLIENT)
-                                                              ^
-  /home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/client/ClientEvents.java:11: warning: [removal] bus() in EventBusSubscriber has been deprecated and marked for removal
-  @EventBusSubscriber(modid = CNT.ID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
-                                      ^
-  /home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/client/ClientEvents.java:11: warning: [removal] Bus in EventBusSubscriber has been deprecated and marked for removal
-  @EventBusSubscriber(modid = CNT.ID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
-                                                              ^
-  /home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/gametest/CNTGameTests.java:17: warning: [removal] bus() in EventBusSubscriber has been deprecated and marked for removal
-  @EventBusSubscriber(modid = CNT.ID, bus = EventBusSubscriber.Bus.MOD)
-                                      ^
-  /home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/gametest/CNTGameTests.java:17: warning: [removal] Bus in EventBusSubscriber has been deprecated and marked for removal
-  @EventBusSubscriber(modid = CNT.ID, bus = EventBusSubscriber.Bus.MOD)
-                                                              ^
-  /home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/registry/ModCapabilities.java:11: warning: [removal] bus() in EventBusSubscriber has been deprecated and marked for removal
-  @EventBusSubscriber(modid = CNT.ID, bus = EventBusSubscriber.Bus.MOD)
-                                      ^
-  /home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/registry/ModCapabilities.java:11: warning: [removal] Bus in EventBusSubscriber has been deprecated and marked for removal
-  @EventBusSubscriber(modid = CNT.ID, bus = EventBusSubscriber.Bus.MOD)
-                                                              ^
-  /home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/registry/ModFluids.java:185: warning: [removal] initializeClient(Consumer<IClientFluidTypeExtensions>) in FluidType has been deprecated and marked for removal
-          public void initializeClient(Consumer<IClientFluidTypeExtensions> consumer) {
-                      ^
-  Note: Some messages have been simplified; recompile with -Xdiags:verbose to get full output
-  1 error
-  9 warnings
+net.neoforged.neoforge.logging.CrashReportExtender$ModLoadingCrashException: Mod loading has failed
 
-* Try:
-> Check your code and dependencies to fix the compilation error(s)
-> Run with --scan to get full insights.
 
-BUILD FAILED in 17s
-27 actionable tasks: 1 executed, 26 up-to-date
+A detailed walkthrough of the error, its code path and all known details is as follows:
+---------------------------------------------------------------------------------------
+
+-- Mod loading issue for: create --
+Details:
+	Mod file: /home/runner/.gradle/caches/modules-2/files-2.1/com.simibubi.create/create-1.21.1/6.0.10-280/92471e8fc5ed4e3c2279001d77ebcec6fd38bcab/create-1.21.1-6.0.10-280-slim.jar
+	Failure message: Mod create requires ponder 1.0.82 or above
+		Currently, ponder is not installed
+		
+	Mod version: 6.0.10
+	Mod issues URL: https://github.com/Creators-of-Create/Create/issues
+	Exception message: <No associated exception found>
+
+-- System Details --
+Details:
+	Minecraft Version: 1.21.1
+	Minecraft Version ID: 1.21.1
+	Operating System: Linux (amd64) version 7.0.0-1024-azure
+	Java Version: 21.0.13.1, Eclipse Adoptium
+	Java VM Version: OpenJDK 64-Bit Server VM (mixed mode, sharing), Eclipse Adoptium
+	Memory: 217579520 bytes (207 MiB) / 502267904 bytes (479 MiB) up to 2080374784 bytes (1984 MiB)
+	CPUs: 2
+	Processor Vendor: AuthenticAMD
+	Processor Name: AMD EPYC 7763 64-Core Processor
+	Identifier: AuthenticAMD Family 25 Model 1 Stepping 1
+	Microarchitecture: Zen 3
+	Frequency (GHz): -0.00
+	Number of physical packages: 1
+	Number of physical CPUs: 1
+	Number of logical CPUs: 2
+	Graphics card #0 name: hyperv_drmdrmfb
+	Graphics card #0 vendor: unknown
+	Graphics card #0 VRAM (MiB): 0.00
+	Graphics card #0 deviceId: unknown
+	Graphics card #0 versionInfo: unknown
+	Virtual memory max (MiB): 7037.84
+	Virtual memory used (MiB): 2074.36
+	Swap memory total (MiB): 3072.00
+	Swap memory used (MiB): 0.07
+	Space in storage for jna.tmpdir (MiB): <path not set>
+	Space in storage for org.lwjgl.system.SharedLibraryExtractPath (MiB): <path not set>
+	Space in storage for io.netty.native.workdir (MiB): <path not set>
+	Space in storage for java.io.tmpdir (MiB): available: 9960.82, total: 73317.05
+	Space in storage for workdir (MiB): available: 9960.82, total: 73317.05
+	JVM Flags: 0 total; 
+	ModLauncher: 11.0.5+main.901c6ea8
+	ModLauncher launch target: forgeserverdev
+	ModLauncher services: 
+		sponge-mixin-0.15.2+mixin.0.8.7.jar mixin PLUGINSERVICE 
+		loader-4.0.42.jar slf4jfixer PLUGINSERVICE 
+		loader-4.0.42.jar runtime_enum_extender PLUGINSERVICE 
+		at-modlauncher-10.0.1.jar accesstransformer PLUGINSERVICE 
+		loader-4.0.42.jar runtimedistcleaner PLUGINSERVICE 
+		modlauncher-11.0.5.jar mixin TRANSFORMATIONSERVICE 
+		modlauncher-11.0.5.jar fml TRANSFORMATIONSERVICE 
+	FML Language Providers: 
+		javafml@4.0
+		lowcodefml@4.0
+		minecraft@4.0
+	Mod List: 
+		neoforge-21.1.219.jar                             |Minecraft                     |minecraft                     |1.21.1              |Manifest: a1:d4:5e:04:4f:d3:d6:e0:7b:37:97:cf:77:b0:de:ad:4a:47:ce:8c:96:49:5f:0a:cf:8c:ae:b2:6d:4b:8a:3f
+		neoforge-21.1.219.jar                             |NeoForge                      |neoforge                      |21.1.219            |Manifest: NOSIGNATURE
+[07:25:42] [main/ERROR] [minecraft/Main]: Failed to start the minecraft server
+net.neoforged.fml.ModLoadingException: Loading errors encountered:
+	- Mod create requires ponder 1.0.82 or above
+	  Currently, ponder is not installed
+	  
+
+	at MC-BOOTSTRAP/fml_loader@4.0.42/net.neoforged.fml.ModLoader.gatherAndInitializeMods(ModLoader.java:110) ~[loader-4.0.42.jar%23138!/:4.0] {}
+	at TRANSFORMER/neoforge@21.1.219/net.neoforged.neoforge.internal.CommonModLoader.begin(CommonModLoader.java:49) ~[neoforge-21.1.219.jar%23184!/:?] {re:classloading}
+	at TRANSFORMER/neoforge@21.1.219/net.neoforged.neoforge.server.loading.ServerModLoader.load(ServerModLoader.java:34) ~[neoforge-21.1.219.jar%23184!/:?] {re:classloading}
+	at TRANSFORMER/minecraft@1.21.1/net.minecraft.server.Main.main(Main.java:124) ~[neoforge-21.1.219.jar%23183!/:?] {re:classloading}
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103) ~[?:?] {}
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580) ~[?:?] {}
+	at MC-BOOTSTRAP/fml_loader@4.0.42/net.neoforged.fml.loading.targets.CommonLaunchHandler.runTarget(CommonLaunchHandler.java:136) ~[loader-4.0.42.jar%23138!/:4.0] {}
+	at MC-BOOTSTRAP/fml_loader@4.0.42/net.neoforged.fml.loading.targets.CommonLaunchHandler.serverService(CommonLaunchHandler.java:128) ~[loader-4.0.42.jar%23138!/:4.0] {}
+	at MC-BOOTSTRAP/fml_loader@4.0.42/net.neoforged.fml.loading.targets.NeoForgeServerDevLaunchHandler.runService(NeoForgeServerDevLaunchHandler.java:23) ~[loader-4.0.42.jar%23138!/:4.0] {}
+	at MC-BOOTSTRAP/fml_loader@4.0.42/net.neoforged.fml.loading.targets.CommonLaunchHandler.lambda$launchService$4(CommonLaunchHandler.java:118) ~[loader-4.0.42.jar%23138!/:4.0] {}
+	at MC-BOOTSTRAP/cpw.mods.modlauncher@11.0.5/cpw.mods.modlauncher.LaunchServiceHandlerDecorator.launch(LaunchServiceHandlerDecorator.java:30) [modlauncher-11.0.5.jar%23118!/:?] {}
+	at MC-BOOTSTRAP/cpw.mods.modlauncher@11.0.5/cpw.mods.modlauncher.LaunchServiceHandler.launch(LaunchServiceHandler.java:53) [modlauncher-11.0.5.jar%23118!/:?] {}
+	at MC-BOOTSTRAP/cpw.mods.modlauncher@11.0.5/cpw.mods.modlauncher.LaunchServiceHandler.launch(LaunchServiceHandler.java:71) [modlauncher-11.0.5.jar%23118!/:?] {}
+	at MC-BOOTSTRAP/cpw.mods.modlauncher@11.0.5/cpw.mods.modlauncher.Launcher.run(Launcher.java:103) [modlauncher-11.0.5.jar%23118!/:?] {}
+	at MC-BOOTSTRAP/cpw.mods.modlauncher@11.0.5/cpw.mods.modlauncher.Launcher.main(Launcher.java:74) [modlauncher-11.0.5.jar%23118!/:?] {}
+	at MC-BOOTSTRAP/cpw.mods.modlauncher@11.0.5/cpw.mods.modlauncher.BootstrapLaunchConsumer.accept(BootstrapLaunchConsumer.java:26) [modlauncher-11.0.5.jar%23118!/:?] {}
+	at MC-BOOTSTRAP/cpw.mods.modlauncher@11.0.5/cpw.mods.modlauncher.BootstrapLaunchConsumer.accept(BootstrapLaunchConsumer.java:23) [modlauncher-11.0.5.jar%23118!/:?] {}
+	at cpw.mods.bootstraplauncher@2.0.2/cpw.mods.bootstraplauncher.BootstrapLauncher.run(BootstrapLauncher.java:210) [bootstraplauncher-2.0.2.jar:?] {}
+	at cpw.mods.bootstraplauncher@2.0.2/cpw.mods.bootstraplauncher.BootstrapLauncher.main(BootstrapLauncher.java:69) [bootstraplauncher-2.0.2.jar:?] {}
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/gametest-1797837913442.json
+
+BUILD SUCCESSFUL in 35s
+32 actionable tasks: 2 executed, 30 up-to-date
 
 ## errors
-selftest.log:112:* What went wrong:
-gametest.log:75:* What went wrong:
+selftest.log:127:[m[1;31m[07:24:54.465] [main/ERROR] [loading.ModSorter/LOADING]: Missing or unsupported mandatory dependencies:
+selftest.log:140:[07:25:07] [main/ERROR] [minecraft/CrashReport]: Negative index in crash report handler (0/18)
+selftest.log:148:net.neoforged.neoforge.logging.CrashReportExtender$ModLoadingCrashException: Mod loading has failed
+selftest.log:162:	Exception message: <No associated exception found>
+selftest.log:213:[07:25:07] [main/ERROR] [minecraft/Main]: Failed to start the minecraft server
+selftest.log:214:net.neoforged.fml.ModLoadingException: Loading errors encountered:
+gametest.log:59:[m[1;31m[07:25:30.676] [main/ERROR] [loading.ModSorter/LOADING]: Missing or unsupported mandatory dependencies:
+gametest.log:72:[07:25:42] [main/ERROR] [minecraft/CrashReport]: Negative index in crash report handler (0/18)
+gametest.log:80:net.neoforged.neoforge.logging.CrashReportExtender$ModLoadingCrashException: Mod loading has failed
+gametest.log:94:	Exception message: <No associated exception found>
+gametest.log:145:[07:25:42] [main/ERROR] [minecraft/Main]: Failed to start the minecraft server
+gametest.log:146:net.neoforged.fml.ModLoadingException: Loading errors encountered:
