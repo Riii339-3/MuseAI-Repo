@@ -34,6 +34,7 @@ Daemon will be stopped at the end of the build
 > Task :neoFormPatch
 > Task :neoFormPatchUserDev
 > Task :neoFormApplyOfficialMappings
+
 > Task :neoFormApplyParchment
 Failed to create binary representation for type net.neoforged.fml.common.asm.enumextension.ExtensionInfo
 Failed to create binary representation for type net.neoforged.fml.common.asm.enumextension.ExtensionInfo
@@ -67,10 +68,10 @@ Note: Recompile with -Xlint:unchecked for details.
 > Task :selectRawArtifactNg_dummy_ng.net.neoforged_neoforge_21.1.219
 
 > Task :compileJava
-/home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/client/ClientSmokeTest.java:34: warning: [removal] bus() in EventBusSubscriber has been deprecated and marked for removal
+/home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/client/ClientSmokeTest.java:43: warning: [removal] bus() in EventBusSubscriber has been deprecated and marked for removal
 @EventBusSubscriber(modid = CNT.ID, bus = EventBusSubscriber.Bus.GAME, value = Dist.CLIENT)
                                     ^
-/home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/client/ClientSmokeTest.java:34: warning: [removal] Bus in EventBusSubscriber has been deprecated and marked for removal
+/home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/client/ClientSmokeTest.java:43: warning: [removal] Bus in EventBusSubscriber has been deprecated and marked for removal
 @EventBusSubscriber(modid = CNT.ID, bus = EventBusSubscriber.Bus.GAME, value = Dist.CLIENT)
                                                             ^
 /home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/client/ClientEvents.java:11: warning: [removal] bus() in EventBusSubscriber has been deprecated and marked for removal
@@ -109,9 +110,9 @@ Note: Recompile with -Xlint:deprecation for details.
 > Task :testJunit NO-SOURCE
 > Task :check
 > Task :build
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/build-1797838501772.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/build-1797839745576.json
 
 [Incubating] Problems report is available at: file:///home/runner/work/MuseAI-Repo/MuseAI-Repo/build/reports/problems/problems-report.html
 
-BUILD SUCCESSFUL in 6m 29s
+BUILD SUCCESSFUL in 5m 41s
 32 actionable tasks: 32 executed
