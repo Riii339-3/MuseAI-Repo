@@ -65,8 +65,9 @@ public final class NuclearExplosion {
             float falloff = (float) (1.0 - distance / damageRadius);
             entity.hurt(level.damageSources().explosion(null, null), stage.getDamage() * falloff);
             entity.setRemainingFireTicks((int) (200 * falloff));
-            if (entity instanceof LivingEntity living && stage.getRadiation() > 0 && falloff > 0.2f) {
-                Radiation.add(living, stage.getRadiation() * falloff * 4.0f);
+            if (entity instanceof net.minecraft.world.entity.player.Player player
+                    && stage.getRadiation() > 0 && falloff > 0.2f) {
+                Radiation.add(player, stage.getRadiation() * falloff * 4.0f);
             }
         }
 

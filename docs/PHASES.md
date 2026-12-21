@@ -126,6 +126,14 @@ Ingredient は `{"item": ...}`）になっているバグを検出した。
 を確認して `SMOKE RESULT: PASS|FAIL` を出して JVM を終了する。CI はさらにログから
 `Unable to load model` / `Missing textures in model` / `Texture ... does not exist` を grep する。
 
+### 落とし穴メモ
+
+`./gradlew ... 2>&1 | tee build.log` のように書くと、シェルの終了コードは `tee` のものになり、
+Gradle が失敗してもステップは成功扱いになる（実例: 最初の CI は「全部緑」に見えたが実際は
+`compileJava` が失敗し続けていた）。Gradle を呼ぶステップでは `set -o pipefail` を付けるか
+リダイレクトのみを使うこと。`actions/upload-artifact` の `if-no-files-found: warn` も同じ種類の
+偽陽性を生むので、jar の存在は別途確認する。
+
 ### CI のログ公開
 
 Actions のログアーカイブに到達できない環境でも原因を追えるよう、各ジョブは抜粋ログを

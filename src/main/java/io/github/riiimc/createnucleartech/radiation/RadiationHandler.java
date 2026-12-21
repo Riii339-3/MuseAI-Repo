@@ -42,7 +42,7 @@ public final class RadiationHandler {
 
         // schrabidium in hand: dazzling
         if (holdsSchrabidium(player)) {
-            player.addEffect(new MobEffectInstance(MobEffects.NAUSEA, 120, 1, false, false, true));
+            player.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 120, 1, false, false, true));
             if (player.level().random.nextFloat() < 0.25f) {
                 player.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 60, 0, false, false, true));
             }

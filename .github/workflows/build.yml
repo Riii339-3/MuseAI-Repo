@@ -65,7 +65,7 @@ jobs:
         if: always()
         run: |
           mkdir -p .ci
-          { echo '## errors'; grep -nE 'error:|FAILED|BUILD (SUCCESSFUL|FAILED)|What went wrong|Caused by|Could not|Unresolved' build.log | tail -300 ;
+          { echo '## errors'; grep -n -A4 -E 'error:|What went wrong|Could not|Unresolved' build.log | head -600 ;
             echo; echo '## tail'; tail -n 250 build.log ; } > .ci/build.log || true
           bash .github/publish-log.sh build
 

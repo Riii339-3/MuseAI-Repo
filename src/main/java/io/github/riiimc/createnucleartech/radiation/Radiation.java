@@ -150,7 +150,7 @@ public final class Radiation {
     public static void applySymptoms(ServerPlayer player) {
         float dose = get(player);
         if (dose >= 100) {
-            player.addEffect(new MobEffectInstance(MobEffects.NAUSEA, 80, 0, false, false, true));
+            player.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 80, 0, false, false, true));
         }
         if (dose >= 250) {
             player.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 100, 0, false, false, true));

@@ -19,7 +19,7 @@ public final class ModItems {
 
     public static final DeferredRegister<Item> ITEMS = DeferredRegister.create(Registries.ITEM, CNT.ID);
 
-    static final List<DeferredHolder<Item, ? extends Item>> CREATIVE_ORDER = new ArrayList<>();
+    public static final List<DeferredHolder<Item, ? extends Item>> CREATIVE_ORDER = new ArrayList<>();
 
     // --- phase 1: materials ----------------------------------------------
     public static final DeferredHolder<Item, Item> STEEL_INGOT = simple("steel_ingot");

@@ -32,12 +32,14 @@ public class ReactorAlarmBlockEntity extends BlockEntity {
         super(type, pos, state);
     }
 
+    private int ticks;
+
     public void tick() {
         Level level = getLevel();
         if (level == null || level.isClientSide) {
             return;
         }
-        if (runningTicks() % 20 != 0) {
+        if (++ticks % 20 != 0) {
             return;
         }
         int found = 0;

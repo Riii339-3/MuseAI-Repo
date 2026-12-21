@@ -7,6 +7,7 @@ import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
@@ -45,8 +46,8 @@ public class DecontaminationShowerBlockEntity extends MachineBlockEntity {
         for (Player player : players) {
             tank.drain(WATER_PER_USE, IFluidHandler.FluidAction.EXECUTE);
             Radiation.remove(player, 8.0f);
-            if (level.random.nextFloat() < 0.4f) {
-                level.sendParticles(ParticleTypes.SPLASH, pos.getX() + 0.5, pos.getY() + 1.0,
+            if (level instanceof ServerLevel serverLevel && level.random.nextFloat() < 0.4f) {
+                serverLevel.sendParticles(ParticleTypes.SPLASH, pos.getX() + 0.5, pos.getY() + 1.0,
                         pos.getZ() + 0.5, 6, 0.3, 0.3, 0.3, 0.02);
             }
         }

@@ -5,6 +5,7 @@ import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.items.IItemHandlerModifiable;
 import net.neoforged.neoforge.items.ItemStackHandler;
 
 /**
@@ -16,10 +17,10 @@ import net.neoforged.neoforge.items.ItemStackHandler;
  */
 public class ItemHandlerContainer implements Container {
 
-    private final Supplier<? extends IItemHandler> handler;
+    private final Supplier<? extends IItemHandlerModifiable> handler;
     private final int size;
 
-    public ItemHandlerContainer(Supplier<? extends IItemHandler> handler, int size) {
+    public ItemHandlerContainer(Supplier<? extends IItemHandlerModifiable> handler, int size) {
         this.handler = handler;
         this.size = size;
     }
@@ -28,8 +29,8 @@ public class ItemHandlerContainer implements Container {
         return new ItemHandlerContainer(() -> handler, handler.getSlots());
     }
 
-    private IItemHandler handler() {
-        IItemHandler h = handler.get();
+    private IItemHandlerModifiable handler() {
+        IItemHandlerModifiable h = handler.get();
         return h == null ? new ItemStackHandler(0) : h;
     }
 
@@ -50,13 +51,13 @@ public class ItemHandlerContainer implements Container {
 
     @Override
     public ItemStack getItem(int slot) {
-        IItemHandler h = handler();
+        IItemHandlerModifiable h = handler();
         return slot < h.getSlots() ? h.getStackInSlot(slot) : ItemStack.EMPTY;
     }
 
     @Override
     public ItemStack removeItem(int slot, int amount) {
-        IItemHandler h = handler();
+        IItemHandlerModifiable h = handler();
         if (slot >= h.getSlots()) {
             return ItemStack.EMPTY;
         }
@@ -66,7 +67,7 @@ public class ItemHandlerContainer implements Container {
 
     @Override
     public ItemStack removeItemNoUpdate(int slot) {
-        IItemHandler h = handler();
+        IItemHandlerModifiable h = handler();
         if (slot >= h.getSlots()) {
             return ItemStack.EMPTY;
         }
@@ -77,7 +78,7 @@ public class ItemHandlerContainer implements Container {
 
     @Override
     public void setItem(int slot, ItemStack stack) {
-        IItemHandler h = handler();
+        IItemHandlerModifiable h = handler();
         if (slot < h.getSlots()) {
             h.setStackInSlot(slot, stack);
         }
@@ -94,7 +95,7 @@ public class ItemHandlerContainer implements Container {
 
     @Override
     public void clearContent() {
-        IItemHandler h = handler();
+        IItemHandlerModifiable h = handler();
         for (int i = 0; i < h.getSlots(); i++) {
             h.setStackInSlot(i, ItemStack.EMPTY);
         }

@@ -27,7 +27,7 @@ public class RadAwayItem extends Item {
         ItemStack stack = player.getItemInHand(hand);
         if (!level.isClientSide) {
             Radiation.remove(player, PURGE);
-            player.addEffect(new MobEffectInstance(MobEffects.NAUSEA, 100, 0, false, false, true));
+            player.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 100, 0, false, false, true));
             level.playSound(null, player.blockPosition(), SoundEvents.GENERIC_DRINK, SoundSource.PLAYERS, 0.8f,
                     1.0f);
             if (!player.getAbilities().instabuild) {
