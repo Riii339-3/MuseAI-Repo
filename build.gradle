@@ -51,10 +51,14 @@ dependencies {
     implementation("com.simibubi.create:create-${minecraft_version}:${create_version}:slim") {
         transitive = false
     }
-    // Compile-time only: only needed to resolve Create's API signatures.
+    // Create's libraries. The slim jar does not carry its jarJar payload, so a dev runtime needs
+    // these explicitly: without Ponder the mod loader refuses to start Create at all
+    // ("Mod create requires ponder 1.0.82 or above").
+    implementation("net.createmod.ponder:ponder-neoforge:${ponder_version}+mc${minecraft_version}")
+    implementation("com.tterrag.registrate:Registrate:${registrate_version}")
     compileOnly("dev.engine-room.flywheel:flywheel-neoforge-api-${minecraft_version}:${flywheel_version}")
-    compileOnly("net.createmod.ponder:ponder-neoforge:${ponder_version}+mc${minecraft_version}")
-    compileOnly("com.tterrag.registrate:Registrate:${registrate_version}")
+    runtimeOnly("dev.engine-room.flywheel:flywheel-neoforge-${minecraft_version}:${flywheel_version}")
+    runtimeOnly("dev.engine-room.vanillin:vanillin-neoforge-${minecraft_version}:${vanillin_version}")
 }
 
 // Expand version/property placeholders inside neoforge.mods.toml

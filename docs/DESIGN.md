@@ -24,7 +24,8 @@ HBM's Nuclear Tech Mod (NTM) の「近現代核工業」的な題材を Create �
 | NeoForge | 21.1.219 | NeoForge MDK-1.21.1 (NeoGradle 7.0.170, `net.neoforged.gradle.userdev`) 方式 |
 | Create | 6.0.10-280 | `com.simibubi.create:create-1.21.1:6.0.10-280:slim`, `transitive = false` |
 | Ponder | 1.0.82 | `net.createmod.ponder:ponder-neoforge:1.0.82+mc1.21.1` (compileOnly) |
-| Flywheel | 1.0.6 | `dev.engine-room.flywheel:flywheel-neoforge-api-1.21.1:1.0.6` (compileOnly) |
+| Flywheel | 1.0.6 |
+| vanillin | 1.1.3-41 | `dev.engine-room.flywheel:flywheel-neoforge-api-1.21.1:1.0.6` (compileOnly) |
 | Registrate | MC1.21-1.3.0+67 | Create の推移依存 (compileOnly) |
 | Maven | `maven.createmod.net`, `maven.ithundxr.dev/snapshots` | |
 | 必須依存 | Create `[6.0.10,6.1.0)` | `neoforge.mods.toml` でハード依存 |
