@@ -34,7 +34,6 @@ Daemon will be stopped at the end of the build
 > Task :neoFormPatch
 > Task :neoFormPatchUserDev
 > Task :neoFormApplyOfficialMappings
-
 > Task :neoFormApplyParchment
 Failed to create binary representation for type net.neoforged.fml.common.asm.enumextension.ExtensionInfo
 Failed to create binary representation for type net.neoforged.fml.common.asm.enumextension.ExtensionInfo
@@ -110,9 +109,9 @@ Note: Recompile with -Xlint:deprecation for details.
 > Task :testJunit NO-SOURCE
 > Task :check
 > Task :build
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/build-1797837448630.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/build-1797838501772.json
 
 [Incubating] Problems report is available at: file:///home/runner/work/MuseAI-Repo/MuseAI-Repo/build/reports/problems/problems-report.html
 
-BUILD SUCCESSFUL in 5m 19s
+BUILD SUCCESSFUL in 6m 29s
 32 actionable tasks: 32 executed
