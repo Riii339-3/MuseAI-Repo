@@ -1,19 +1,4 @@
 ## errors
-85:/home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/machine/menu/MachineMenu.java:69: error: incompatible types: bad return type in method reference
-86-        ItemHandlerContainer container = new ItemHandlerContainer(this::resolveHandler, slotCount);
-87-                                                                  ^
-88-    IItemHandler cannot be converted to IItemHandlerModifiable
-89-/home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/registry/ModCapabilities.java:11: warning: [removal] bus() in EventBusSubscriber has been deprecated and marked for removal
---
-111:* What went wrong:
-112-Execution failed for task ':compileJava'.
-113-> Compilation failed; see the compiler output below.
-114-  Note: Recompile with -Xlint:deprecation for details.
-115:  /home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/machine/menu/MachineMenu.java:69: error: incompatible types: bad return type in method reference
-116-          ItemHandlerContainer container = new ItemHandlerContainer(this::resolveHandler, slotCount);
-117-                                                                    ^
-118-      IItemHandler cannot be converted to IItemHandlerModifiable
-119-  Note: Some input files use or override a deprecated API.
 
 ## tail
 Downloading https://services.gradle.org/distributions/gradle-8.14.2-bin.zip
@@ -49,6 +34,7 @@ Daemon will be stopped at the end of the build
 > Task :neoFormPatch
 > Task :neoFormPatchUserDev
 > Task :neoFormApplyOfficialMappings
+
 > Task :neoFormApplyParchment
 Failed to create binary representation for type net.neoforged.fml.common.asm.enumextension.ExtensionInfo
 Failed to create binary representation for type net.neoforged.fml.common.asm.enumextension.ExtensionInfo
@@ -100,10 +86,6 @@ Note: Recompile with -Xlint:unchecked for details.
 /home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/gametest/CNTGameTests.java:17: warning: [removal] Bus in EventBusSubscriber has been deprecated and marked for removal
 @EventBusSubscriber(modid = CNT.ID, bus = EventBusSubscriber.Bus.MOD)
                                                             ^
-/home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/machine/menu/MachineMenu.java:69: error: incompatible types: bad return type in method reference
-        ItemHandlerContainer container = new ItemHandlerContainer(this::resolveHandler, slotCount);
-                                                                  ^
-    IItemHandler cannot be converted to IItemHandlerModifiable
 /home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/registry/ModCapabilities.java:11: warning: [removal] bus() in EventBusSubscriber has been deprecated and marked for removal
 @EventBusSubscriber(modid = CNT.ID, bus = EventBusSubscriber.Bus.MOD)
                                     ^
@@ -115,60 +97,22 @@ Note: Recompile with -Xlint:unchecked for details.
                     ^
 Note: Some input files use or override a deprecated API.
 Note: Recompile with -Xlint:deprecation for details.
-Note: Some messages have been simplified; recompile with -Xdiags:verbose to get full output
-1 error
 9 warnings
 
-> Task :compileJava FAILED
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/build-1797836879361.json
+> Task :processResources
+> Task :classes
+> Task :jar
+> Task :jarJar SKIPPED
+> Task :assemble
+> Task :neoFormJoined1.21.1-20240808.144430DownloadAssets
+> Task :neoFormJoined1.21.1-20240808.144430ExtractNatives
+> Task :writeMinecraftClasspathJunit
+> Task :testJunit NO-SOURCE
+> Task :check
+> Task :build
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/build-1797837448630.json
 
 [Incubating] Problems report is available at: file:///home/runner/work/MuseAI-Repo/MuseAI-Repo/build/reports/problems/problems-report.html
 
-FAILURE: Build failed with an exception.
-
-* What went wrong:
-Execution failed for task ':compileJava'.
-> Compilation failed; see the compiler output below.
-  Note: Recompile with -Xlint:deprecation for details.
-  /home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/machine/menu/MachineMenu.java:69: error: incompatible types: bad return type in method reference
-          ItemHandlerContainer container = new ItemHandlerContainer(this::resolveHandler, slotCount);
-                                                                    ^
-      IItemHandler cannot be converted to IItemHandlerModifiable
-  Note: Some input files use or override a deprecated API.
-  /home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/client/ClientSmokeTest.java:34: warning: [removal] bus() in EventBusSubscriber has been deprecated and marked for removal
-  @EventBusSubscriber(modid = CNT.ID, bus = EventBusSubscriber.Bus.GAME, value = Dist.CLIENT)
-                                      ^
-  /home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/client/ClientSmokeTest.java:34: warning: [removal] Bus in EventBusSubscriber has been deprecated and marked for removal
-  @EventBusSubscriber(modid = CNT.ID, bus = EventBusSubscriber.Bus.GAME, value = Dist.CLIENT)
-                                                              ^
-  /home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/client/ClientEvents.java:11: warning: [removal] bus() in EventBusSubscriber has been deprecated and marked for removal
-  @EventBusSubscriber(modid = CNT.ID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
-                                      ^
-  /home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/client/ClientEvents.java:11: warning: [removal] Bus in EventBusSubscriber has been deprecated and marked for removal
-  @EventBusSubscriber(modid = CNT.ID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
-                                                              ^
-  /home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/gametest/CNTGameTests.java:17: warning: [removal] bus() in EventBusSubscriber has been deprecated and marked for removal
-  @EventBusSubscriber(modid = CNT.ID, bus = EventBusSubscriber.Bus.MOD)
-                                      ^
-  /home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/gametest/CNTGameTests.java:17: warning: [removal] Bus in EventBusSubscriber has been deprecated and marked for removal
-  @EventBusSubscriber(modid = CNT.ID, bus = EventBusSubscriber.Bus.MOD)
-                                                              ^
-  /home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/registry/ModCapabilities.java:11: warning: [removal] bus() in EventBusSubscriber has been deprecated and marked for removal
-  @EventBusSubscriber(modid = CNT.ID, bus = EventBusSubscriber.Bus.MOD)
-                                      ^
-  /home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/registry/ModCapabilities.java:11: warning: [removal] Bus in EventBusSubscriber has been deprecated and marked for removal
-  @EventBusSubscriber(modid = CNT.ID, bus = EventBusSubscriber.Bus.MOD)
-                                                              ^
-  /home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/registry/ModFluids.java:185: warning: [removal] initializeClient(Consumer<IClientFluidTypeExtensions>) in FluidType has been deprecated and marked for removal
-          public void initializeClient(Consumer<IClientFluidTypeExtensions> consumer) {
-                      ^
-  Note: Some messages have been simplified; recompile with -Xdiags:verbose to get full output
-  1 error
-  9 warnings
-
-* Try:
-> Check your code and dependencies to fix the compilation error(s)
-> Run with --scan to get full insights.
-
-BUILD FAILED in 7m 6s
-27 actionable tasks: 27 executed
+BUILD SUCCESSFUL in 5m 19s
+32 actionable tasks: 32 executed
