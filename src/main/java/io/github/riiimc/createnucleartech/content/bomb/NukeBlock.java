@@ -4,7 +4,6 @@ import com.mojang.serialization.MapCodec;
 import io.github.riiimc.createnucleartech.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResult;
 import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -68,7 +67,7 @@ public class NukeBlock extends BaseEntityBlock {
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
             Player player, InteractionHand hand, BlockHitResult hitResult) {
         boolean igniter = stack.is(Items.FLINT_AND_STEEL) || stack.is(ModItems.EXPLOSIVE_CHARGE.get())
-                || stack.is(Items.FIRE_CHARGE) || stack.is(ModItems.RAD_AWAY.get());
+                || stack.is(Items.FIRE_CHARGE);
         if (!igniter) {
             return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         }
@@ -82,16 +81,6 @@ public class NukeBlock extends BaseEntityBlock {
             }
         }
         return ItemInteractionResult.sidedSuccess(level.isClientSide);
-    }
-
-    @Override
-    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player,
-            BlockHitResult hitResult) {
-        if (!level.isClientSide && level.getBlockEntity(pos) instanceof NukeBlockEntity nuke) {
-            nuke.setStage(stage);
-            nuke.prime();
-        }
-        return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
     @Override

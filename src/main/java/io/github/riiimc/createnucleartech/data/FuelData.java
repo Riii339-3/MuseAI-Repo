@@ -12,7 +12,12 @@ import net.minecraft.world.item.ItemStack;
  */
 public final class FuelData {
 
-    public record Fuel(int burnTicks, int heat, ItemStack spent) {
+    /**
+     * @param burnSeconds how long one rod lasts (the reactor loop runs once per second)
+     * @param heat        target core temperature in degrees
+     * @param spent       item left behind
+     */
+    public record Fuel(int burnSeconds, int heat, ItemStack spent) {
     }
 
     private static final Map<Item, Fuel> FUELS = new LinkedHashMap<>();
@@ -25,15 +30,15 @@ public final class FuelData {
             return;
         }
         FUELS.put(ModItems.URANIUM_FUEL_ROD.get(),
-                new Fuel(4800, 120, new ItemStack(ModItems.DEPLETED_FUEL_ROD.get())));
+                new Fuel(4800, 240, new ItemStack(ModItems.DEPLETED_FUEL_ROD.get())));
         FUELS.put(ModItems.ENRICHED_URANIUM_FUEL_ROD.get(),
-                new Fuel(6000, 320, new ItemStack(ModItems.DEPLETED_FUEL_ROD.get(), 2)));
+                new Fuel(18000, 520, new ItemStack(ModItems.DEPLETED_FUEL_ROD.get(), 2)));
         FUELS.put(ModItems.PLUTONIUM_FUEL_ROD.get(),
-                new Fuel(4800, 520, new ItemStack(ModItems.DEPLETED_FUEL_ROD.get(), 2)));
+                new Fuel(12000, 720, new ItemStack(ModItems.DEPLETED_FUEL_ROD.get(), 2)));
         FUELS.put(ModItems.MOX_FUEL_ROD.get(),
-                new Fuel(7200, 420, new ItemStack(ModItems.DEPLETED_FUEL_ROD.get(), 2)));
+                new Fuel(24000, 640, new ItemStack(ModItems.DEPLETED_FUEL_ROD.get(), 2)));
         FUELS.put(ModItems.TRITIUM_CELL.get(),
-                new Fuel(2400, 700, new ItemStack(ModItems.RADIOACTIVE_WASTE.get())));
+                new Fuel(6000, 900, new ItemStack(ModItems.RADIOACTIVE_WASTE.get())));
     }
 
     public static Fuel get(ItemStack stack) {

@@ -34,8 +34,8 @@ public class SteamTurbineBlockEntity extends GeneratingKineticBlockEntity
     public static final float[] RPM = {32.0f, 64.0f, 128.0f};
     /** Stress capacity per steam tier. */
     public static final float[] CAPACITY = {256.0f, 512.0f, 1024.0f};
-    /** Steam consumed per tick. */
-    public static final int STEAM_PER_TICK = 10;
+    /** Steam consumed per tick, per tier (low / dense / superheated). */
+    public static final int[] STEAM_PER_TICK = {2, 5, 10};
 
     private final MachineInventory machine;
     private int tier = -1;
@@ -86,10 +86,13 @@ public class SteamTurbineBlockEntity extends GeneratingKineticBlockEntity
         }
         FluidTank tank = machine.tank(0);
         int newTier = tierOf(tank);
-        if (newTier >= 0 && tank.getFluidAmount() >= STEAM_PER_TICK) {
-            tank.drain(STEAM_PER_TICK, IFluidHandler.FluidAction.EXECUTE);
-        } else {
-            newTier = -1;
+        if (newTier >= 0) {
+            int demand = STEAM_PER_TICK[newTier];
+            if (tank.getFluidAmount() >= demand) {
+                tank.drain(demand, IFluidHandler.FluidAction.EXECUTE);
+            } else {
+                newTier = -1;
+            }
         }
         if (newTier != tier) {
             tier = newTier;

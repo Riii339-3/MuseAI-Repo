@@ -73,7 +73,7 @@ public abstract class AbstractReactorBlockEntity extends MachineBlockEntity impl
     }
 
     protected float steamFactor() {
-        return 0.18f;
+        return 0.5f;
     }
 
     public float getTemperature() {
@@ -100,7 +100,7 @@ public abstract class AbstractReactorBlockEntity extends MachineBlockEntity impl
             activeFuel++;
             heatTarget = Math.max(heatTarget, fuel.heat());
             burn[i]++;
-            if (burn[i] >= fuel.burnTicks()) {
+            if (burn[i] >= fuel.burnSeconds()) {
                 burn[i] = 0;
                 machine.setStack(i, ItemStack.EMPTY);
                 ItemStack spent = fuel.spent().copy();

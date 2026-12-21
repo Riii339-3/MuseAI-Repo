@@ -237,7 +237,11 @@ public class MachineMenu extends AbstractContainerMenu {
                 return ItemStack.EMPTY;
             }
         } else {
-            if (!moveItemStackTo(stack, 0, Math.max(1, inputSlots), false)) {
+            if (inputSlots > 0) {
+                if (!moveItemStackTo(stack, 0, inputSlots, false)) {
+                    return ItemStack.EMPTY;
+                }
+            } else {
                 return ItemStack.EMPTY;
             }
         }
