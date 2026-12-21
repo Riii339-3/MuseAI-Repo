@@ -6,6 +6,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 /**
  * Vanilla game tests ({@code ./gradlew runGameTestServer}).
@@ -15,6 +16,8 @@ import net.neoforged.neoforge.event.RegisterGameTestsEvent;
  * {@code data/createnucleartech/structure/} and build their fixtures with absolute positions.
  */
 @EventBusSubscriber(modid = CNT.ID, bus = EventBusSubscriber.Bus.MOD)
+// without this NeoForge prefixes the template with the class name (cntgametests.cnt_empty)
+@PrefixGameTestTemplate(false)
 public final class CNTGameTests {
 
     private static final String TEMPLATE = "cnt_empty";

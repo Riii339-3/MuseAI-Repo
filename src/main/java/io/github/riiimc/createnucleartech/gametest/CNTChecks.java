@@ -379,9 +379,12 @@ public final class CNTChecks {
         check(ours >= 80, "only " + ours + " recipes loaded (expected 80+)");
         check(emptyResults.isEmpty(), "recipes with empty result: " + emptyResults);
 
-        ResourceLocation probe = ResourceLocation.fromNamespaceAndPath(CNT.ID, "uranium_fuel_rod");
-        check(level.getServer().getRecipeManager().byKey(probe).isPresent(),
-                "recipe for uranium_fuel_rod missing");
+        // recipe ids contain the folder: data/createnucleartech/recipe/mechanical_crafting/...
+        for (String probe : List.of("mechanical_crafting/uranium_fuel_rod", "crafting/steel_casing",
+                "crushing/uranium_ore", "mixing/uf6", "blasting/lead_ingot_blasting")) {
+            ResourceLocation id = ResourceLocation.fromNamespaceAndPath(CNT.ID, probe);
+            check(level.getServer().getRecipeManager().byKey(id).isPresent(), "recipe missing: " + probe);
+        }
     }
 
     static void worldgen(ServerLevel level) {

@@ -277,6 +277,17 @@ def check_data() -> None:
             }
             if kind not in known_kinds:
                 err(f"{rel}: unknown recipe folder '{kind}'")
+            # the file has to live in the folder that matches its type, otherwise the id is wrong
+            expected = {
+                "create:crushing": "crushing", "create:mixing": "mixing",
+                "create:compacting": "compacting", "create:pressing": "pressing",
+                "create:sequenced_assembly": "sequenced_assembly",
+                "create:mechanical_crafting": "mechanical_crafting",
+                "minecraft:smelting": "smelting", "minecraft:blasting": "blasting",
+                "minecraft:crafting_shaped": "crafting", "minecraft:crafting_shapeless": "crafting",
+            }.get(str(data.get("type")))
+            if expected and kind != expected:
+                err(f"{rel}: {data.get('type')} recipes belong in recipe/{expected}/")
             if "type" not in data:
                 err(f"{rel}: recipe without type")
             if "create:" in str(data.get("type", "")) and "ingredients" not in data and kind == "mixing":
