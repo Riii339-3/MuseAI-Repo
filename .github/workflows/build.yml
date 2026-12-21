@@ -49,7 +49,9 @@ jobs:
       - name: Compile and build
         id: build
         continue-on-error: true
-        run: ./gradlew --console=plain build -x test 2>&1 | tee build.log
+        run: |
+          set -o pipefail
+          ./gradlew --console=plain build -x test 2>&1 | tee build.log
 
       - name: Upload jar
         if: steps.build.outcome == 'success'
@@ -63,7 +65,8 @@ jobs:
         if: always()
         run: |
           mkdir -p .ci
-          { echo '## build'; grep -nE 'error:|warning:|FAILED|BUILD (SUCCESSFUL|FAILED)|^ERROR|^WARN' build.log | tail -400 ; } > .ci/build.log || true
+          { echo '## errors'; grep -nE 'error:|FAILED|BUILD (SUCCESSFUL|FAILED)|What went wrong|Caused by|Could not|Unresolved' build.log | tail -300 ;
+            echo; echo '## tail'; tail -n 250 build.log ; } > .ci/build.log || true
           bash .github/publish-log.sh build
 
       - name: Fail if the build failed
@@ -104,12 +107,14 @@ jobs:
         continue-on-error: true
         env:
           CNT_SELFTEST: '1'
-        run: timeout 1500 ./gradlew --console=plain runServer 2>&1 | tee selftest.log || true
+        run: |
+          timeout 1500 ./gradlew --console=plain runServer > selftest.log 2>&1 || true
 
       - name: Game tests
         id: gametest
         continue-on-error: true
-        run: timeout 1500 ./gradlew --console=plain runGameTestServer 2>&1 | tee gametest.log || true
+        run: |
+          timeout 1500 ./gradlew --console=plain runGameTestServer > gametest.log 2>&1 || true
 
       - name: Report
         id: report
@@ -130,9 +135,11 @@ jobs:
         if: always()
         run: |
           mkdir -p .ci
-          { echo '## self test'; grep -E "SELFTEST|checks passed|FAIL" selftest.log | tail -120 ;
-            echo; echo '## game tests'; grep -E "GameTest|required tests|Exception|FAIL" gametest.log | tail -120 ;
-            echo; echo '## errors'; grep -nE "ERROR|Exception|Failed to load|Couldn't parse|Parsing error" selftest.log gametest.log | tail -200 ; } > .ci/tests.log || true
+          { echo '## self test markers'; grep -E "SELFTEST|checks passed" selftest.log | tail -120 ;
+            echo; echo '## self test tail'; tail -n 200 selftest.log ;
+            echo; echo '## game test markers'; grep -E "GameTest|required tests|failed" gametest.log | tail -80 ;
+            echo; echo '## game test tail'; tail -n 200 gametest.log ;
+            echo; echo '## errors'; grep -nE "ERROR|Exception|Failed to load|Couldn't parse|Parsing error|What went wrong" selftest.log gametest.log | tail -200 ; } > .ci/tests.log || true
           bash .github/publish-log.sh tests
 
       - name: Fail if the tests failed
@@ -189,7 +196,7 @@ jobs:
           MESA_GLSL_VERSION_OVERRIDE: '450'
         run: |
           timeout 1500 xvfb-run -a -s "-screen 0 1280x720x24" \
-            ./gradlew --console=plain runClient 2>&1 | tee client.log || true
+            ./gradlew --console=plain runClient > client.log 2>&1 || true
 
       - name: Report
         id: report
@@ -212,7 +219,8 @@ jobs:
           mkdir -p .ci
           { echo '## smoke'; grep -E "SMOKE" client.log | tail -80 ;
             echo; echo '## asset problems'; grep -nE "Unable to load model|Missing textures|does not exist|Failed to load" client.log | tail -80 ;
-            echo; echo '## errors'; grep -nE "ERROR|Exception|Caused by" client.log | tail -150 ; } > .ci/client.log || true
+            echo; echo '## errors'; grep -nE "ERROR|Exception|Caused by|What went wrong|Could not" client.log | tail -150 ;
+            echo; echo '## tail'; tail -n 250 client.log ; } > .ci/client.log || true
           bash .github/publish-log.sh client
 
       - name: Fail if the smoke test failed
