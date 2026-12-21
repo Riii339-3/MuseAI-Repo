@@ -33,7 +33,7 @@ public class SteamTurbineBlockEntity extends GeneratingKineticBlockEntity
     /** RPM per steam tier (low / dense / superheated). */
     public static final float[] RPM = {32.0f, 64.0f, 128.0f};
     /** Stress capacity per steam tier. */
-    public static final float[] CAPACITY = {256.0f, 512.0f, 1024.0f};
+    public static final float[] CAPACITY = {512.0f, 1024.0f, 2048.0f};
     /** Steam consumed per tick, per tier (low / dense / superheated). */
     public static final int[] STEAM_PER_TICK = {2, 5, 10};
 

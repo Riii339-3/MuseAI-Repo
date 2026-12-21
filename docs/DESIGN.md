@@ -168,13 +168,15 @@ yellowcake + fluorite_dust + sulfuric_acid ──(加熱 Basin)──► uf6 (�
 
 #### Steam Turbine の出力設計
 
-| 蒸気 | 速度 (RPM) | 応力容量 (SU) |
-| --- | --- | --- |
-| `steam` | 32 | 512 |
-| `dense_steam` | 64 | 1024 |
-| `superheated_steam` | 128 | 2048 |
+| 蒸気 | 速度 (RPM) | 応力容量 (SU) | 消費 |
+| --- | --- | --- | --- |
+| `steam` | 32 | 512 | 2 mB/t (40 mB/s) |
+| `dense_steam` | 64 | 1024 | 5 mB/t (100 mB/s) |
+| `superheated_steam` | 128 | 2048 | 10 mB/t (200 mB/s) |
 
-- 蒸気は 10 mB/t 消費 (タービン内部タンク 4,000 mB)。蒸気が切れると 0 RPM に落ちる。
+- タービン内部タンクは 8,000 mB。蒸気が切れると 0 RPM に落ちる (残留回転は 2 秒で減衰)。
+- 炉側の蒸気生成は **mB/秒** 単位 (`温度 × 0.5`)。天然ウラン 1 本 = 240℃ → 120 mB/s なので、
+  低圧タービン 3 基 (各 40 mB/s) を回せる計算。
 - `GeneratingKineticBlockEntity` を継承し、`getGeneratedSpeed()` / `calculateAddedStressCapacity()` を
   蒸気種別から算出する。
 - **熱効率**: ZIRNOX/パイル/RBMK の「水→蒸気」変換は、加熱温度 (= 炉の運転段階) により
@@ -182,7 +184,8 @@ yellowcake + fluorite_dust + sulfuric_acid ──(加熱 Basin)──► uf6 (�
 
 #### Gas Centrifuge のカスケード
 
-- 1 台の分離係数は小さく (濃縮 0.5% / 劣化 余剰)、`uf6` 1,000 mB → `uf6_enriched` 20 mB + `uf6_depleted` 980 mB。
+- 1 台の分離係数は小さく、`uf6` 1,000 mB → `uf6_enriched` 100 mB + `uf6_depleted` 900 mB。
+  燃料棒に必要な濃縮度まで約 5 段。段数を増やすほど濃縮が進む (カスケードの醍醐味)。
 - 出力の `uf6_enriched` を次段に、`uf6_depleted` の一部を再循環させることで HEU に到達する設計。
 - 必要回転数: 128 RPM (FAST)。低回転では分離効率が線形に落ちる。
 - レシピ JSON 型 `createnucleartech:gas_centrifuging` (流体 in/out, `min_rpm`, `time`)。
