@@ -30,6 +30,12 @@ HBM's Nuclear Tech Mod の題材を Create の文法 (回転動力 SU・流体�
 
 設計方針・フェーズ計画は [docs/DESIGN.md](docs/DESIGN.md)、実装メモは [docs/PHASES.md](docs/PHASES.md)。
 
+## 状態
+
+`./gradlew build` / セルフテスト 15 項目 / GameTest 6 件 / クライアントスモーク 84 アイテム・43 ブロック・
+43 blockstate がすべて CI で緑。検証で見つかったバグの一覧は
+[docs/PHASES.md](docs/PHASES.md#検証で見つかったバグ2026-12-の一斉点検)。
+
 ## 検証
 
 ```bash

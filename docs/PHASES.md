@@ -140,6 +140,47 @@ Actions のログアーカイブに到達できない環境でも原因を追え
 `.ci/{build,tests,client}.log` としてブランチへ push する（コミットメッセージに `[skip ci]`）。
 `bash .github/publish-log.sh <name>` が競合時に rebase リトライする。
 
+## 検証で見つかったバグ（2026-12 の一斉点検）
+
+検証基盤を入れた直後に、それまで「CI が緑」だった状態で **実際には一度もコンパイル・起動できていなかった**
+ことが分かった。以下はすべて修正済み。
+
+### CI / ビルド
+
+- `./gradlew ... | tee log` のせいで Gradle の失敗が握りつぶされ、`compileJava` が失敗し続けていたのに
+  ジョブは緑に見えていた（`upload-artifact` の `if-no-files-found: warn` も同様に偽陽性）。
+  → `set -o pipefail` と、失敗時に抜粋ログをブランチへ push する仕組みを導入。
+- NeoGradle 7 の `runs {}` DSL を NeoGradle 6 の書き方（`client()` / `type = 'gameTestServer'`）で書いていた。
+  → MDK どおりの書き方 + `workingDirectory` に修正。
+
+### コンパイル（初回コンパイルで 10 件）
+
+| 症状 | 原因 |
+| --- | --- |
+| `setStackInSlot` が無い | `IItemHandler` ではなく `IItemHandlerModifiable` が必要 |
+| `MobEffects.NAUSEA` が無い ×3 | 1.21.1 では `CONFUSION`（改名は 1.21.2 以降） |
+| `sendParticles` が無い | 1.21.1 では `ServerLevel#sendParticles` |
+| `LivingEntity` を `Player` に渡せない | 放射線 Attachment は Player のみ。`instanceof Player` で絞る |
+| `CREATIVE_ORDER` に触れない | パッケージプライベートだった |
+| `runningTicks()` が無い | `ReactorAlarmBlockEntity` は `BlockEntity` 直継承 |
+
+### 実行時（サーバ / クライアント起動）
+
+- **Mod が起動しない**: Create の slim jar は jarJar の Ponder を含まないため、
+  `Mod create requires ponder 1.0.82 or above` で即クラッシュ。
+  → dev ランタイムに Ponder / Registrate / Flywheel / vanillin を追加。
+- **`tritium_bucket` のモデル欠落**: `gen_assets.py` の `NO_BUCKET` が `ModFluids` の bucket フラグと
+  ずれていた（バケツが登録されているのにテクスチャ/モデルが無い）。
+- **`gas_centrifuge` が完全にモデル欠落**: blockstate が `facing=` を使うが、`GasCentrifugeBlock` は
+  `KineticBlock` で facing プロパティを持たない。→ 単純 blockstate に変更し、`tools/validate.py` に
+  「facing を使う blockstate は FACING を持つクラスだけ」検査を追加。
+- **`create:pressing` のレシピが読み込まれない**: 材料が `{"id": ...}`（結果の形）になっていた。
+  Ingredient は `{"item": ...}` / `{"tag": ...}` / `{"type": "neoforge:single", ...}`。
+- **炉がテストできない**: 反応ループが `level.getGameTime()` 依存 → BE 内カウンタに変更（挙動は同じ）。
+- GameTest: NeoForge は既定でテンプレート名にクラス名を前置する（`cntgametests.cnt_empty`）ため
+  ストラクチャが見つからず全滅 → `@PrefixGameTestTemplate(false)`。
+  名前空間を絞らないと Create 同梱の GameTest まで走って落ちる → `neoforge.enabledGameTestNamespaces`。
+
 ## 既知の制限 / 次の一手
 
 - ミサイルは未実装 (DESIGN §9 ロードマップ)
