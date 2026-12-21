@@ -1,27 +1,19 @@
 ## errors
-67:/home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/util/ItemHandlerContainer.java:74: error: cannot find symbol
-72:/home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/util/ItemHandlerContainer.java:82: error: cannot find symbol
-77:/home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/util/ItemHandlerContainer.java:99: error: cannot find symbol
-82:/home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/radiation/RadiationHandler.java:45: error: cannot find symbol
-87:/home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/radiation/Radiation.java:153: error: cannot find symbol
-92:/home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/radiation/RadAwayItem.java:30: error: cannot find symbol
-97:/home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/CreateNuclearTech.java:51: error: CREATIVE_ORDER is not public in ModItems; cannot be accessed from outside package
-100:/home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/content/bomb/NuclearExplosion.java:69: error: incompatible types: LivingEntity cannot be converted to Player
-103:/home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/content/waste/DecontaminationShowerBlockEntity.java:49: error: cannot find symbol
-108:/home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/content/waste/ReactorAlarmBlockEntity.java:40: error: cannot find symbol
-146:> Task :compileJava FAILED
-153:* What went wrong:
-157:  /home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/content/bomb/NuclearExplosion.java:69: error: incompatible types: LivingEntity cannot be converted to Player
-160:  /home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/radiation/RadiationHandler.java:45: error: cannot find symbol
-165:  /home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/radiation/Radiation.java:153: error: cannot find symbol
-170:  /home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/radiation/RadAwayItem.java:30: error: cannot find symbol
-175:  /home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/CreateNuclearTech.java:51: error: CREATIVE_ORDER is not public in ModItems; cannot be accessed from outside package
-207:  /home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/util/ItemHandlerContainer.java:74: error: cannot find symbol
-212:  /home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/util/ItemHandlerContainer.java:82: error: cannot find symbol
-217:  /home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/util/ItemHandlerContainer.java:99: error: cannot find symbol
-222:  /home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/content/waste/DecontaminationShowerBlockEntity.java:49: error: cannot find symbol
-227:  /home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/content/waste/ReactorAlarmBlockEntity.java:40: error: cannot find symbol
-239:BUILD FAILED in 6m 34s
+85:/home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/machine/menu/MachineMenu.java:69: error: incompatible types: bad return type in method reference
+86-        ItemHandlerContainer container = new ItemHandlerContainer(this::resolveHandler, slotCount);
+87-                                                                  ^
+88-    IItemHandler cannot be converted to IItemHandlerModifiable
+89-/home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/registry/ModCapabilities.java:11: warning: [removal] bus() in EventBusSubscriber has been deprecated and marked for removal
+--
+111:* What went wrong:
+112-Execution failed for task ':compileJava'.
+113-> Compilation failed; see the compiler output below.
+114-  Note: Recompile with -Xlint:deprecation for details.
+115:  /home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/machine/menu/MachineMenu.java:69: error: incompatible types: bad return type in method reference
+116-          ItemHandlerContainer container = new ItemHandlerContainer(this::resolveHandler, slotCount);
+117-                                                                    ^
+118-      IItemHandler cannot be converted to IItemHandlerModifiable
+119-  Note: Some input files use or override a deprecated API.
 
 ## tail
 Downloading https://services.gradle.org/distributions/gradle-8.14.2-bin.zip
@@ -90,52 +82,6 @@ Note: Recompile with -Xlint:unchecked for details.
 > Task :selectRawArtifactNg_dummy_ng.net.neoforged_neoforge_21.1.219
 
 > Task :compileJava
-/home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/util/ItemHandlerContainer.java:74: error: cannot find symbol
-        h.setStackInSlot(slot, ItemStack.EMPTY);
-         ^
-  symbol:   method setStackInSlot(int,ItemStack)
-  location: variable h of type IItemHandler
-/home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/util/ItemHandlerContainer.java:82: error: cannot find symbol
-            h.setStackInSlot(slot, stack);
-             ^
-  symbol:   method setStackInSlot(int,ItemStack)
-  location: variable h of type IItemHandler
-/home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/util/ItemHandlerContainer.java:99: error: cannot find symbol
-            h.setStackInSlot(i, ItemStack.EMPTY);
-             ^
-  symbol:   method setStackInSlot(int,ItemStack)
-  location: variable h of type IItemHandler
-/home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/radiation/RadiationHandler.java:45: error: cannot find symbol
-            player.addEffect(new MobEffectInstance(MobEffects.NAUSEA, 120, 1, false, false, true));
-                                                             ^
-  symbol:   variable NAUSEA
-  location: class MobEffects
-/home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/radiation/Radiation.java:153: error: cannot find symbol
-            player.addEffect(new MobEffectInstance(MobEffects.NAUSEA, 80, 0, false, false, true));
-                                                             ^
-  symbol:   variable NAUSEA
-  location: class MobEffects
-/home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/radiation/RadAwayItem.java:30: error: cannot find symbol
-            player.addEffect(new MobEffectInstance(MobEffects.NAUSEA, 100, 0, false, false, true));
-                                                             ^
-  symbol:   variable NAUSEA
-  location: class MobEffects
-/home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/CreateNuclearTech.java:51: error: CREATIVE_ORDER is not public in ModItems; cannot be accessed from outside package
-                    ModItems.CREATIVE_ORDER.size());
-                            ^
-/home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/content/bomb/NuclearExplosion.java:69: error: incompatible types: LivingEntity cannot be converted to Player
-                Radiation.add(living, stage.getRadiation() * falloff * 4.0f);
-                              ^
-/home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/content/waste/DecontaminationShowerBlockEntity.java:49: error: cannot find symbol
-                level.sendParticles(ParticleTypes.SPLASH, pos.getX() + 0.5, pos.getY() + 1.0,
-                     ^
-  symbol:   method sendParticles(SimpleParticleType,double,double,double,int,double,double,double,double)
-  location: variable level of type Level
-/home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/content/waste/ReactorAlarmBlockEntity.java:40: error: cannot find symbol
-        if (runningTicks() % 20 != 0) {
-            ^
-  symbol:   method runningTicks()
-  location: class ReactorAlarmBlockEntity
 /home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/client/ClientSmokeTest.java:34: warning: [removal] bus() in EventBusSubscriber has been deprecated and marked for removal
 @EventBusSubscriber(modid = CNT.ID, bus = EventBusSubscriber.Bus.GAME, value = Dist.CLIENT)
                                     ^
@@ -154,6 +100,10 @@ Note: Recompile with -Xlint:unchecked for details.
 /home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/gametest/CNTGameTests.java:17: warning: [removal] Bus in EventBusSubscriber has been deprecated and marked for removal
 @EventBusSubscriber(modid = CNT.ID, bus = EventBusSubscriber.Bus.MOD)
                                                             ^
+/home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/machine/menu/MachineMenu.java:69: error: incompatible types: bad return type in method reference
+        ItemHandlerContainer container = new ItemHandlerContainer(this::resolveHandler, slotCount);
+                                                                  ^
+    IItemHandler cannot be converted to IItemHandlerModifiable
 /home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/registry/ModCapabilities.java:11: warning: [removal] bus() in EventBusSubscriber has been deprecated and marked for removal
 @EventBusSubscriber(modid = CNT.ID, bus = EventBusSubscriber.Bus.MOD)
                                     ^
@@ -166,11 +116,11 @@ Note: Recompile with -Xlint:unchecked for details.
 Note: Some input files use or override a deprecated API.
 Note: Recompile with -Xlint:deprecation for details.
 Note: Some messages have been simplified; recompile with -Xdiags:verbose to get full output
-10 errors
+1 error
 9 warnings
 
 > Task :compileJava FAILED
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/build-1797836307461.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/build-1797836879361.json
 
 [Incubating] Problems report is available at: file:///home/runner/work/MuseAI-Repo/MuseAI-Repo/build/reports/problems/problems-report.html
 
@@ -180,27 +130,10 @@ FAILURE: Build failed with an exception.
 Execution failed for task ':compileJava'.
 > Compilation failed; see the compiler output below.
   Note: Recompile with -Xlint:deprecation for details.
-  /home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/content/bomb/NuclearExplosion.java:69: error: incompatible types: LivingEntity cannot be converted to Player
-                  Radiation.add(living, stage.getRadiation() * falloff * 4.0f);
-                                ^
-  /home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/radiation/RadiationHandler.java:45: error: cannot find symbol
-              player.addEffect(new MobEffectInstance(MobEffects.NAUSEA, 120, 1, false, false, true));
-                                                               ^
-    symbol:   variable NAUSEA
-    location: class MobEffects
-  /home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/radiation/Radiation.java:153: error: cannot find symbol
-              player.addEffect(new MobEffectInstance(MobEffects.NAUSEA, 80, 0, false, false, true));
-                                                               ^
-    symbol:   variable NAUSEA
-    location: class MobEffects
-  /home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/radiation/RadAwayItem.java:30: error: cannot find symbol
-              player.addEffect(new MobEffectInstance(MobEffects.NAUSEA, 100, 0, false, false, true));
-                                                               ^
-    symbol:   variable NAUSEA
-    location: class MobEffects
-  /home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/CreateNuclearTech.java:51: error: CREATIVE_ORDER is not public in ModItems; cannot be accessed from outside package
-                      ModItems.CREATIVE_ORDER.size());
-                              ^
+  /home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/machine/menu/MachineMenu.java:69: error: incompatible types: bad return type in method reference
+          ItemHandlerContainer container = new ItemHandlerContainer(this::resolveHandler, slotCount);
+                                                                    ^
+      IItemHandler cannot be converted to IItemHandlerModifiable
   Note: Some input files use or override a deprecated API.
   /home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/client/ClientSmokeTest.java:34: warning: [removal] bus() in EventBusSubscriber has been deprecated and marked for removal
   @EventBusSubscriber(modid = CNT.ID, bus = EventBusSubscriber.Bus.GAME, value = Dist.CLIENT)
@@ -230,37 +163,12 @@ Execution failed for task ':compileJava'.
           public void initializeClient(Consumer<IClientFluidTypeExtensions> consumer) {
                       ^
   Note: Some messages have been simplified; recompile with -Xdiags:verbose to get full output
-  /home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/util/ItemHandlerContainer.java:74: error: cannot find symbol
-          h.setStackInSlot(slot, ItemStack.EMPTY);
-           ^
-    symbol:   method setStackInSlot(int,ItemStack)
-    location: variable h of type IItemHandler
-  /home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/util/ItemHandlerContainer.java:82: error: cannot find symbol
-              h.setStackInSlot(slot, stack);
-               ^
-    symbol:   method setStackInSlot(int,ItemStack)
-    location: variable h of type IItemHandler
-  /home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/util/ItemHandlerContainer.java:99: error: cannot find symbol
-              h.setStackInSlot(i, ItemStack.EMPTY);
-               ^
-    symbol:   method setStackInSlot(int,ItemStack)
-    location: variable h of type IItemHandler
-  /home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/content/waste/DecontaminationShowerBlockEntity.java:49: error: cannot find symbol
-                  level.sendParticles(ParticleTypes.SPLASH, pos.getX() + 0.5, pos.getY() + 1.0,
-                       ^
-    symbol:   method sendParticles(SimpleParticleType,double,double,double,int,double,double,double,double)
-    location: variable level of type Level
-  /home/runner/work/MuseAI-Repo/MuseAI-Repo/src/main/java/io/github/riiimc/createnucleartech/content/waste/ReactorAlarmBlockEntity.java:40: error: cannot find symbol
-          if (runningTicks() % 20 != 0) {
-              ^
-    symbol:   method runningTicks()
-    location: class ReactorAlarmBlockEntity
-  10 errors
+  1 error
   9 warnings
 
 * Try:
 > Check your code and dependencies to fix the compilation error(s)
 > Run with --scan to get full insights.
 
-BUILD FAILED in 6m 34s
+BUILD FAILED in 7m 6s
 27 actionable tasks: 27 executed
