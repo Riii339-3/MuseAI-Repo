@@ -41,6 +41,9 @@ public final class ModFluids {
     private static final DeferredRegister<Block> LIQUID_BLOCKS = DeferredRegister.create(Registries.BLOCK, CNT.ID);
     private static final DeferredRegister<Item> BUCKETS = DeferredRegister.create(Registries.ITEM, CNT.ID);
 
+    public static final List<FluidSet> ALL = new ArrayList<>();
+    public static final List<DeferredHolder<Item, BucketItem>> ALL_BUCKETS = new ArrayList<>();
+
     // --- wet chemistry ----------------------------------------------------
     public static final FluidSet SULFURIC_ACID = new FluidSet("sulfuric_acid", 0xC6D93C, 1200, 1300, true);
     public static final FluidSet UF6 = new FluidSet("uf6", 0x9FE7B4, 1500, 900, false);
@@ -57,9 +60,6 @@ public final class ModFluids {
 
     /** Steam tiers ordered from low to high pressure. */
     public static final List<FluidSet> STEAM_TIERS = List.of(STEAM, DENSE_STEAM, SUPERHEATED_STEAM);
-
-    public static final List<FluidSet> ALL = new ArrayList<>();
-    public static final List<DeferredHolder<Item, BucketItem>> ALL_BUCKETS = new ArrayList<>();
 
     private ModFluids() {
     }
