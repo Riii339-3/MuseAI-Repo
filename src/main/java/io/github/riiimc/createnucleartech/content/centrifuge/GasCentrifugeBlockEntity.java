@@ -49,6 +49,14 @@ public class GasCentrifugeBlockEntity extends KineticMachineBlockEntity {
         if (level == null || level.isClientSide) {
             return;
         }
+        process();
+    }
+
+    /**
+     * One processing step. Called from {@link #tick()} and directly by the test harness, which drives
+     * the machine without a kinetic network.
+     */
+    public void process() {
         FluidTank input = machine.tank(TANK_INPUT);
         if (input == null) {
             return;

@@ -365,9 +365,15 @@ public final class CNTChecks {
                 continue;
             }
             ours++;
-            ItemStack result = holder.value().getResultItem(level.registryAccess());
+            var recipe = holder.value();
+            ItemStack result = recipe.getResultItem(level.registryAccess());
             if (result.isEmpty()) {
-                emptyResults.add(holder.id().toString());
+                // fluid producing processing recipes legitimately have no item result
+                boolean fluidOnly = recipe instanceof com.simibubi.create.content.processing.recipe
+                        .ProcessingRecipe<?, ?> processing && processing.getFluidResults().size() > 0;
+                if (!fluidOnly) {
+                    emptyResults.add(holder.id().toString());
+                }
             }
         }
         check(ours >= 80, "only " + ours + " recipes loaded (expected 80+)");
@@ -404,8 +410,9 @@ public final class CNTChecks {
         centrifuge.getMachine().tank(GasCentrifugeBlockEntity.TANK_INPUT)
                 .fill(new FluidStack(ModFluids.UF6.still.get(), 4000), IFluidHandler.FluidAction.EXECUTE);
 
+        // A lone block entity has no kinetic network, so drive the processing step directly.
         for (int i = 0; i < 600; i++) {
-            centrifuge.tick();
+            centrifuge.process();
         }
         int enriched = centrifuge.getMachine().tank(GasCentrifugeBlockEntity.TANK_ENRICHED).getFluidAmount();
         int depleted = centrifuge.getMachine().tank(GasCentrifugeBlockEntity.TANK_DEPLETED).getFluidAmount();
@@ -424,7 +431,7 @@ public final class CNTChecks {
         idle.getMachine().tank(GasCentrifugeBlockEntity.TANK_INPUT)
                 .fill(new FluidStack(ModFluids.UF6.still.get(), 1000), IFluidHandler.FluidAction.EXECUTE);
         for (int i = 0; i < 200; i++) {
-            idle.tick();
+            idle.process();
         }
         check(idle.getMachine().tank(GasCentrifugeBlockEntity.TANK_ENRICHED).getFluidAmount() == 0,
                 "gas centrifuge processed below its minimum RPM");
@@ -440,8 +447,9 @@ public final class CNTChecks {
 
         centrifuge.setSpeed(128.0f);
         centrifuge.getMachine().setStack(0, new ItemStack(ModItems.DEPLETED_FUEL_ROD.get(), 2));
+        // A lone block entity has no kinetic network, so drive the processing step directly.
         for (int i = 0; i < 600; i++) {
-            centrifuge.tick();
+            centrifuge.process();
         }
         int outputs = 0;
         for (int slot = 1; slot < centrifuge.getMachine().items.getSlots(); slot++) {

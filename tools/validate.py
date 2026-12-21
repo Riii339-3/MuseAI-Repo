@@ -63,6 +63,14 @@ block_ids = java_ids("registry/ModBlocks.java")
 item_ids = java_ids("registry/ModItems.java")
 fluid_src = read(JAVA / "registry/ModFluids.java")
 fluid_ids = set(re.findall(r'FluidSet\(\s*"([a-z0-9_]+)"', fluid_src))
+# FluidSet(name, tint, density, viscosity, bucket) - the last flag tells us whether a bucket exists
+for name, flag in re.findall(
+        r'FluidSet\(\s*"([a-z0-9_]+)"\s*,\s*0x[0-9A-Fa-f]+\s*,\s*-?\d+\s*,\s*\d+\s*,\s*(true|false)\s*\)',
+        fluid_src):
+    if flag == "true":
+        item_ids.add(f"{name}_bucket")
+    else:
+        item_ids.discard(f"{name}_bucket")
 fluid_ids |= set(re.findall(r'\bfluid\(\s*"([a-z0-9_]+)"', fluid_src))
 # every fluid also registers a LiquidBlock with the same id -> it reuses the vanilla water
 # model, so it only needs a blockstate (checked separately) and a block.* lang key
@@ -161,6 +169,55 @@ def existing_tag_ids() -> set[str]:
             ns = NS if base.parts[-2] == "data" else "minecraft"
             tags.add(f"{ns}:{'/'.join(rel.parts)}")
     return tags
+
+
+def class_for_block(block):
+    """Finds the Java class instantiated for a block id in ModBlocks (nested classes -> outer file)."""
+    src = read(JAVA / "registry/ModBlocks.java")
+    patterns = [
+        '"' + block + r'"[^\n]*?\b([A-Z][A-Za-z0-9_]*(?:\.[A-Z][A-Za-z0-9_]*)?)\s*::\s*new',
+        '"' + block + r'"[\s\S]{0,300}?new\s+([A-Z][A-Za-z0-9_]*(?:\.[A-Z][A-Za-z0-9_]*)?)\s*\(',
+    ]
+    for pattern in patterns:
+        m = re.search(pattern, src)
+        if m:
+            return m.group(1).split(".")[0]
+    return None
+
+
+FACING_BASES = {"HorizontalKineticBlock", "FacingMachineBlock", "HorizontalDirectionalBlock",
+                "RotatedPillarKineticBlock", "DirectionalBlock"}
+
+
+def check_blockstate_properties() -> None:
+    for bs in (ASSETS / "blockstates").glob("*.json"):
+        data = load_json_text(bs)
+        if data is None:
+            continue
+        text = json.dumps(data.get("variants") or {})
+        if "facing=" not in text:
+            continue
+        name = bs.stem
+        cls = class_for_block(name)
+        if cls is None:
+            warn(f"blockstates/{name}.json: could not determine the block class")
+            continue
+        sources = [f for f in JAVA.rglob(f"{cls}.java")]
+        if not sources:
+            warn(f"blockstates/{name}.json: class {cls} not found")
+            continue
+        src = sources[0].read_text(encoding="utf-8")
+        has_facing = "FACING" in src or any(base in src for base in FACING_BASES)
+        if not has_facing:
+            err(f"blockstates/{name}.json uses facing= variants but {cls} has no facing property")
+
+
+def load_json_text(path: pathlib.Path) -> dict | None:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as e:
+        err(f"{path.relative_to(ROOT)}: invalid json ({e})")
+        return None
 
 
 def check_data() -> None:
@@ -416,6 +473,7 @@ def main() -> int:
     check_blockstates()
     check_data()
     check_recipes()
+    check_blockstate_properties()
     check_lang_keys_used_in_code()
     check_block_entities()
     check_java_init_order()

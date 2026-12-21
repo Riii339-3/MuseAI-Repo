@@ -181,7 +181,7 @@ jobs:
           pauseOnLostFocus:false
           fullscreen:false
           renderDistance:2
-          simulationDistance:2
+          simulationDistance:5
           graphicsMode:0
           guiScale:0
           soundCategory_master:0.0
@@ -207,8 +207,10 @@ jobs:
           grep -E "SMOKE (FAIL|RESULT|checked)" client.log || echo "(no smoke output)"
           grep -q "SMOKE RESULT: PASS" client.log || { echo "client smoke test did not pass"; status=1; }
           # asset / model problems are only logged, never fatal
-          if grep -qE "Unable to load model|Missing textures in model|Missing model for|Failed to load model|Texture .* does not exist" client.log; then
-            echo "asset problems found"; grep -E "Unable to load model|Missing textures in model|Missing model for|Failed to load model|Texture .* does not exist" client.log | head -40; status=1
+          if grep -qE "Unable to load model|Missing textures in model|Missing model for|Failed to load model|Texture .* does not exist|Exception loading blockstate definition|Unknown blockstate property" client.log; then
+            echo "asset problems found"
+            grep -E "Unable to load model|Missing textures in model|Missing model for|Failed to load model|Texture .* does not exist|Exception loading blockstate definition|Unknown blockstate property" client.log | head -40
+            status=1
           fi
           if grep -qE "Caused by: java.lang.(NullPointerException|ClassCastException)|Reported exception thrown!" client.log; then
             echo "exceptions during client startup"; grep -E -A5 "Reported exception thrown!" client.log | head -60; status=1
@@ -220,7 +222,7 @@ jobs:
         run: |
           mkdir -p .ci
           { echo '## smoke'; grep -E "SMOKE" client.log | tail -80 ;
-            echo; echo '## asset problems'; grep -nE "Unable to load model|Missing textures|does not exist|Failed to load" client.log | tail -80 ;
+            echo; echo '## asset problems'; grep -nE "Unable to load model|Missing textures|does not exist|Failed to load|blockstate definition|Unknown blockstate" client.log | tail -80 ;
             echo; echo '## errors'; grep -nE "ERROR|Exception|Caused by|What went wrong|Could not" client.log | tail -150 ;
             echo; echo '## tail'; tail -n 250 client.log ; } > .ci/client.log || true
           bash .github/publish-log.sh client

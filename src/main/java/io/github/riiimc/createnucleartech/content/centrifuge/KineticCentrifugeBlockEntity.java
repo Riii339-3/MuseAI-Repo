@@ -43,6 +43,14 @@ public class KineticCentrifugeBlockEntity extends KineticMachineBlockEntity {
         if (level == null || level.isClientSide) {
             return;
         }
+        process();
+    }
+
+    /**
+     * One processing step. Called from {@link #tick()} and directly by the test harness, which drives
+     * the machine without a kinetic network.
+     */
+    public void process() {
         ItemStack input = machine.getStack(SLOT_INPUT);
         MachineProcesses.KineticProcess process = MachineProcesses.findKinetic(input);
         if (process == null || !isOperational(process.minRpm())) {

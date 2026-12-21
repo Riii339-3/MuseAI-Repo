@@ -578,7 +578,8 @@ CASINGS = {
 MACHINES = {
     # name: (variant, palette, accent, blockstate kind)
     "kinetic_centrifuge": ("side", "OLIVE", "BRASS", "facing"),
-    "gas_centrifuge": ("top", "GUNMETAL", "BRASS", "facing"),
+    # GasCentrifugeBlock is a plain KineticBlock (vertical shaft) and has no facing property
+    "gas_centrifuge": ("top", "GUNMETAL", "BRASS", "simple"),
     "steam_turbine": ("side", "STEEL", "COPPER", "facing"),
     "rtg": ("reactor", "GUNMETAL", "SCHRAB", "simple"),
     "zirnox": ("reactor", "OLIVE", "BRASS", "facing"),
@@ -612,8 +613,9 @@ FLUIDS = {
 }
 
 # non-bucket fluids (gases / steam)
+# keep in sync with the bucket flag in ModFluids.FluidSet: tritium does have a bucket
 NO_BUCKET = {"steam", "dense_steam", "superheated_steam", "uf6", "uf6_enriched",
-             "uf6_depleted", "puf6", "tritium"}
+             "uf6_depleted", "puf6"}
 
 
 def special_item_texture(name, kind, pal):
