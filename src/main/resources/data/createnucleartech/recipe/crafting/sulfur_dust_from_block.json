@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "createnucleartech:sulfur_block"
+    }
+  ],
+  "result": {
+    "id": "createnucleartech:sulfur_dust",
+    "count": 9
+  }
+}

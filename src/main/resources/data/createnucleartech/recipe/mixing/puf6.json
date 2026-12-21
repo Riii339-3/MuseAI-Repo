@@ -1,0 +1,24 @@
+{
+  "type": "create:mixing",
+  "ingredients": [
+    {
+      "item": "createnucleartech:plutonium_239_powder"
+    },
+    {
+      "item": "createnucleartech:fluorite_dust"
+    },
+    {
+      "type": "neoforge:single",
+      "amount": 500,
+      "fluid": "createnucleartech:sulfuric_acid"
+    }
+  ],
+  "results": [
+    {
+      "amount": 500,
+      "id": "createnucleartech:puf6"
+    }
+  ],
+  "processing_time": 300,
+  "heat_requirement": "superheated"
+}

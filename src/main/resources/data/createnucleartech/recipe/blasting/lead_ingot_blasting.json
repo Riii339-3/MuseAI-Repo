@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:blasting",
+  "category": "misc",
+  "ingredient": {
+    "item": "createnucleartech:lead_dust"
+  },
+  "result": {
+    "id": "createnucleartech:lead_ingot"
+  },
+  "experience": 0.4,
+  "cookingtime": 100
+}

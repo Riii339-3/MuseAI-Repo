@@ -1,0 +1,22 @@
+{
+  "type": "create:mechanical_crafting",
+  "accept_mirrored": false,
+  "category": "misc",
+  "key": {
+    "L": {
+      "tag": "c:plates/lead"
+    },
+    "P": {
+      "item": "createnucleartech:plutonium_239_powder"
+    }
+  },
+  "pattern": [
+    " L ",
+    "LPL",
+    " L "
+  ],
+  "result": {
+    "id": "createnucleartech:rtg_pellet",
+    "count": 2
+  }
+}

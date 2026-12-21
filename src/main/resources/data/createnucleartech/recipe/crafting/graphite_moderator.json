@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "GG",
+    "GG"
+  ],
+  "key": {
+    "G": {
+      "item": "createnucleartech:graphite_block"
+    }
+  },
+  "result": {
+    "id": "createnucleartech:graphite_moderator",
+    "count": 8
+  }
+}

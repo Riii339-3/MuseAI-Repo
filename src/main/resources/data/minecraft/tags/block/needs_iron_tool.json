@@ -1,0 +1,12 @@
+{
+  "replace": false,
+  "values": [
+    "createnucleartech:schrabidium_block",
+    "createnucleartech:desh_block",
+    "createnucleartech:rbmk_controller",
+    "createnucleartech:rbmk_fuel_channel",
+    "createnucleartech:rbmk_control_rod",
+    "createnucleartech:chicago_pile_controller",
+    "createnucleartech:control_rod"
+  ]
+}

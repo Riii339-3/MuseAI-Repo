@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "P P",
+    "PPP",
+    "PPP"
+  ],
+  "key": {
+    "P": {
+      "tag": "c:plates/lead"
+    }
+  },
+  "result": {
+    "id": "createnucleartech:hazmat_chestplate"
+  }
+}

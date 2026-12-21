@@ -1,0 +1,15 @@
+{
+  "type": "create:crushing",
+  "ingredients": [
+    {
+      "item": "createnucleartech:schrabidium_crystal"
+    }
+  ],
+  "results": [
+    {
+      "id": "createnucleartech:schrabidium_nugget",
+      "count": 9
+    }
+  ],
+  "processing_time": 300
+}

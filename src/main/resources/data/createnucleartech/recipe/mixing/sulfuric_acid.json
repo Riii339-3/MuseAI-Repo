@@ -1,0 +1,21 @@
+{
+  "type": "create:mixing",
+  "ingredients": [
+    {
+      "item": "createnucleartech:sulfur_dust"
+    },
+    {
+      "type": "neoforge:single",
+      "amount": 1000,
+      "fluid": "minecraft:water"
+    }
+  ],
+  "results": [
+    {
+      "amount": 1000,
+      "id": "createnucleartech:sulfuric_acid"
+    }
+  ],
+  "processing_time": 150,
+  "heat_requirement": "heated"
+}

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "P P",
+    "P P"
+  ],
+  "key": {
+    "P": {
+      "tag": "c:plates/lead"
+    }
+  },
+  "result": {
+    "id": "createnucleartech:hazmat_boots"
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "type": "create:mechanical_crafting",
+  "accept_mirrored": false,
+  "category": "misc",
+  "key": {
+    "E": {
+      "item": "createnucleartech:explosive_charge"
+    },
+    "P": {
+      "item": "createnucleartech:plutonium_239_ingot"
+    },
+    "S": {
+      "item": "createnucleartech:steel_casing"
+    }
+  },
+  "pattern": [
+    " EEE ",
+    "EPPPE",
+    "EPSPE",
+    "EPPPE",
+    " EEE "
+  ],
+  "result": {
+    "id": "createnucleartech:nuke_mk2"
+  }
+}

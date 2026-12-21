@@ -1,0 +1,36 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "createnucleartech:steel_nugget"
+    },
+    {
+      "item": "createnucleartech:steel_nugget"
+    },
+    {
+      "item": "createnucleartech:steel_nugget"
+    },
+    {
+      "item": "createnucleartech:steel_nugget"
+    },
+    {
+      "item": "createnucleartech:steel_nugget"
+    },
+    {
+      "item": "createnucleartech:steel_nugget"
+    },
+    {
+      "item": "createnucleartech:steel_nugget"
+    },
+    {
+      "item": "createnucleartech:steel_nugget"
+    },
+    {
+      "item": "createnucleartech:steel_nugget"
+    }
+  ],
+  "result": {
+    "id": "createnucleartech:steel_ingot"
+  }
+}

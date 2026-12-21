@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:smelting",
+  "category": "misc",
+  "ingredient": {
+    "item": "createnucleartech:plutonium_239_powder"
+  },
+  "result": {
+    "id": "createnucleartech:plutonium_239_ingot"
+  },
+  "experience": 0.8,
+  "cookingtime": 200
+}

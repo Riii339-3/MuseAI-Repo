@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:smelting",
+  "category": "misc",
+  "ingredient": {
+    "item": "createnucleartech:uranium_powder"
+  },
+  "result": {
+    "id": "createnucleartech:uranium_ingot"
+  },
+  "experience": 0.6,
+  "cookingtime": 200
+}

@@ -1,0 +1,26 @@
+{
+  "type": "create:mechanical_crafting",
+  "accept_mirrored": false,
+  "category": "misc",
+  "key": {
+    "E": {
+      "item": "createnucleartech:explosive_charge"
+    },
+    "C": {
+      "item": "createnucleartech:enriched_uranium_fuel_rod"
+    },
+    "S": {
+      "item": "createnucleartech:steel_casing"
+    }
+  },
+  "pattern": [
+    "  E  ",
+    "EEEEE",
+    "ECSCE",
+    "EEEEE",
+    "  E  "
+  ],
+  "result": {
+    "id": "createnucleartech:nuke_mk1"
+  }
+}

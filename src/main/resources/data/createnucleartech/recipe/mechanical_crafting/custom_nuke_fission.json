@@ -1,0 +1,21 @@
+{
+  "type": "create:mechanical_crafting",
+  "accept_mirrored": false,
+  "category": "misc",
+  "key": {
+    "E": {
+      "item": "createnucleartech:explosive_charge"
+    },
+    "C": {
+      "item": "createnucleartech:nuke_mk2"
+    }
+  },
+  "pattern": [
+    "EEE",
+    "ECE",
+    "EEE"
+  ],
+  "result": {
+    "id": "createnucleartech:custom_nuke_fission"
+  }
+}

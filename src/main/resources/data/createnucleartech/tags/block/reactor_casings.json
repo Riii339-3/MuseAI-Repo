@@ -1,0 +1,8 @@
+{
+  "replace": false,
+  "values": [
+    "createnucleartech:reactor_casing",
+    "createnucleartech:rbmk_casing",
+    "createnucleartech:steel_casing"
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "type": "create:crushing",
+  "ingredients": [
+    {
+      "item": "createnucleartech:deepslate_uranium_ore"
+    }
+  ],
+  "results": [
+    {
+      "id": "createnucleartech:uranium_powder",
+      "count": 2
+    },
+    {
+      "chance": 0.25,
+      "id": "createnucleartech:uranium_powder"
+    }
+  ],
+  "processing_time": 300
+}

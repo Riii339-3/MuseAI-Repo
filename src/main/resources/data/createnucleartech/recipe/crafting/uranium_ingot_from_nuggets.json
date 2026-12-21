@@ -1,0 +1,36 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "createnucleartech:uranium_nugget"
+    },
+    {
+      "item": "createnucleartech:uranium_nugget"
+    },
+    {
+      "item": "createnucleartech:uranium_nugget"
+    },
+    {
+      "item": "createnucleartech:uranium_nugget"
+    },
+    {
+      "item": "createnucleartech:uranium_nugget"
+    },
+    {
+      "item": "createnucleartech:uranium_nugget"
+    },
+    {
+      "item": "createnucleartech:uranium_nugget"
+    },
+    {
+      "item": "createnucleartech:uranium_nugget"
+    },
+    {
+      "item": "createnucleartech:uranium_nugget"
+    }
+  ],
+  "result": {
+    "id": "createnucleartech:uranium_ingot"
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "type": "create:mechanical_crafting",
+  "accept_mirrored": false,
+  "category": "misc",
+  "key": {
+    "S": {
+      "item": "createnucleartech:schrabidium_ingot"
+    },
+    "C": {
+      "item": "createnucleartech:custom_nuke_thermonuclear"
+    }
+  },
+  "pattern": [
+    "SSS",
+    "SCS",
+    "SSS"
+  ],
+  "result": {
+    "id": "createnucleartech:custom_nuke_schrabidium"
+  }
+}

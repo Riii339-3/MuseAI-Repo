@@ -1,0 +1,24 @@
+{
+  "type": "create:mechanical_crafting",
+  "accept_mirrored": false,
+  "category": "misc",
+  "key": {
+    "E": {
+      "item": "createnucleartech:explosive_charge"
+    },
+    "T": {
+      "item": "createnucleartech:tritium_cell"
+    },
+    "C": {
+      "item": "createnucleartech:custom_nuke_fission"
+    }
+  },
+  "pattern": [
+    "ETE",
+    "TCT",
+    "ETE"
+  ],
+  "result": {
+    "id": "createnucleartech:custom_nuke_thermonuclear"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "type": "create:crushing",
+  "ingredients": [
+    {
+      "item": "createnucleartech:fluorite_ore"
+    }
+  ],
+  "results": [
+    {
+      "id": "createnucleartech:fluorite_dust",
+      "count": 2
+    },
+    {
+      "chance": 0.2,
+      "id": "createnucleartech:fluorite_crystal"
+    }
+  ],
+  "processing_time": 250
+}

@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " R ",
+    "RGR",
+    " R "
+  ],
+  "key": {
+    "R": {
+      "item": "createnucleartech:rbmk_casing"
+    },
+    "G": {
+      "item": "createnucleartech:graphite_rod"
+    }
+  },
+  "result": {
+    "id": "createnucleartech:rbmk_control_rod",
+    "count": 2
+  }
+}

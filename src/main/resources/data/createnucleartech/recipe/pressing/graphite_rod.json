@@ -1,0 +1,13 @@
+{
+  "type": "create:pressing",
+  "ingredients": [
+    {
+      "id": "createnucleartech:graphite_dust"
+    }
+  ],
+  "results": [
+    {
+      "id": "createnucleartech:graphite_rod"
+    }
+  ]
+}

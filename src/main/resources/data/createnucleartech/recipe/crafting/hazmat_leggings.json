@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "PPP",
+    "P P",
+    "P P"
+  ],
+  "key": {
+    "P": {
+      "tag": "c:plates/lead"
+    }
+  },
+  "result": {
+    "id": "createnucleartech:hazmat_leggings"
+  }
+}

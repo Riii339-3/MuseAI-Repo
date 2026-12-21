@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " P ",
+    "PNP",
+    " R "
+  ],
+  "key": {
+    "P": {
+      "tag": "c:plates/steel"
+    },
+    "N": {
+      "item": "minecraft:note_block"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    }
+  },
+  "result": {
+    "id": "createnucleartech:reactor_alarm"
+  }
+}

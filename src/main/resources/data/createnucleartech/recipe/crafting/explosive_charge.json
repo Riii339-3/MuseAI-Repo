@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "S",
+    "G",
+    "P"
+  ],
+  "key": {
+    "S": {
+      "item": "createnucleartech:sulfur_dust"
+    },
+    "G": {
+      "item": "minecraft:gunpowder"
+    },
+    "P": {
+      "tag": "c:plates/steel"
+    }
+  },
+  "result": {
+    "id": "createnucleartech:explosive_charge",
+    "count": 2
+  }
+}

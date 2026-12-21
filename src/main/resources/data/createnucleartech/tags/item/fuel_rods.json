@@ -1,0 +1,10 @@
+{
+  "replace": false,
+  "values": [
+    "createnucleartech:uranium_fuel_rod",
+    "createnucleartech:enriched_uranium_fuel_rod",
+    "createnucleartech:plutonium_fuel_rod",
+    "createnucleartech:mox_fuel_rod",
+    "createnucleartech:tritium_cell"
+  ]
+}

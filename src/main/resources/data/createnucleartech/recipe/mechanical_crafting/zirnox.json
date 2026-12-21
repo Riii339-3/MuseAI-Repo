@@ -1,0 +1,24 @@
+{
+  "type": "create:mechanical_crafting",
+  "accept_mirrored": false,
+  "category": "misc",
+  "key": {
+    "L": {
+      "tag": "c:plates/lead"
+    },
+    "C": {
+      "item": "createnucleartech:reactor_casing"
+    },
+    "P": {
+      "item": "create:fluid_pipe"
+    }
+  },
+  "pattern": [
+    "LCL",
+    "CPC",
+    "LCL"
+  ],
+  "result": {
+    "id": "createnucleartech:zirnox"
+  }
+}

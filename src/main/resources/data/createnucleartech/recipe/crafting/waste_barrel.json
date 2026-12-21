@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "LHL",
+    "L L",
+    "LLL"
+  ],
+  "key": {
+    "L": {
+      "tag": "c:plates/lead"
+    },
+    "H": {
+      "item": "createnucleartech:hazard_casing"
+    }
+  },
+  "result": {
+    "id": "createnucleartech:waste_barrel"
+  }
+}

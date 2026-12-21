@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "LL",
+    "LC"
+  ],
+  "key": {
+    "L": {
+      "tag": "c:plates/lead"
+    },
+    "C": {
+      "item": "createnucleartech:steel_casing"
+    }
+  },
+  "result": {
+    "id": "createnucleartech:reactor_casing"
+  }
+}

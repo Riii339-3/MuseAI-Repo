@@ -1,0 +1,24 @@
+{
+  "type": "create:mechanical_crafting",
+  "accept_mirrored": false,
+  "category": "misc",
+  "key": {
+    "G": {
+      "item": "createnucleartech:graphite_block"
+    },
+    "C": {
+      "item": "createnucleartech:reactor_casing"
+    },
+    "P": {
+      "item": "create:precision_mechanism"
+    }
+  },
+  "pattern": [
+    "GCG",
+    "CPC",
+    "GCG"
+  ],
+  "result": {
+    "id": "createnucleartech:chicago_pile_controller"
+  }
+}

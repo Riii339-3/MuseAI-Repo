@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " S ",
+    " R ",
+    " S "
+  ],
+  "key": {
+    "S": {
+      "tag": "c:plates/steel"
+    },
+    "R": {
+      "item": "createnucleartech:graphite_rod"
+    }
+  },
+  "result": {
+    "id": "createnucleartech:control_rod",
+    "count": 2
+  }
+}

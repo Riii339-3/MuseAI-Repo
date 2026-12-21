@@ -1,0 +1,38 @@
+{
+  "type": "create:compacting",
+  "ingredients": [
+    {
+      "item": "createnucleartech:graphite_dust"
+    },
+    {
+      "item": "createnucleartech:graphite_dust"
+    },
+    {
+      "item": "createnucleartech:graphite_dust"
+    },
+    {
+      "item": "createnucleartech:graphite_dust"
+    },
+    {
+      "item": "createnucleartech:graphite_dust"
+    },
+    {
+      "item": "createnucleartech:graphite_dust"
+    },
+    {
+      "item": "createnucleartech:graphite_dust"
+    },
+    {
+      "item": "createnucleartech:graphite_dust"
+    },
+    {
+      "item": "createnucleartech:graphite_dust"
+    }
+  ],
+  "results": [
+    {
+      "id": "createnucleartech:graphite_block"
+    }
+  ],
+  "heat_requirement": "superheated"
+}

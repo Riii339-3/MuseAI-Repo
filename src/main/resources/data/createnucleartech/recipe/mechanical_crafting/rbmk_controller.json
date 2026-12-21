@@ -1,0 +1,24 @@
+{
+  "type": "create:mechanical_crafting",
+  "accept_mirrored": false,
+  "category": "misc",
+  "key": {
+    "R": {
+      "item": "createnucleartech:rbmk_casing"
+    },
+    "C": {
+      "item": "createnucleartech:reactor_casing"
+    },
+    "P": {
+      "item": "create:precision_mechanism"
+    }
+  },
+  "pattern": [
+    "RCR",
+    "CPC",
+    "RCR"
+  ],
+  "result": {
+    "id": "createnucleartech:rbmk_controller"
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "createnucleartech:desh_nugget"
+    },
+    {
+      "item": "createnucleartech:desh_nugget"
+    },
+    {
+      "item": "createnucleartech:desh_nugget"
+    },
+    {
+      "item": "createnucleartech:desh_nugget"
+    },
+    {
+      "item": "createnucleartech:desh_nugget"
+    },
+    {
+      "item": "createnucleartech:desh_nugget"
+    },
+    {
+      "item": "createnucleartech:desh_nugget"
+    },
+    {
+      "item": "createnucleartech:desh_nugget"
+    },
+    {
+      "item": "createnucleartech:desh_nugget"
+    }
+  ],
+  "result": {
+    "id": "createnucleartech:desh_ingot"
+  }
+}

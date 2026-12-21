@@ -1,0 +1,21 @@
+{
+  "type": "create:mechanical_crafting",
+  "accept_mirrored": false,
+  "category": "misc",
+  "key": {
+    "L": {
+      "tag": "c:plates/lead"
+    },
+    "R": {
+      "item": "createnucleartech:rtg_pellet"
+    }
+  },
+  "pattern": [
+    " L ",
+    "LRL",
+    " L "
+  ],
+  "result": {
+    "id": "createnucleartech:rtg"
+  }
+}

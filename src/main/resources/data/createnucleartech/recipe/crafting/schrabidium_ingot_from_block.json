@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "createnucleartech:schrabidium_block"
+    }
+  ],
+  "result": {
+    "id": "createnucleartech:schrabidium_ingot",
+    "count": 9
+  }
+}

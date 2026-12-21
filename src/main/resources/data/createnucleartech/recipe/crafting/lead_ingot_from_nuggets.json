@@ -1,0 +1,36 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "createnucleartech:lead_nugget"
+    },
+    {
+      "item": "createnucleartech:lead_nugget"
+    },
+    {
+      "item": "createnucleartech:lead_nugget"
+    },
+    {
+      "item": "createnucleartech:lead_nugget"
+    },
+    {
+      "item": "createnucleartech:lead_nugget"
+    },
+    {
+      "item": "createnucleartech:lead_nugget"
+    },
+    {
+      "item": "createnucleartech:lead_nugget"
+    },
+    {
+      "item": "createnucleartech:lead_nugget"
+    },
+    {
+      "item": "createnucleartech:lead_nugget"
+    }
+  ],
+  "result": {
+    "id": "createnucleartech:lead_ingot"
+  }
+}

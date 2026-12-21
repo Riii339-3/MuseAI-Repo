@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "GG",
+    "GC"
+  ],
+  "key": {
+    "G": {
+      "item": "createnucleartech:graphite_block"
+    },
+    "C": {
+      "item": "createnucleartech:steel_casing"
+    }
+  },
+  "result": {
+    "id": "createnucleartech:rbmk_casing",
+    "count": 2
+  }
+}

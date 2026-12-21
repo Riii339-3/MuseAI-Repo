@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "RGR",
+    "GCG",
+    "RGR"
+  ],
+  "key": {
+    "R": {
+      "item": "createnucleartech:rbmk_casing"
+    },
+    "G": {
+      "item": "createnucleartech:graphite_block"
+    },
+    "C": {
+      "item": "createnucleartech:steel_casing"
+    }
+  },
+  "result": {
+    "id": "createnucleartech:rbmk_fuel_channel",
+    "count": 2
+  }
+}

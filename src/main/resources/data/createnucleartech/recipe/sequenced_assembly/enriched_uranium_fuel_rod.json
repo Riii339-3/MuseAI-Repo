@@ -1,0 +1,49 @@
+{
+  "type": "create:sequenced_assembly",
+  "ingredient": {
+    "item": "createnucleartech:uranium_fuel_rod"
+  },
+  "loops": 3,
+  "results": [
+    {
+      "id": "createnucleartech:enriched_uranium_fuel_rod"
+    },
+    {
+      "id": "createnucleartech:enriched_uranium_fuel_rod"
+    }
+  ],
+  "sequence": [
+    {
+      "type": "create:pressing",
+      "ingredients": [
+        {
+          "item": "createnucleartech:uranium_fuel_rod"
+        }
+      ],
+      "results": [
+        {
+          "id": "createnucleartech:uranium_fuel_rod"
+        }
+      ]
+    },
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        {
+          "item": "createnucleartech:uranium_fuel_rod"
+        },
+        {
+          "item": "createnucleartech:fluorite_dust"
+        }
+      ],
+      "results": [
+        {
+          "id": "createnucleartech:uranium_fuel_rod"
+        }
+      ]
+    }
+  ],
+  "transitional_item": {
+    "id": "createnucleartech:uranium_fuel_rod"
+  }
+}

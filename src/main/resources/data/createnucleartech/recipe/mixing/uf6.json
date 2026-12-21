@@ -1,0 +1,24 @@
+{
+  "type": "create:mixing",
+  "ingredients": [
+    {
+      "item": "createnucleartech:yellowcake"
+    },
+    {
+      "item": "createnucleartech:fluorite_dust"
+    },
+    {
+      "type": "neoforge:single",
+      "amount": 500,
+      "fluid": "createnucleartech:sulfuric_acid"
+    }
+  ],
+  "results": [
+    {
+      "amount": 1000,
+      "id": "createnucleartech:uf6"
+    }
+  ],
+  "processing_time": 300,
+  "heat_requirement": "superheated"
+}

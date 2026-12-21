@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "createnucleartech:desh_ingot"
+    }
+  ],
+  "result": {
+    "id": "createnucleartech:desh_nugget",
+    "count": 9
+  }
+}
