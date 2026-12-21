@@ -92,15 +92,17 @@ jobs:
 
       - name: Prepare run directories
         run: |
-          mkdir -p run/server
-          echo "eula=true" > run/server/eula.txt
-          cat > run/server/server.properties <<'EOF'
+          for dir in run/server run/gametest; do
+            mkdir -p "$dir"
+            echo "eula=true" > "$dir/eula.txt"
+            cat > "$dir/server.properties" <<'EOF'
           online-mode=false
           level-type=minecraft\:flat
           spawn-protection=0
           max-tick-time=-1
           sync-chunk-writes=false
           EOF
+          done
 
       - name: Self test (dedicated server)
         id: selftest

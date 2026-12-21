@@ -122,15 +122,15 @@ runs {
     }
 
     client {
-        gameDirectory = project.file('run/client')
+        workingDirectory = project.file('run/client')
     }
 
     server {
         argument '--nogui'
-        gameDirectory = project.file('run/server')
+        workingDirectory = project.file('run/server')
     }
 
     gameTestServer {
-        gameDirectory = project.file('run/gametest')
+        workingDirectory = project.file('run/gametest')
     }
 }
