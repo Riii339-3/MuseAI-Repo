@@ -128,7 +128,7 @@ public class MachineMenu extends AbstractContainerMenu {
                 });
     }
 
-    private net.neoforged.neoforge.items.IItemHandler resolveHandler() {
+    private net.neoforged.neoforge.items.IItemHandlerModifiable resolveHandler() {
         IMachineHost host = resolveHost();
         return host == null ? null : host.getItemHandler();
     }
