@@ -1,0 +1,4 @@
+mapped/Named obf/a
+	counter f_1_
+	self (Lmapped/Named;)Lmapped/Named; m_1_
+	greeting ()Ljava/lang/String; m_2_

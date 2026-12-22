@@ -1,0 +1,8 @@
+.gradle/
+.kotlin/
+build/
+cmake-build-*/
+.cache/
+.idea/
+*.iml
+.vscode/
