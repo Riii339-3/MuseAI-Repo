@@ -18,6 +18,7 @@ neoForge {
     runs {
         create("client") { client() }
         create("server") { server() }
+        create("gameTestServer") { type = "gameTestServer" }
     }
 }
 

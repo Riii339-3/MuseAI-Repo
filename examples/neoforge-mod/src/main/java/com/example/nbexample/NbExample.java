@@ -23,5 +23,7 @@ public final class NbExample {
         }
     }
 
-    private static native void onPlayerJoined(MinecraftServer server, ServerPlayer player);
+    static native void onPlayerJoined(MinecraftServer server, ServerPlayer player);
+
+    static native int countPlayers(MinecraftServer server);
 }

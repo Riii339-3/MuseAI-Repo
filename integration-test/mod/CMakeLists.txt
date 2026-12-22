@@ -14,8 +14,7 @@ if(TARGET nativebridge::jenny)
     target_sources(examplemod PRIVATE src/main/cpp/jenny.cpp)
     target_link_libraries(examplemod PRIVATE nativebridge::jenny)
     target_compile_definitions(examplemod PRIVATE WITH_JENNY)
-    if(NOT MSVC)
-        # Jenny writes u8 literals into const char*, which C++20 only accepts without char8_t.
-        set_source_files_properties(src/main/cpp/jenny.cpp PROPERTIES COMPILE_OPTIONS "-fno-char8_t;-w")
-    endif()
+    # Jenny writes u8 literals into const char*, which C++20 only accepts without char8_t.
+    set_source_files_properties(src/main/cpp/jenny.cpp PROPERTIES COMPILE_OPTIONS
+        "$<IF:$<CXX_COMPILER_ID:MSVC>,/Zc:char8_t-,-fno-char8_t;-w>")
 endif()
