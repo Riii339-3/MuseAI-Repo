@@ -37,11 +37,11 @@ jobs:
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
       - name: Unit tests
-        run: ./gradlew build
+        run: .github/ci-run.sh "Unit tests" ./gradlew build
       - name: End to end
-        run: ./gradlew -p integration-test check
+        run: EXPECT='failures: 0' .github/ci-run.sh "End to end" ./gradlew -p integration-test check
       - name: End to end with Jenny
-        run: ./gradlew -p integration-test check -Pjenny=true
+        run: EXPECT='failures: 0' .github/ci-run.sh "End to end with Jenny" ./gradlew -p integration-test check -Pjenny=true
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
@@ -69,9 +69,9 @@ jobs:
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
       - name: Build the mod
-        run: ./gradlew -p examples/neoforge-mod build
+        run: .github/ci-run.sh "Build the mod" ./gradlew -p examples/neoforge-mod build
       - name: Run the game tests in a real server
-        run: ./gradlew -p examples/neoforge-mod runGameTestServer
+        run: LIMIT=420 EXPECT='All [1-9][0-9]* required tests passed' .github/ci-run.sh "Game tests" ./gradlew -p examples/neoforge-mod runGameTestServer
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
