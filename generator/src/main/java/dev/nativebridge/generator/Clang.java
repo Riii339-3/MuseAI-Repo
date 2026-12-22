@@ -109,7 +109,8 @@ final class Clang {
      * @param filter only declarations whose qualified name contains this; null for the whole file
      */
     void ast(Path source, String filter, Path work, Reader reader) throws IOException {
-        List<String> command = new ArrayList<>(List.of(executable, "-x", "c++", "-std=c++20"));
+        // Visual Studio's library insists on a recent Clang, which only matters for generating code.
+        List<String> command = new ArrayList<>(List.of(executable, "-x", "c++", "-std=c++20", "-D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH"));
         command.addAll(arguments);
         // Bodies are not needed, and only half of the output is left without them.
         command.addAll(List.of("-w", "-fsyntax-only", "-Xclang", "-skip-function-bodies", "-Xclang", "-ast-dump=json"));

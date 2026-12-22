@@ -115,13 +115,14 @@ final class JavaTypes {
             default:
                 break;
         }
+        // Clang prints std::string for libc++, which names it as the preferred form, and the template for others.
         int open = type.indexOf('<');
         String name = open < 0 ? type : type.substring(0, open);
         List<String> arguments = open < 0 ? List.of() : split(type.substring(open + 1, type.lastIndexOf('>')));
-        if (name.equals("std::basic_string") && arguments.get(0).equals("char")) {
+        if (type.equals("std::string") || name.equals("std::basic_string") && arguments.get(0).equals("char")) {
             return new NativeType("std::string", "String", "Ljava/lang/String;", "jstring", null);
         }
-        if (name.equals("std::basic_string_view") && arguments.get(0).equals("char")) {
+        if (type.equals("std::string_view") || name.equals("std::basic_string_view") && arguments.get(0).equals("char")) {
             return new NativeType("std::string_view", "String", "Ljava/lang/String;", "jstring", null);
         }
         if (name.equals("std::vector")) {
