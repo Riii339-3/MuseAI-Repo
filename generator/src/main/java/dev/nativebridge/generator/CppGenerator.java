@@ -315,6 +315,9 @@ final class CppGenerator {
         StringBuilder body = new StringBuilder();
         body.append("/// Java ").append(info.isInterface() ? "interface" : "class").append(" `").append(info.displayName())
                 .append("` (").append(info.origin).append(")\n");
+        if (c.api.compileOnly) {
+            body.append("/// Compile-only dependency: may be missing at run time, see nativebridge::isAvailable.\n");
+        }
         if (info.deprecated) {
             body.append("/// @deprecated Deprecated in Java.\n");
         }

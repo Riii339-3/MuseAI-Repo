@@ -65,6 +65,8 @@ public final class ApiModel {
         public final List<ApiMethod> methods = new ArrayList<>();
         public final List<ApiField> fields = new ArrayList<>();
         public final List<ClassInfo> nested = new ArrayList<>();
+        /** Not on the runtime classpath. */
+        public boolean compileOnly;
 
         ApiClass(ClassInfo info) {
             this.info = info;
@@ -98,6 +100,15 @@ public final class ApiModel {
             classes.put(name, new ApiClass(database.get(name)));
         }
         classes.values().forEach(this::link);
+    }
+
+    /** Marks classes that were compiled against but are not on the runtime classpath. */
+    void markCompileOnly(ClassDatabase runtime, Mappings mappings) {
+        for (ApiClass c : classes.values()) {
+            // A mapped class legitimately has another name at run time; the bootstrap checks it there.
+            boolean mapped = !mappings.classOrSame(c.info.name).equals(c.info.name);
+            c.compileOnly = !c.info.jdk && !mapped && runtime.get(c.info.name) == null;
+        }
     }
 
     public ApiClass get(String name) {

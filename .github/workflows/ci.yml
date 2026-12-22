@@ -30,12 +30,12 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 21
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
       - name: Unit tests
         run: .github/ci-run.sh "Unit tests" ./gradlew build
       - name: End to end
@@ -44,7 +44,7 @@ jobs:
       - name: End to end with Jenny
         env: { EXPECT: 'failures: 0' }
         run: .github/ci-run.sh "End to end with Jenny" ./gradlew -p integration-test check -Pjenny=true
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: test-${{ matrix.os }}
@@ -64,18 +64,18 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 21
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
       - name: Build the mod
         run: .github/ci-run.sh "Build the mod" ./gradlew -p examples/neoforge-mod build
       - name: Run the game tests in a real server
         env: { LIMIT: 1200, EXPECT: 'All [1-9][0-9]* required tests passed' }
         run: .github/ci-run.sh "Game tests" ./gradlew -p examples/neoforge-mod runGameTestServer
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: neoforge-${{ matrix.os }}

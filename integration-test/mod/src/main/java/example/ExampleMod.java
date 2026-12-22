@@ -1,6 +1,7 @@
 package example;
 
 import dev.nativebridge.NativeBridge;
+import example.natives.NativeApiCheck;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import net.minecraft.server.MinecraftServer;
@@ -17,7 +18,7 @@ public final class ExampleMod implements Callable<Integer> {
     private static native String fail(String message);
 
     @Override
-    public Integer call() {
+    public Integer call() throws Exception {
         MinecraftServer server = new MinecraftServer();
         for (int i = 0; i < 3; i++) {
             server.getPlayerList().getPlayers().add(new ServerPlayer(new UUID(0, i)));
@@ -46,6 +47,6 @@ public final class ExampleMod implements Callable<Integer> {
                 failures++;
             }
         }
-        return failures;
+        return failures + new NativeApiCheck().run(server);
     }
 }

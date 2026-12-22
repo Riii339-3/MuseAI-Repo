@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeSet;
 import java.util.zip.GZIPOutputStream;
+import org.objectweb.asm.Opcodes;
 
 /** Writes metadata/*.json for tools and resources/META-INF/nativebridge/&lt;id&gt; for the running mod. */
 final class MetadataGenerator {
@@ -55,7 +56,7 @@ final class MetadataGenerator {
         List<Object> mappingJson = new ArrayList<>();
         for (ApiClass c : model.classes()) {
             classJson.add(describe(c));
-            api.append("C\t").append(c.info.name).append('\n');
+            api.append("C\t").append(c.info.name).append(c.compileOnly ? "\toptional" : "").append('\n');
             for (ApiField f : c.fields) {
                 String runtime = mappings.field(f.declaredIn.name, f.info.name);
                 if (runtime != null) {
@@ -78,6 +79,9 @@ final class MetadataGenerator {
                 json.put("static", m.info.isStatic());
                 if (m.info.signature != null) {
                     json.put("signature", m.info.signature);
+                }
+                if (!m.info.annotations.isEmpty()) {
+                    json.put("annotations", m.info.annotations);
                 }
                 if (m.declaredIn != c.info) {
                     json.put("declaredIn", m.declaredIn.name);
@@ -116,7 +120,18 @@ final class MetadataGenerator {
         json.put("access", c.info.access);
         json.put("super", c.info.superName);
         json.put("interfaces", c.info.interfaces);
+        if (c.info.signature != null) {
+            json.put("signature", c.info.signature);
+        }
+        if (!c.info.annotations.isEmpty()) {
+            json.put("annotations", c.info.annotations);
+        }
         json.put("origin", c.info.origin);
+        if (c.compileOnly) {
+            json.put("compileOnly", true);
+        }
+        json.put("java", sourceName(c.info));
+        json.put("typeParameters", hasGenericOuter(c.info) ? 0 : c.info.generics.typeParameters.size());
         json.put("cpp", name.qualified().substring(2));
         json.put("header", "nativebridge/" + name.header);
         List<Object> fields = new ArrayList<>();
@@ -126,10 +141,25 @@ final class MetadataGenerator {
             field.put("descriptor", f.info.descriptor);
             field.put("static", f.info.isStatic());
             field.put("final", f.info.isFinal());
+            if (!f.info.annotations.isEmpty()) {
+                field.put("annotations", f.info.annotations);
+            }
             fields.add(field);
         }
         json.put("fields", fields);
         return json;
+    }
+
+    /** "java.util.Map.Entry". */
+    private String sourceName(ClassInfo c) {
+        ClassInfo outer = database.get(c.outerName);
+        return outer == null ? c.displayName() : sourceName(outer) + "." + c.simpleName;
+    }
+
+    /** Java has no way to name Outer.Inner&lt;X&gt; without the arguments of Outer; such a class is used raw. */
+    private boolean hasGenericOuter(ClassInfo c) {
+        ClassInfo outer = (c.access & Opcodes.ACC_STATIC) != 0 ? null : database.get(c.outerName);
+        return outer != null && (!outer.generics.typeParameters.isEmpty() || hasGenericOuter(outer));
     }
 
     private String manifest() {
@@ -195,14 +225,10 @@ final class MetadataGenerator {
         for (ApiClass c : model.classes()) {
             // A mapped class legitimately looks different at run time; the bootstrap checks it there.
             boolean mapped = !mappings.classOrSame(c.info.name).equals(c.info.name);
-            if (c.info.jdk || mapped || compile.sameBytes(runtime, c.info.name)) {
+            if (c.info.jdk || mapped || c.compileOnly || compile.sameBytes(runtime, c.info.name)) {
                 continue;
             }
             ClassInfo actual = runtime.get(c.info.name);
-            if (actual == null) {
-                out.add("missing class " + c.info.name + " (compiled against " + c.info.origin + ")");
-                continue;
-            }
             TreeSet<String> missing = new TreeSet<>();
             c.methods.stream().filter(m -> m.declaredIn == c.info).forEach(m -> missing.add(m.info.name + m.info.descriptor));
             c.fields.stream().filter(f -> f.declaredIn == c.info).forEach(f -> missing.add(f.info.name + " " + f.info.descriptor));

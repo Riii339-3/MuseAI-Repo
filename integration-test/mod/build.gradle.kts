@@ -8,6 +8,8 @@ dependencies {
     // Compiled against readable names, running with others: what mappings are for.
     compileOnly(project(":mapped"))
     runtimeOnly(project(":obfuscated"))
+    // Not there at run time.
+    compileOnly(project(":optional"))
 }
 
 nativeBridge {

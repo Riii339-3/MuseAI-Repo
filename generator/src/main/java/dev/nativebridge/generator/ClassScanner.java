@@ -20,6 +20,7 @@ import java.util.jar.JarFile;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import java.util.zip.ZipFile;
+import org.objectweb.asm.AnnotationVisitor;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassVisitor;
 import org.objectweb.asm.FieldVisitor;
@@ -153,6 +154,7 @@ public final class ClassScanner {
         private String outerName;
         private String simpleName;
         private boolean unnamed;
+        private final List<String> annotations = new ArrayList<>();
         private final List<MethodInfo> methods = new ArrayList<>();
         private final List<FieldInfo> fields = new ArrayList<>();
 
@@ -192,11 +194,29 @@ public final class ClassScanner {
         }
 
         @Override
-        public FieldVisitor visitField(int access, String name, String descriptor, String signature, Object value) {
-            if ((access & Opcodes.ACC_SYNTHETIC) == 0) {
-                fields.add(new FieldInfo(name, descriptor, signature, access, (access & Opcodes.ACC_DEPRECATED) != 0, value));
-            }
+        public AnnotationVisitor visitAnnotation(String descriptor, boolean visible) {
+            annotations.add(Type.getType(descriptor).getInternalName());
             return null;
+        }
+
+        @Override
+        public FieldVisitor visitField(int access, String name, String descriptor, String signature, Object value) {
+            if ((access & Opcodes.ACC_SYNTHETIC) != 0) {
+                return null;
+            }
+            List<String> found = new ArrayList<>();
+            return new FieldVisitor(API) {
+                @Override
+                public AnnotationVisitor visitAnnotation(String annotation, boolean visible) {
+                    found.add(Type.getType(annotation).getInternalName());
+                    return null;
+                }
+
+                @Override
+                public void visitEnd() {
+                    fields.add(new FieldInfo(name, descriptor, signature, access, (access & Opcodes.ACC_DEPRECATED) != 0, value, found));
+                }
+            };
         }
 
         @Override
@@ -205,8 +225,8 @@ public final class ClassScanner {
                 return null;
             }
             List<String> thrown = exceptions == null ? List.of() : List.of(exceptions);
-            return new ParameterNames(access, descriptor, names -> methods.add(new MethodInfo(name, descriptor, signature, access,
-                    (access & Opcodes.ACC_DEPRECATED) != 0, thrown, names)));
+            return new MethodDetails(access, descriptor, (names, found) -> methods.add(new MethodInfo(name, descriptor, signature, access,
+                    (access & Opcodes.ACC_DEPRECATED) != 0, thrown, names, found)));
         }
 
         ClassInfo build(String origin, boolean jdk) {
@@ -214,18 +234,19 @@ public final class ClassScanner {
                 return null;
             }
             return new ClassInfo(name, access, signature, superName, interfaces, outerName, simpleName,
-                    (access & Opcodes.ACC_DEPRECATED) != 0, methods, fields, origin, jdk);
+                    (access & Opcodes.ACC_DEPRECATED) != 0, annotations, methods, fields, origin, jdk);
         }
     }
 
-    /** Collects parameter names from MethodParameters, or from the debug information as javac -g writes it. */
-    private static final class ParameterNames extends MethodVisitor {
+    /** Collects annotations and parameter names, the latter from MethodParameters or the debug information of javac -g. */
+    private static final class MethodDetails extends MethodVisitor {
         private final int[] slots;
         private final String[] fromDebugInfo;
         private final List<String> fromAttribute = new ArrayList<>();
-        private final java.util.function.Consumer<List<String>> result;
+        private final List<String> annotations = new ArrayList<>();
+        private final java.util.function.BiConsumer<List<String>, List<String>> result;
 
-        ParameterNames(int access, String descriptor, java.util.function.Consumer<List<String>> result) {
+        MethodDetails(int access, String descriptor, java.util.function.BiConsumer<List<String>, List<String>> result) {
             super(API);
             this.result = result;
             Type[] types = Type.getArgumentTypes(descriptor);
@@ -236,6 +257,12 @@ public final class ClassScanner {
                 slots[i] = slot;
                 slot += types[i].getSize();
             }
+        }
+
+        @Override
+        public AnnotationVisitor visitAnnotation(String descriptor, boolean visible) {
+            annotations.add(Type.getType(descriptor).getInternalName());
+            return null;
         }
 
         @Override
@@ -260,7 +287,7 @@ public final class ClassScanner {
             } else if (slots.length > 0 && Stream.of(fromDebugInfo).noneMatch(java.util.Objects::isNull)) {
                 names = List.of(fromDebugInfo);
             }
-            result.accept(Collections.unmodifiableList(names));
+            result.accept(Collections.unmodifiableList(names), annotations);
         }
     }
 }

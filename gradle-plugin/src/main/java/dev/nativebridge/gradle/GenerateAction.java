@@ -14,13 +14,13 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** Runs the generator in the worker process. */
-public abstract class GenerateAction implements WorkAction<GenerateNativeBridge.Settings> {
+public abstract class GenerateAction implements WorkAction<GenerateNativeBindings.Settings> {
     private static final Logger LOG = Logging.getLogger(GenerateAction.class);
     private static final int SHOWN = 5;
 
     @Override
     public void execute() {
-        GenerateNativeBridge.Settings s = getParameters();
+        GenerateNativeBindings.Settings s = getParameters();
         GeneratorConfig c = new GeneratorConfig();
         c.id = s.getId().get();
         c.outputDirectory = s.getOutputDirectory().get().getAsFile().toPath();
@@ -75,6 +75,8 @@ public abstract class GenerateAction implements WorkAction<GenerateNativeBridge.
         r.duplicates.stream().filter(d -> !d.identical)
                 .forEach(d -> conflicts.add(d.className + ": using " + d.usedOrigin + ", ignoring " + d.ignoredOrigin));
         warn("class(es) exist more than once with different content", conflicts);
+        r.compileOnly.forEach((origin, classes) ->
+                LOG.lifecycle("NativeBridge: {} is compile-only, its {} class(es) may be missing at run time", origin, classes));
         warn("difference(s) between compile and runtime classpath", r.runtimeDifferences);
     }
 

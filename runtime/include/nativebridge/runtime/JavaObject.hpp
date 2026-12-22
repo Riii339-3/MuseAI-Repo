@@ -554,6 +554,17 @@ template <class From, class To>
 concept ConvertsToInterface = JavaRef<From> && !std::derived_from<From, To> && isSubtypeOf<From>(To::nb_java_name);
 
 } // namespace detail
+/// Whether a class exists in the running program. Useful for `compileOnly` dependencies, which are
+/// compiled against but may be missing at run time.
+template <std::derived_from<JavaObject> T>
+bool isAvailable() {
+    try {
+        return T::nb_class().get() != nullptr;
+    } catch (const LinkError&) {
+        return false;
+    }
+}
+
 } // namespace nativebridge
 
 /// Boilerplate shared by all generated classes. nb_super_, nb_interfaces and nb_type_args are

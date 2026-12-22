@@ -117,7 +117,7 @@ final class CppNames {
 
     private static String namespacePart(String part) {
         String id = identifier(part);
-        return id.equals("runtime") || id.equals("detail") ? id + "_" : id;
+        return id.equals("runtime") || id.equals("detail") || id.equals("native") ? id + "_" : id;
     }
 
     /** Turns any JVM name into a C++ identifier that is neither a keyword nor a likely macro. */

@@ -15,6 +15,8 @@ public final class ClassInfo {
     /** Simple name as written in the source ("D" for "C$D"). */
     public final String simpleName;
     public final boolean deprecated;
+    /** Internal names of the annotations. */
+    public final List<String> annotations;
     public final List<MethodInfo> methods;
     public final List<FieldInfo> fields;
     /** File name of the JAR / directory the class came from, or "jrt:module". */
@@ -25,7 +27,7 @@ public final class ClassInfo {
     public final GenericType.ClassSignature generics;
 
     ClassInfo(String name, int access, String signature, String superName, List<String> interfaces, String outerName,
-            String simpleName, boolean deprecated, List<MethodInfo> methods, List<FieldInfo> fields, String origin, boolean jdk) {
+            String simpleName, boolean deprecated, List<String> annotations, List<MethodInfo> methods, List<FieldInfo> fields, String origin, boolean jdk) {
         this.name = name;
         this.access = access;
         this.signature = signature;
@@ -34,6 +36,7 @@ public final class ClassInfo {
         this.outerName = outerName;
         this.simpleName = simpleName;
         this.deprecated = deprecated;
+        this.annotations = List.copyOf(annotations);
         this.methods = List.copyOf(methods);
         this.fields = List.copyOf(fields);
         this.origin = origin;
@@ -73,9 +76,11 @@ public final class ClassInfo {
         public final List<String> exceptions;
         /** Source names of the parameters, or an empty list if the class file does not have them. */
         public final List<String> parameterNames;
+        /** Internal names of the annotations. */
+        public final List<String> annotations;
 
         MethodInfo(String name, String descriptor, String signature, int access, boolean deprecated, List<String> exceptions,
-                List<String> parameterNames) {
+                List<String> parameterNames, List<String> annotations) {
             this.name = name;
             this.descriptor = descriptor;
             this.signature = signature;
@@ -83,6 +88,7 @@ public final class ClassInfo {
             this.deprecated = deprecated;
             this.exceptions = List.copyOf(exceptions);
             this.parameterNames = List.copyOf(parameterNames);
+            this.annotations = List.copyOf(annotations);
         }
 
         public boolean isStatic() {
@@ -112,14 +118,18 @@ public final class ClassInfo {
         public final boolean deprecated;
         /** ConstantValue attribute, or null. */
         public final Object constant;
+        /** Internal names of the annotations. */
+        public final List<String> annotations;
 
-        FieldInfo(String name, String descriptor, String signature, int access, boolean deprecated, Object constant) {
+        FieldInfo(String name, String descriptor, String signature, int access, boolean deprecated, Object constant,
+                List<String> annotations) {
             this.name = name;
             this.descriptor = descriptor;
             this.signature = signature;
             this.access = access;
             this.deprecated = deprecated;
             this.constant = constant;
+            this.annotations = List.copyOf(annotations);
         }
 
         public boolean isStatic() {

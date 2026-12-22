@@ -16,9 +16,9 @@ public final class NbExampleTests {
     public static void cppSeesPlayers(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
-        helper.assertTrue(NbExample.countPlayers(server) == server.getPlayerList().getPlayers().size()
-                && NbExample.countPlayers(server) > 0, "wrong number of players");
-        NbExample.onPlayerJoined(server, player); // throws if anything on the C++ side goes wrong
+        helper.assertTrue(NbNatives.countPlayers(server) == server.getPlayerList().getPlayers().size()
+                && NbNatives.countPlayers(server) > 0, "wrong number of players");
+        NbNatives.onPlayerJoined(server, player); // throws if anything on the C++ side goes wrong
         helper.succeed();
     }
 }

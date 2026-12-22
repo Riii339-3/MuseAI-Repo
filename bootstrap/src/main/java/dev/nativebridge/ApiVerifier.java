@@ -44,7 +44,7 @@ final class ApiVerifier {
             String[] p = line.split("\t");
             if (p[0].equals("C")) {
                 owner = p[1];
-                available = v.members(owner);
+                available = v.members(owner, p.length > 2);
             } else if (available != null) {
                 String name = v.memberNames.getOrDefault(String.join("\t", p[0], owner, p[1], p[2]), p[1]);
                 if (!available.contains(String.join("\t", p[0], name, v.map(p[2]), p[3]))) {
@@ -57,7 +57,7 @@ final class ApiVerifier {
     }
 
     /** All members JNI would find: own, inherited, and from interfaces. */
-    private Set<String> members(String compileName) {
+    private Set<String> members(String compileName, boolean optional) {
         String name = classNames.getOrDefault(compileName, compileName);
         try {
             Set<String> out = new HashSet<>();
@@ -77,7 +77,9 @@ final class ApiVerifier {
             }
             return out;
         } catch (ClassNotFoundException e) {
-            problems.add("missing class " + compileName + (name.equals(compileName) ? "" : " (runtime name " + name + ")"));
+            if (!optional) { // a compileOnly dependency
+                problems.add("missing class " + compileName + (name.equals(compileName) ? "" : " (runtime name " + name + ")"));
+            }
         } catch (LinkageError e) {
             problems.add("cannot link class " + compileName + ": " + e);
         }

@@ -25,7 +25,7 @@ import javax.inject.Inject;
 
 /** Scans the compile classpath and writes headers, metadata and the CMake module. */
 @CacheableTask
-public abstract class GenerateNativeBridge extends DefaultTask {
+public abstract class GenerateNativeBindings extends DefaultTask {
     /** Everything that decides the output. Doubles as the parameters of the worker. */
     public interface Settings extends WorkParameters {
         /** JAR names are recorded in the output and used by exclusions, therefore they count and folders do not. */

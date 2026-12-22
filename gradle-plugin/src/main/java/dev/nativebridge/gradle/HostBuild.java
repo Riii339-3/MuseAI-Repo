@@ -3,6 +3,7 @@ package dev.nativebridge.gradle;
 import org.gradle.api.Project;
 import org.gradle.api.plugins.JavaPluginExtension;
 import org.gradle.api.provider.Provider;
+import org.gradle.api.tasks.TaskProvider;
 
 import java.io.File;
 import java.io.IOException;
@@ -36,6 +37,20 @@ final class HostBuild {
                 project.getLogger().warn("NativeBridge: cannot read {} from ModDevGradle: {}", getter, e.toString());
             }
             return null;
+        });
+    }
+
+    /** Lets ModDevGradle run a task whenever the IDE reloads the project, so that completion works at once. */
+    static void runOnIdeSync(Project project, TaskProvider<?> task) {
+        project.getPluginManager().withPlugin(MOD_DEV_GRADLE, plugin -> {
+            Object extension = project.getExtensions().findByName("neoForge");
+            try {
+                if (extension != null) {
+                    extension.getClass().getMethod("ideSyncTask", TaskProvider.class).invoke(extension, task);
+                }
+            } catch (ReflectiveOperationException e) {
+                project.getLogger().info("NativeBridge: ModDevGradle cannot run {} on IDE sync", task.getName(), e);
+            }
         });
     }
 

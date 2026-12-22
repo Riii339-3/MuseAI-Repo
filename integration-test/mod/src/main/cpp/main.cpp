@@ -1,5 +1,6 @@
 #include <nativebridge/external/com/example/library/Box.hpp>
 #include <nativebridge/external/mapped/Named.hpp>
+#include <nativebridge/external/optional/Extra.hpp>
 #include <nativebridge/java/lang/Integer.hpp>
 #include <nativebridge/minecraft/network/chat/Component.hpp>
 #include <nativebridge/minecraft/server/MinecraftServer.hpp>
@@ -146,6 +147,13 @@ void threads(const ServerPlayer& player) {
     CHECK(name == "CREATIVEcom.example.library.Box$Entry");
 }
 
+void compileOnly() {
+    using external::optional::Extra;
+    CHECK(isAvailable<ServerPlayer>());
+    CHECK(!isAvailable<Extra>());
+    CHECK(contains(messageOf<LinkError>([] { Extra::value(); }), "optional/Extra"));
+}
+
 /// More objects than the JVM allows as local references at once.
 void manyObjects() {
     int64_t sum = 0;
@@ -163,6 +171,7 @@ jint JNICALL runTests(JNIEnv* e, jclass, jobject rawServer) {
         mappings();
         errors(player);
         threads(player);
+        compileOnly();
         manyObjects();
 #ifdef WITH_JENNY
         CHECK(jennyPlayerCount(e) == ServerPlayer::get_count());

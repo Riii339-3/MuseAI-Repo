@@ -5,12 +5,14 @@ import java.io.InputStream;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 
 /** Runs the whole pipeline: scan, select, map, generate. */
 public final class NativeBridgeGenerator {
     /** Files copied verbatim from this JAR to include/nativebridge/runtime. */
     private static final List<String> RUNTIME = List.of("NativeBridge.hpp", "Jni.hpp", "Registry.hpp", "JavaObject.hpp",
-            "JavaArray.hpp", "Reference.hpp", "Iteration.hpp", "Bootstrap.hpp");
+            "JavaArray.hpp", "Reference.hpp", "Iteration.hpp", "Bootstrap.hpp", "Native.hpp");
 
     /** What happened, for logging and tests. */
     public static final class Report {
@@ -22,6 +24,8 @@ public final class NativeBridgeGenerator {
         public int files;
         public int changedFiles;
         public final List<String> warnings = new ArrayList<>();
+        /** Origin of classes that are not on the runtime classpath, with their number. */
+        public final Map<String, Integer> compileOnly = new TreeMap<>();
         /** Differences between compile and runtime classpath. */
         public final List<String> runtimeDifferences = new ArrayList<>();
         public final List<ClassDatabase.Duplicate> duplicates = new ArrayList<>();
@@ -53,6 +57,15 @@ public final class NativeBridgeGenerator {
         Mappings mappings = config.mappingFile == null ? Mappings.identity() : Mappings.read(config.mappingFile);
         ApiModel model = new ApiModel(database, config);
         CppNames names = new CppNames(model, database, config);
+        ClassDatabase runtime = new ClassDatabase();
+        if (!config.runtimeClasspath.isEmpty()) {
+            ClassScanner runtimeScanner = new ClassScanner(runtime, config.javaVersion);
+            for (Path element : config.runtimeClasspath) {
+                runtimeScanner.scan(element);
+            }
+            model.markCompileOnly(runtime, mappings);
+            model.classes().stream().filter(c -> c.compileOnly).forEach(c -> report.compileOnly.merge(c.info.origin, 1, Integer::sum));
+        }
 
         OutputTree out = new OutputTree(config.outputDirectory);
         for (String file : RUNTIME) {
@@ -72,11 +85,6 @@ public final class NativeBridgeGenerator {
         }
 
         if (!config.runtimeClasspath.isEmpty()) {
-            ClassDatabase runtime = new ClassDatabase();
-            ClassScanner runtimeScanner = new ClassScanner(runtime, config.javaVersion);
-            for (Path element : config.runtimeClasspath) {
-                runtimeScanner.scan(element);
-            }
             report.runtimeDifferences.addAll(MetadataGenerator.compareClasspaths(model, mappings, database, runtime));
         }
         out.write("metadata/problems.json", problems(report));
@@ -95,6 +103,7 @@ public final class NativeBridgeGenerator {
     private static String problems(Report report) {
         List<Object> lines = new ArrayList<>();
         report.warnings.forEach(w -> lines.add(java.util.Map.of("warning", w)));
+        report.compileOnly.forEach((origin, count) -> lines.add(Map.of("compileOnly", origin, "classes", count)));
         report.runtimeDifferences.forEach(d -> lines.add(java.util.Map.of("runtimeDifference", d)));
         for (ClassDatabase.Duplicate d : report.duplicates) {
             java.util.Map<String, Object> json = new java.util.LinkedHashMap<>();

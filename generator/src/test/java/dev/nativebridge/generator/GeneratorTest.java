@@ -161,14 +161,32 @@ public class GeneratorTest {
     }
 
     @Test
-    public void runtimeClasspathIsCompared() throws IOException {
+    public void runtimeClasspathIsComparedAndCompileOnlyIsMarked() throws IOException {
         config.compileClasspath.add(jar("api.jar", "p/A", "package p; public class A { public void a() {} public void b() {} }",
                 "p/B", "package p; public class B {}"));
         config.runtimeClasspath.add(jar("runtime.jar", "p/A", "package p; public class A { public void a() {} }"));
-        List<String> differences = run().runtimeDifferences;
-        assertEquals(differences.toString(), 2, differences.size());
-        assertTrue(differences.get(0).startsWith("missing member p/A.b()V"));
-        assertTrue(differences.get(1).startsWith("missing class p/B"));
+        NativeBridgeGenerator.Report report = run();
+        assertEquals(report.runtimeDifferences.toString(), 1, report.runtimeDifferences.size());
+        assertTrue(report.runtimeDifferences.get(0).startsWith("missing member p/A.b()V"));
+        assertEquals("{api.jar=1}", report.compileOnly.toString());
+        assertTrue(declaration("external/p/B").contains("may be missing at run time"));
+        assertFalse(declaration("external/p/A").contains("may be missing at run time"));
+        String database = Files.readString(out.resolve("metadata/classes.json"));
+        assertEquals(1, database.split("\"compileOnly\":true", -1).length - 1);
+    }
+
+    @Test
+    public void databaseDescribesClassesForTheNativeApi() throws IOException {
+        config.compileClasspath.add(jar("a.jar", "p/A", "package p; @Mark public class A<T, U> { @Mark public int f; @Mark public void m() {}"
+                + " public static class S<V> {} public class I<V> {} }",
+                "p/Mark", "package p; public @interface Mark {}"));
+        run();
+        String database = Files.readString(out.resolve("metadata/classes.json"));
+        assertTrue(database, database.contains("\"java\":\"p.A\",\"typeParameters\":2"));
+        assertTrue(database, database.contains("\"java\":\"p.A.S\",\"typeParameters\":1"));
+        assertTrue("only usable raw", database.contains("\"java\":\"p.A.I\",\"typeParameters\":0"));
+        assertEquals("class and field", 2, database.split("\"annotations\":\\[\"p/Mark\"]", -1).length - 1);
+        assertTrue(Files.readString(out.resolve("metadata/methods.json")).contains("\"annotations\":[\"p/Mark\"]"));
     }
 
     @Test

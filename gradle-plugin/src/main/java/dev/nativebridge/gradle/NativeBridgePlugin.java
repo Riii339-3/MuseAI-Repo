@@ -9,6 +9,7 @@ import org.gradle.api.artifacts.component.ComponentIdentifier;
 import org.gradle.api.artifacts.component.ModuleComponentIdentifier;
 import org.gradle.api.artifacts.component.ProjectComponentIdentifier;
 import org.gradle.api.artifacts.result.ResolvedDependencyResult;
+import org.gradle.api.file.ConfigurableFileCollection;
 import org.gradle.api.file.Directory;
 import org.gradle.api.file.FileCollection;
 import org.gradle.api.file.FileSystemOperations;
@@ -52,10 +53,12 @@ public class NativeBridgePlugin implements Plugin<Project> {
                     task.setGroup(GROUP);
                     task.setDescription("Tells CMake which JDK Gradle uses.");
                     task.getJavaHome().set(extension.getJavaHome().map(d -> d.getAsFile().getAbsolutePath()));
+                    task.getSourceDirectories().set(project.provider(() -> cppSources(project, extension).getFiles().stream()
+                            .map(File::getAbsolutePath).collect(Collectors.toList())));
                     task.getOutputFile().set(project.getLayout().getBuildDirectory().file("generated/nativebridge-local/NativeBridgeLocal.cmake"));
                 });
 
-        TaskProvider<GenerateNativeBridge> generate = project.getTasks().register("generateNativeBridge", GenerateNativeBridge.class, task -> {
+        TaskProvider<GenerateNativeBindings> generate = project.getTasks().register("generateNativeBindings", GenerateNativeBindings.class, task -> {
             task.setGroup(GROUP);
             task.setDescription("Generates the C++ API of all compile dependencies.");
             task.dependsOn(local);
@@ -67,7 +70,15 @@ public class NativeBridgePlugin implements Plugin<Project> {
         main.getResources().srcDir(project.files(generated.map(d -> d.dir("resources"))).builtBy(generate));
         addBootstrap(project);
         registerJenny(project, extension, main, generated, generate);
-        registerCMake(project, extension, main, generate);
+        TaskProvider<GenerateNativeRegistration> registration = registerNativeApi(project, extension, main, generated, generate);
+        registerCMake(project, extension, main, registration);
+
+        TaskProvider<Task> all = project.getTasks().register("generateNativeBridge", task -> {
+            task.setGroup(GROUP);
+            task.setDescription("Generates everything: the C++ API for Java classes and the Java API for C++ classes.");
+            task.dependsOn(generate, registration);
+        });
+        HostBuild.runOnIdeSync(project, all);
     }
 
     private static void setDefaults(Project project, NativeBridgeExtension extension) {
@@ -101,7 +112,7 @@ public class NativeBridgePlugin implements Plugin<Project> {
         extension.getCmake().getExecutable().convention("cmake");
     }
 
-    private static void configure(Project project, NativeBridgeExtension e, SourceSet main, GenerateNativeBridge.Settings s) {
+    private static void configure(Project project, NativeBridgeExtension e, SourceSet main, GenerateNativeBindings.Settings s) {
         NativeBridgeExtension.Scan scan = e.getScan();
         Configuration compile = project.getConfigurations().getByName(main.getCompileClasspathConfigurationName());
         Configuration runtime = project.getConfigurations().getByName(main.getRuntimeClasspathConfigurationName());
@@ -169,14 +180,14 @@ public class NativeBridgePlugin implements Plugin<Project> {
 
     private static void addBootstrap(Project project) {
         String version = NativeBridgePlugin.class.getPackage().getImplementationVersion();
-        String notation = "dev.nativebridge:bootstrap:" + (version == null ? "0.2.0" : version);
+        String notation = "dev.nativebridge:bootstrap:" + (version == null ? "0.3.0" : version);
         project.getDependencies().add(JavaPlugin.IMPLEMENTATION_CONFIGURATION_NAME, notation);
         // Jar-in-Jar lets several mods share one copy, NeoForge keeps the newest.
         project.getPluginManager().withPlugin(HostBuild.MOD_DEV_GRADLE, p -> project.getDependencies().add("jarJar", notation));
     }
 
     private static void registerJenny(Project project, NativeBridgeExtension extension, SourceSet main, Provider<Directory> generated,
-            TaskProvider<GenerateNativeBridge> generate) {
+            TaskProvider<GenerateNativeBindings> generate) {
         Configuration processor = project.getConfigurations().create("nativeBridgeJenny", c -> {
             c.setCanBeConsumed(false);
             c.setDescription("Jenny's annotation processor.");
@@ -211,11 +222,51 @@ public class NativeBridgePlugin implements Plugin<Project> {
         generate.configure(task -> task.finalizedBy(jenny));
     }
 
-    private static void registerCMake(Project project, NativeBridgeExtension extension, SourceSet main, TaskProvider<GenerateNativeBridge> generate) {
+    private static FileCollection cppSources(Project project, NativeBridgeExtension extension) {
+        ConfigurableFileCollection configured = extension.getNativeApi().getSourceDirectories();
+        return project.files(project.provider(() -> configured.getFrom().isEmpty() ? "src/main/cpp" : configured));
+    }
+
+    private static TaskProvider<GenerateNativeRegistration> registerNativeApi(Project project, NativeBridgeExtension extension, SourceSet main,
+            Provider<Directory> generated, TaskProvider<GenerateNativeBindings> generate) {
+        NativeBridgeExtension.NativeApi api = extension.getNativeApi();
+        Provider<Directory> output = project.getLayout().getBuildDirectory().dir("generated/nativebridge-declarations");
+        TaskProvider<GenerateNativeDeclarations> declarations = project.getTasks().register("generateNativeDeclarations",
+                GenerateNativeDeclarations.class, task -> {
+                    task.setGroup(GROUP);
+                    task.setDescription("Generates Java classes for the C++ classes marked with NB_NATIVE_CLASS.");
+                    task.dependsOn(generate);
+                    task.getSourceDirectories().from(cppSources(project, extension));
+                    task.getIncludeDirectories().from(generated.map(d -> d.dir("include")), api.getIncludeDirectories());
+                    task.getClassDatabase().set(generated.map(d -> d.file("metadata/classes.json")));
+                    task.getCompilerArguments().set(api.getCompilerArguments());
+                    task.getClang().set(api.getClang());
+                    task.getJavaHome().set(extension.getJavaHome());
+                    task.getOutputDirectory().set(output);
+                });
+        TaskProvider<GenerateNativeRegistration> registration = project.getTasks().register("generateNativeRegistration",
+                GenerateNativeRegistration.class, task -> {
+                    task.setGroup(GROUP);
+                    task.setDescription("Generates the JNI functions behind those Java classes and their registration.");
+                    task.dependsOn(declarations);
+                    task.getNatives().set(output.map(d -> d.file("metadata/natives.json")));
+                    task.getOutputDirectory().set(project.getLayout().getBuildDirectory().dir("generated/nativebridge-registration"));
+                });
+        main.getJava().srcDir(project.files(output.map(d -> d.dir("java"))).builtBy(declarations));
+        project.getTasks().named(main.getCompileJavaTaskName(), JavaCompile.class, task -> {
+            if (task.getOptions().getEncoding() == null) {
+                task.getOptions().setEncoding("UTF-8"); // comments are copied from C++
+            }
+        });
+        return registration;
+    }
+
+    private static void registerCMake(Project project, NativeBridgeExtension extension, SourceSet main,
+            TaskProvider<GenerateNativeRegistration> registration) {
         TaskProvider<BuildNativeLibrary> build = project.getTasks().register("buildNativeLibrary", BuildNativeLibrary.class, task -> {
             task.setGroup(GROUP);
             task.setDescription("Builds the native library with CMake and packages it as a resource.");
-            task.dependsOn(generate, "generateJennyProxies");
+            task.dependsOn(registration, "generateNativeBindings", "generateJennyProxies");
             task.getId().set(extension.getId());
             task.getExecutable().set(extension.getCmake().getExecutable());
             task.getBuildType().set(extension.getCmake().getBuildType());

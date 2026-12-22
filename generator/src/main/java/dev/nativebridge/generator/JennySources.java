@@ -62,6 +62,9 @@ final class JennySources {
 
     /** What Jenny cannot do and would turn into C++ that does not compile or does not link. */
     private static String limitation(ApiClass c, ApiModel model, ClassDatabase database, Mappings mappings) {
+        if (c.compileOnly) {
+            return "it may be missing at run time, and Jenny looks up all classes at once";
+        }
         if (!mappings.classOrSame(c.info.name).equals(c.info.name)
                 || c.info.methods.stream().anyMatch(m -> !model.runtimeMethodName(mappings, c.info, m).equals(m.name))
                 || c.info.fields.stream().anyMatch(f -> mappings.field(c.info.name, f.name) != null)) {

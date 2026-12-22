@@ -33,6 +33,12 @@ public:
     using NativeBridgeError::NativeBridgeError;
 };
 
+/// Raised when a Java object is used after close() destroyed the C++ object behind it.
+class ClosedError : public NativeBridgeError {
+public:
+    using NativeBridgeError::NativeBridgeError;
+};
+
 namespace detail {
 
 inline std::atomic<JavaVM*>& vmSlot() noexcept {
@@ -249,6 +255,8 @@ inline void translateCurrentException(JNIEnv* e) noexcept {
         error.rethrowInJava(e);
     } catch (const NullObjectError& error) {
         throwInJava(e, "java/lang/NullPointerException", error.what());
+    } catch (const ClosedError& error) {
+        throwInJava(e, "java/lang/IllegalStateException", error.what());
     } catch (const LinkError& error) {
         throwInJava(e, "java/lang/LinkageError", error.what());
     } catch (const std::exception& error) {

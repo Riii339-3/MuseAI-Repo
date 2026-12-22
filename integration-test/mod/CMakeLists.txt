@@ -4,7 +4,7 @@ project(examplemod LANGUAGES CXX)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 include(build/generated/nativebridge/cmake/NativeBridgeGenerated.cmake)
 
-nativebridge_add_library(examplemod src/main/cpp/main.cpp)
+nativebridge_add_library(examplemod src/main/cpp/main.cpp src/main/cpp/Natives.cpp)
 if(NOT MSVC)
     target_compile_options(examplemod PRIVATE -Wall -Wextra -Werror)
 endif()
