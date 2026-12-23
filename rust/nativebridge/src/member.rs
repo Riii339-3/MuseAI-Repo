@@ -162,7 +162,11 @@ impl<const N: usize> Class<N> {
     #[inline]
     pub fn get(&self) -> NativeResult<sys::jclass> {
         let known = self.class.load(Ordering::Acquire);
-        if known.is_null() { self.load() } else { Ok(known.cast()) }
+        if known.is_null() {
+            self.load()
+        } else {
+            Ok(known.cast())
+        }
     }
 
     #[cold]

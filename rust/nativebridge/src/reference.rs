@@ -62,7 +62,11 @@ impl<T: JavaType> fmt::Debug for Global<T> {
 /// Also works on a Java thread outside of any NativeBridge call; deleting needs no frame.
 fn env_anywhere() -> NativeResult<*mut sys::JNIEnv> {
     let attached = crate::vm::attached_env();
-    if attached.is_null() { env() } else { Ok(attached) }
+    if attached.is_null() {
+        env()
+    } else {
+        Ok(attached)
+    }
 }
 
 /// Refers to a Java object without keeping it alive.

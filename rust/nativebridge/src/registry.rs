@@ -52,9 +52,7 @@ pub(crate) fn add_mapping(line: &str) -> NativeResult<()> {
     let fields: Vec<&str> = line.split('\t').collect();
     match fields[..] {
         ["C", compile, runtime] => update(|r| r.class_names.insert(compile.into(), runtime.into())),
-        ["M" | "F", owner, name, descriptor, runtime] => {
-            update(|r| r.member_names.insert(format!("{owner}\t{name}\t{descriptor}"), runtime.into()))
-        }
+        ["M" | "F", owner, name, descriptor, runtime] => update(|r| r.member_names.insert(format!("{owner}\t{name}\t{descriptor}"), runtime.into())),
         [""] => None,
         _ => return Err(NativeError::link(format!("malformed mapping line: {line}"))),
     };
@@ -126,8 +124,13 @@ fn load(env: *mut sys::JNIEnv, name: &str, loaders: &[Forever]) -> NativeResult<
     // SAFETY: fixed names and descriptors, live references.
     unsafe {
         let class = JavaObject::adopt(non_null(env, jni_call!(env, FindClass, c"java/lang/Class".as_ptr()))?, frame);
-        let for_name = jni_call!(env, GetStaticMethodID, class.as_raw(), c"forName".as_ptr(),
-            c"(Ljava/lang/String;ZLjava/lang/ClassLoader;)Ljava/lang/Class;".as_ptr());
+        let for_name = jni_call!(
+            env,
+            GetStaticMethodID,
+            class.as_raw(),
+            c"forName".as_ptr(),
+            c"(Ljava/lang/String;ZLjava/lang/ClassLoader;)Ljava/lang/Class;".as_ptr()
+        );
         check(env)?;
         for loader in loaders {
             let arguments = [sys::jvalue { l: dotted.as_raw() }, sys::jvalue { z: 0 }, sys::jvalue { l: loader.0 }];

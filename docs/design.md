@@ -1,14 +1,18 @@
 # NativeBridge の設計と検証状況
 
-設計書 v0.3.0-draft に対する実装の記録です。使い方は [README](../README.md) を参照してください。
+設計書 v0.4.0 に対する実装の記録です。使い方は [README](../README.md) を参照してください。
 
 ## 構成
 
 | ディレクトリ | 役割 |
 |---|---|
 | `gradle-plugin` | `compileClasspath` を取得し、生成器を別プロセスで実行する。Minecraft 固有の処理はない |
-| `generator` | **Java → C++:** ASM で走査 → クラス DB → 除外・到達判定 → C++、メタデータ、CMake。**C++ → Java:** Clang AST → Java クラス、JNI 登録コード |
+| `generator` | **Java → C++:** ASM で走査 → クラス DB → 除外・到達判定 → C++、メタデータ、CMake。同じ DB から Rust のクレートも出力。**C++ → Java:** Clang AST → Java クラス、JNI 登録コード。Rust の宣言も同じ形式にして同じ処理で Java にする |
 | `runtime` | C++ ヘッダーのみの JNI ランタイム。生成物と一緒に出力される |
+| `rust/nativebridge` | Rust の JNI ランタイム。生成されたクラスはこのクレートの中に入る |
+| `rust/nativebridge-macros` | `#[native_class]`、`#[native_methods]`、`library!` |
+| `rust/nativebridge-syntax` | 属性の解釈。マクロと走査器の両方が使うので、解釈が食い違わない |
+| `rust/nativebridge-scan` | Rust のソースから公開する関数を読み取る。Gradle が実行する |
 | `bootstrap` | Mod に同梱する Java クラス。ライブラリの読み込み、ClassLoader・名前対応表の受け渡し、C++ オブジェクトの後始末を行う |
 | `integration-test` | 実際のプラグインを使ったエンドツーエンドテスト |
 
@@ -22,7 +26,20 @@
 | `generateNativeBridge` | 上の 3 つをまとめて実行。IDE の同期時にも動く |
 | `buildNativeLibrary` | CMake によるビルド (`cmake.enabled` のとき) |
 
-設計書のタスク案のうち、`resolveNativeClasspath`、`resolveNativeMappings`、`scanNativeClasses`、`analyzeNativeReachability`、`generateNativeRuntime`、`configureNativeCmake` は `generateNativeBindings` の内部処理です。分けると、走査結果をタスク間で何度も書き出して読み直すことになります。プロキシの 2 つは、任意機能の `generateJennyProxies` に当たります。
+Rust のタスクは設計書の案の名前です。`rust.enabled` のときに、この順で動きます。
+
+| タスク | 役割 |
+|---|---|
+| `resolveRustToolchain` | Cargo とターゲットを調べる |
+| `generateRustBindings` | `nativebridge-rust/`: 型付き API を含むクレート |
+| `resolveCargoMetadata` | `cargo metadata` で、対象のクレートとローカルの依存クレートを調べる |
+| `scanRustNativeApi` | 属性の付いた関数を読み取る |
+| `generateRustDeclarations` | `nativebridge-rust-declarations/`: Java クラス |
+| `generateRustRegistration` | `nativebridge-rust-registration/`: `library!` が読む一覧 |
+| `buildRustNative` | `cargo build` |
+| `packageRustNative` | JAR に入る場所へ配置 |
+
+v0.3 のタスク案のうち、`resolveNativeClasspath`、`resolveNativeMappings`、`scanNativeClasses`、`analyzeNativeReachability`、`generateNativeRuntime`、`configureNativeCmake` は `generateNativeBindings` の内部処理です。分けると、走査結果をタスク間で何度も書き出して読み直すことになります。プロキシの 2 つは、任意機能の `generateJennyProxies` に当たります。
 
 変更のないファイルは書き換えないため、C++ の差分ビルドと IDE の索引が保たれます。
 
@@ -50,9 +67,27 @@
 
 **Jenny は既定で無効。** 型付き API は独自の生成器だけで完結します。Jenny を有効にすると `jobject` ベースのプロキシが追加されます。
 
+### Rust
+
+**普通の Cargo クレートとして出力する。** Mod のクレートは path 依存で参照するだけです。IDE も Cargo も特別扱いを必要としません。
+
+**使うクラスだけをコンパイルする。** Minecraft 全体では数万クラスになり、全部を rustc に渡すと時間もメモリも足りません (約 2,400 クラスで 1 分、2.4 GB)。`build.rs` が Mod のソースに現れる名前を集め、対応するクラスとメンバーだけを含めます。rust-analyzer と IntelliJ の検査には全クラスを見せるので、まだ使っていないクラスも補完に出ます。
+
+**Java の宣言はソースから、変換コードはマクロから作る。** Java は Rust より先にコンパイルされるため、Rust のコンパイル結果からは作れません。そこで走査器がソースを直接読みます。両者が違う型だと判断した場合は、ライブラリの読み込み時にシグネチャを照合して止めます。
+
+**継承は `Deref`、代入可能性は `Is<T>`。** 親クラスのメソッドは `Deref` で呼べます。引数は `impl Arg<T>` で受けるので、子クラスやインターフェースの実装も、変換なしで型検査を受けて渡せます。
+
+**参照の誤用を検出する。** ローカル参照は `Send` ではなく、別スレッドに渡せません。`thread_local!` などに隠して呼び出しの後に使った場合は、番号の照合で検出します。
+
+**native オブジェクトは番号で渡す。** Java が持つのはポインターではなく表の番号です。`&mut self` の実行中に同じオブジェクトを呼ぶ場合も、Rust の借用規則を破らないように実行時に管理します。
+
+**`jni` クレートは土台だけ。** スレッドの接続に使い、呼び出しはキャッシュした ID で直接行います。
+
 ## 検証状況
 
-設計書 v0.3 の受け入れ条件に沿った結果です。「CI」は GitHub Actions の Windows、macOS、Linux すべてを指します。
+「CI」は GitHub Actions の Windows、macOS、Linux すべてを指します。
+
+### C++ (設計書 v0.3 の受け入れ条件)
 
 | 条件 | 状況 |
 |---|---|
@@ -65,7 +100,24 @@
 | 7. 生成された C++ API の IDE 補完 | clangd で確認。**IntelliJ IDEA / CLion の画面では未確認** |
 | 8. Minecraft 1.21.1 NeoForge で動く | CI で確認。ゲームテスト用サーバーで C++ からプレイヤー数を取得 |
 
+### Rust (設計書 v0.4 の受け入れ条件)
+
+| 条件 | 状況 |
+|---|---|
+| cargo / rustc でコンパイルし、Java に変換せず動く | CI で確認 |
+| Java から Rust の native メソッドを呼ぶ | CI で確認 (static、インスタンス、コンストラクタ) |
+| Rust から Java のメソッドと Minecraft API を呼ぶ | CI で確認。ゲームテスト用サーバーでプレイヤー数の取得とチャット送信 |
+| Rust から Java 宣言を生成、Java API から Rust バインディングを生成 | CI で確認 |
+| Java の例外の処理、panic が JNI を越えない | CI で確認 |
+| Gradle と Cargo の統合ビルド | CI で確認 |
+| IDE が生成物を認識する | rust-analyzer で補完、定義へのジャンプ、診断を確認。**IntelliJ IDEA / RustRover の画面では未確認** |
+| C++ の API を変えない、C++ と Rust を同じプロジェクトで使う | CI で確認。既存の C++ テストは変更なしで通る |
+| Java 側の `NativeBridge` API の互換性 | CI で確認 |
+
 次の点は確認の範囲が限られます。
+
+- Rust だけのプロジェクトは、Linux で手動で確認しました。
+- `rust.targets` で別の OS や CPU 向けにビルドすることは確認していません。CI が実行するのは各ランナーの CPU 向けだけです。
 
 - マッピングは合成した対応表でだけ確認しました。NeoForge 1.21.1 では対応表が不要です。
 - クライアント側の起動と、実際に遊ぶ環境での長時間の動作は確認していません。
@@ -77,6 +129,7 @@
 
 - 15,182 クラスを走査し 10,826 クラスを生成: 約 12 秒、ヒープ 1.5 GB 以内、ディスク約 270 MB。
 - 公開ヘッダーが含むクラス数: 中央値 10、90 パーセンタイル 106、最大 275。最大のヘッダーの解析は約 6 秒、`Optional` のような小さなものは約 1 秒です。
+- Rust: 45,733 クラスの生成は約 37 秒、497 MB。Mod の初回ビルドは約 5 秒、編集後は約 2 秒です。
 
 ## 設計書の未解決事項への回答
 
@@ -94,4 +147,7 @@
 - Java → C++ の native クラスは、戻り値として返せません。Java で `new` してください。テンプレートクラスにも対応していません。
 - `close()` と、同じオブジェクトの別スレッドでの呼び出しは同時に行わないでください。
 - 非公開メンバーも生成できますが、JNI はアクセス制御を確認しません。
+- Rust の関数をマクロで生成した場合、走査器には見えません。属性付きの関数はソースに直接書いてください。
+- Rust のクロージャも Java の関数型インターフェースとして渡せません。
+- C++ と Rust の間で直接オブジェクトを渡す機能はありません。Java を経由します。
 - Windows では、展開したネイティブライブラリが一時フォルダーに残ります。

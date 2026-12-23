@@ -63,7 +63,11 @@ pub unsafe trait JavaType: Sized {
 
     /// `None` for null.
     fn optional(self) -> Option<Self> {
-        if self.as_object().is_null() { None } else { Some(self) }
+        if self.as_object().is_null() {
+            None
+        } else {
+            Some(self)
+        }
     }
 
     /// Java's `instanceof`. False for null.

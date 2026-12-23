@@ -57,7 +57,11 @@ impl Scan<'_> {
             match (class, functions(block)) {
                 (Some(class), Ok(functions)) => {
                     if implementations.insert(class, (i, functions)).is_some() {
-                        self.problem(*module, &block.self_ty, "a class has one impl block with #[native_methods]; other impl blocks are for Rust only");
+                        self.problem(
+                            *module,
+                            &block.self_ty,
+                            "a class has one impl block with #[native_methods]; other impl blocks are for Rust only",
+                        );
                     }
                 }
                 (None, _) => self.problem(*module, &block.self_ty, "this type has no #[native_class]"),
@@ -119,11 +123,20 @@ impl Scan<'_> {
             }
             lines.push(format!(
                 "{{\"java\":{},\"cpp\":{},\"access\":{},\"header\":{},\"symbol\":{},\"doc\":{},\"methods\":[{}]}}",
-                quote(&class.options.java), quote(&class.name.to_string()), quote(&class.options.access),
-                quote(&self.krate.file(class.module, base)), quote(&class.options.symbol()), list(&class.doc), methods.join(",")
+                quote(&class.options.java),
+                quote(&class.name.to_string()),
+                quote(&class.options.access),
+                quote(&self.krate.file(class.module, base)),
+                quote(&class.options.symbol()),
+                list(&class.doc),
+                methods.join(",")
             ));
         }
-        if self.problems.is_empty() { Ok(format!("[\n{}\n]\n", lines.join(",\n"))) } else { Err(self.problems) }
+        if self.problems.is_empty() {
+            Ok(format!("[\n{}\n]\n", lines.join(",\n")))
+        } else {
+            Err(self.problems)
+        }
     }
 
     fn problem(&mut self, module: usize, at: &impl syn::spanned::Spanned, message: &str) {
@@ -144,8 +157,13 @@ fn method(f: &NativeFn, java: &str, parameters: &[JavaType], result: &JavaType) 
     }
     format!(
         "{{\"kind\":\"{kind}\",\"java\":{},\"cpp\":{},\"access\":{},\"doc\":{},\"parameterNames\":{},\"parameters\":[{}],\"return\":{}}}",
-        quote(java), quote(&f.rust.to_string()), quote(&f.access), list(&f.doc), list(&names),
-        parameters.iter().map(ty).collect::<Vec<_>>().join(","), ty(result)
+        quote(java),
+        quote(&f.rust.to_string()),
+        quote(&f.access),
+        list(&f.doc),
+        list(&names),
+        parameters.iter().map(ty).collect::<Vec<_>>().join(","),
+        ty(result)
     )
 }
 

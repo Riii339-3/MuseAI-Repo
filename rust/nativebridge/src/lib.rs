@@ -15,11 +15,29 @@ compile_error!("NativeBridge turns panics into Java exceptions, which needs pani
 mod array;
 mod error;
 #[cfg(any(nativebridge_everything, rust_analyzer))]
-#[allow(clippy::all, clippy::pedantic, clippy::missing_safety_doc, dead_code, non_camel_case_types, non_snake_case, non_upper_case_globals, unused_imports)]
+#[allow(
+    clippy::all,
+    clippy::pedantic,
+    clippy::missing_safety_doc,
+    dead_code,
+    non_camel_case_types,
+    non_snake_case,
+    non_upper_case_globals,
+    unused_imports
+)]
 mod generated;
 /// Only what the project uses, see build.rs.
 #[cfg(not(any(nativebridge_everything, rust_analyzer)))]
-#[allow(clippy::all, clippy::pedantic, clippy::missing_safety_doc, dead_code, non_camel_case_types, non_snake_case, non_upper_case_globals, unused_imports)]
+#[allow(
+    clippy::all,
+    clippy::pedantic,
+    clippy::missing_safety_doc,
+    dead_code,
+    non_camel_case_types,
+    non_snake_case,
+    non_upper_case_globals,
+    unused_imports
+)]
 mod generated {
     include!(concat!(env!("OUT_DIR"), "/generated.rs"));
 }
@@ -27,8 +45,8 @@ mod iterate;
 mod member;
 pub mod native;
 mod object;
-mod peer;
 mod pass;
+mod peer;
 mod reference;
 mod registry;
 mod string;
@@ -54,8 +72,7 @@ pub use vm::{scope, with_jni};
 /// Everything a file that works with Java usually needs, except the generated classes.
 pub mod prelude {
     pub use crate::{
-        native_class, native_methods, Arg, Global, JavaArray, JavaClass, JavaObject, JavaString, JavaType, NativeError, NativeResult,
-        Null, Weak,
+        native_class, native_methods, Arg, Global, JavaArray, JavaClass, JavaObject, JavaString, JavaType, NativeError, NativeResult, Null, Weak,
     };
 }
 

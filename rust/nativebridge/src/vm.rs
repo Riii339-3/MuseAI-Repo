@@ -67,9 +67,7 @@ pub(crate) fn current() -> NativeResult<(*mut sys::JNIEnv, u64)> {
         },
         None => {
             if !attached_env().is_null() {
-                return Err(NativeError::expired(
-                    "this code was called from Java, but not through NativeBridge: wrap it in nativebridge::scope",
-                ));
+                return Err(NativeError::expired("this code was called from Java, but not through NativeBridge: wrap it in nativebridge::scope"));
             }
             // As a daemon, so that the JVM can exit while the thread runs. Detached when the thread ends.
             vm()?.attach_current_thread_as_daemon()?;
@@ -87,7 +85,11 @@ pub(crate) fn env() -> NativeResult<*mut sys::JNIEnv> {
 /// Environment for deleting a reference of this frame; null if the frame has ended and Java already did.
 pub(crate) fn env_for_delete(frame: u64) -> *mut sys::JNIEnv {
     let alive = FRAMES.try_with(|f| f.try_borrow().is_ok_and(|f| find(&f, frame))).unwrap_or(false);
-    if alive { current().map_or(null_mut(), |c| c.0) } else { null_mut() }
+    if alive {
+        current().map_or(null_mut(), |c| c.0)
+    } else {
+        null_mut()
+    }
 }
 
 fn find(frames: &[Frame], id: u64) -> bool {

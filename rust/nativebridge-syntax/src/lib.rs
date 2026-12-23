@@ -24,7 +24,11 @@ impl ClassOptions {
             "java" => {
                 let valid = !value.value().is_empty() && value.value().split('.').all(is_java_identifier);
                 java = Some(value.value());
-                if valid { Ok(()) } else { Err(Error::new(value.span(), "expected a class name such as \"com.example.Name\"")) }
+                if valid {
+                    Ok(())
+                } else {
+                    Err(Error::new(value.span(), "expected a class name such as \"com.example.Name\""))
+                }
             }
             "access" => {
                 access = value.value();
@@ -179,7 +183,11 @@ pub fn camel_case(name: &str) -> String {
             _ => out.push(c),
         }
     }
-    if is_java_identifier(&out) { out } else { format!("{out}_") }
+    if is_java_identifier(&out) {
+        out
+    } else {
+        format!("{out}_")
+    }
 }
 
 fn kind(attribute: &Attribute) -> Option<Kind> {
@@ -207,7 +215,11 @@ fn function(f: &ImplItemFn, class: &Type) -> Result<Option<NativeFn>> {
             "name" if kind == Kind::Constructor => Err(Error::new(value.span(), "constructors have no name in Java")),
             "name" => {
                 java = value.value();
-                if is_java_identifier(&java) { Ok(()) } else { Err(Error::new(value.span(), "not a valid name in Java")) }
+                if is_java_identifier(&java) {
+                    Ok(())
+                } else {
+                    Err(Error::new(value.span(), "not a valid name in Java"))
+                }
             }
             "access" => {
                 access = value.value();

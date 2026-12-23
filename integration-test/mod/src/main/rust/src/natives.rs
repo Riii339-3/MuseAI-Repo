@@ -67,7 +67,10 @@ impl RustMath {
 
     #[native_static]
     fn squares(values: &[i32]) -> Vec<i64> {
-        values.iter().map(|v| i64::from(*v) * i64::from(*v)).collect()
+        values
+            .iter()
+            .map(|v| i64::from(*v) * i64::from(*v))
+            .collect()
     }
 
     #[native_static]
@@ -77,12 +80,17 @@ impl RustMath {
 
     #[native_static]
     fn transpose(table: Vec<Vec<String>>) -> Vec<Vec<String>> {
-        (0..table.first().map_or(0, Vec::len)).map(|column| table.iter().map(|row| row[column].clone()).collect()).collect()
+        (0..table.first().map_or(0, Vec::len))
+            .map(|column| table.iter().map(|row| row[column].clone()).collect())
+            .collect()
     }
 
     #[native_static]
     fn lengths(texts: Vec<Option<String>>) -> Vec<i32> {
-        texts.into_iter().map(|t| t.map_or(-1, |t| t.chars().count() as i32)).collect()
+        texts
+            .into_iter()
+            .map(|t| t.map_or(-1, |t| t.chars().count() as i32))
+            .collect()
     }
 
     #[native_static]
@@ -110,7 +118,10 @@ impl RustMath {
     fn fails(how: &str) -> NativeResult {
         match how {
             "error" => Err(NativeError::new("東😀")),
-            "class" => Err(NativeError::throw("java.lang.UnsupportedOperationException", "chosen")),
+            "class" => Err(NativeError::throw(
+                "java.lang.UnsupportedOperationException",
+                "chosen",
+            )),
             "std" => {
                 how.parse::<i32>()?;
                 Ok(())
@@ -157,7 +168,10 @@ impl Counter {
     #[native_constructor]
     fn new(start: i32) -> Result<Self, NativeError> {
         if start < 0 {
-            return Err(NativeError::throw("java.lang.IllegalArgumentException", "negative"));
+            return Err(NativeError::throw(
+                "java.lang.IllegalArgumentException",
+                "negative",
+            ));
         }
         ALIVE.fetch_add(1, Ordering::SeqCst);
         Ok(Counter { value: start })
@@ -167,7 +181,9 @@ impl Counter {
     #[native_constructor]
     fn sum(a: &Counter, b: &Counter) -> Counter {
         ALIVE.fetch_add(1, Ordering::SeqCst);
-        Counter { value: a.value + b.value }
+        Counter {
+            value: a.value + b.value,
+        }
     }
 
     #[native_method]

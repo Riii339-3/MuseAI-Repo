@@ -1,9 +1,9 @@
 # NativeBridge
 
-Java と C++ を双方向につなぐ JNI ブリッジです。ラッパーは手で書きません。
+Java と C++ / Rust を双方向につなぐ JNI ブリッジです。ラッパーは手で書きません。
 
-- **C++ → Java を呼ぶ:** Gradle の依存関係にある Java クラスから、型付きの C++ API を生成します。Minecraft、NeoForge、他の Mod、外部ライブラリをすべて同じ仕組みで扱います。
-- **Java → C++ を呼ぶ:** C++ のクラス宣言から、Java クラスと JNI の登録コードを生成します。
+- **C++ / Rust → Java を呼ぶ:** Gradle の依存関係にある Java クラスから、型付きの API を生成します。Minecraft、NeoForge、他の Mod、外部ライブラリをすべて同じ仕組みで扱います。
+- **Java → C++ / Rust を呼ぶ:** C++ のクラス宣言や Rust の属性から、Java クラスと JNI の登録コードを生成します。
 
 ```cpp
 for (const ServerPlayer& player : server.getPlayerList().getPlayers()) {
@@ -11,11 +11,21 @@ for (const ServerPlayer& player : server.getPlayerList().getPlayers()) {
 }
 ```
 
-> **状態:** GitHub Actions の Windows、macOS、Linux で、Minecraft 1.21.1 / NeoForge のサーバーを起動するゲームテストまで確認しています。詳しくは [docs/design.md](docs/design.md#検証状況) を参照してください。
+```rust
+for player in &server.get_player_list()?.get_players()? {
+    player?.send_system_message(Component::literal("Hello from Rust"))?;
+}
+```
 
-## 使い方
+片方だけでも、同じプロジェクトで両方でも使えます。どちらもネイティブコードにコンパイルされます。
 
-必要なもの: JDK 21、CMake 3.25 以上、C++20 コンパイラ、Clang。Clang は C++ の宣言を読むためだけに使うので、ビルドは MSVC や GCC でも構いません。まだ公開していないため、`includeBuild` で取り込むか、`./gradlew publishToMavenLocal` で手元に入れて使います。動く形の全体は [examples/neoforge-mod](examples/neoforge-mod) にあります。
+> **状態:** GitHub Actions の Windows、macOS、Linux で、Minecraft 1.21.1 / NeoForge のサーバーを起動するゲームテストまで確認しています。IntelliJ の画面上での動作は未確認です。詳しくは [docs/design.md](docs/design.md#検証状況) を参照してください。
+
+まだ公開していないため、`includeBuild` で取り込むか、`./gradlew publishToMavenLocal` で手元に入れて使います。両方の言語を使う例の全体は [examples/neoforge-mod](examples/neoforge-mod) にあります。
+
+## C++ で使う
+
+必要なもの: JDK 21、CMake 3.25 以上、C++20 コンパイラ、Clang。Clang は C++ の宣言を読むためだけに使うので、ビルドは MSVC や GCC でも構いません。
 
 **1. `build.gradle.kts`**
 
@@ -70,7 +80,7 @@ public final class ExampleMod {
 
 **5. IDE:** Gradle の同期時に生成されます。手動なら `./gradlew generateNativeBridge` です。その後、`CMakeLists.txt` を CMake 対応の IDE で開きます。専用プラグインは不要です。
 
-## C++ で定義する Java クラス
+### C++ で定義する Java クラス
 
 宣言は `src/main/cpp` 以下の**ヘッダー**に書きます。
 
@@ -98,7 +108,7 @@ public final class ExampleMod {
 - `long` (OS によって幅が違う)、符号なし整数、ポインター、非 const 参照は使えません。ビルド時に、行番号と代わりの型を示します。
 - 自分で JNI 関数を書く場合は、`NATIVEBRIDGE_ON_LOAD` の中で `registerNatives` を呼びます。
 
-## 生成される C++ API
+### 生成される C++ API
 
 | Java | C++ |
 |---|---|
@@ -119,6 +129,112 @@ public final class ExampleMod {
 - **生成されていないメンバー:** `obj.call<R>("name", "(I)V", ...)`、`obj.getField<T>("name", "I")`。
 - **`compileOnly` の依存:** 実行時に存在するとは限りません。使う前に `isAvailable<T>()` で確認してください。
 - **include:** 1 つのヘッダーで、戻り値を 3 段先までたどれます。範囲外の型のメソッドを呼ぶと、「inline 関数が未定義」という警告かリンクエラーになります。その型のヘッダーを include してください。
+
+## Rust で使う
+
+必要なもの: JDK 21、Rust 1.82 以上 (stable)。CMake と Clang は不要です。
+
+**1. `build.gradle.kts`**
+
+```kotlin
+nativeBridge {
+    id = "examplemod"
+    rust { enabled = true }    // Cargo でビルドし、JAR に同梱する
+}
+```
+
+**2. `src/main/rust/Cargo.toml`**
+
+```toml
+[package]
+name = "examplemod"
+version = "1.0.0"
+edition = "2021"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+nativebridge = { path = "../../../build/generated/nativebridge-rust/nativebridge" }
+```
+
+**3. `src/main/rust/src/lib.rs`**
+
+```rust
+use nativebridge::minecraft::server::MinecraftServer;
+use nativebridge::prelude::*;
+
+nativebridge::library!();   // ライブラリに 1 つ必要
+
+/// このコメントは Java の Javadoc になる
+#[native_class(java = "com.example.RustNatives")]
+pub struct RustNatives;
+
+#[native_methods]
+impl RustNatives {
+    #[native_static]
+    pub fn count_players(server: &MinecraftServer) -> NativeResult<i32> {
+        server.get_player_list()?.get_players()?.size()
+    }
+}
+```
+
+**4. Java 側:** `RustNatives` は生成されるので、`RustNatives.countPlayers(server)` と呼べます。読み込みは C++ と同じ `NativeBridge.load(ExampleMod.class, "examplemod")` です。
+
+**C++ と両方使う場合**、Rust のライブラリ名は `<id>_rust` になり、それぞれ読み込みます。
+
+```java
+NativeBridge.load(ExampleMod.class, "examplemod");
+NativeBridge.loader(ExampleMod.class, "examplemod").library("examplemod_rust").load();
+```
+
+**5. IDE:** 一度 Gradle を同期するか `./gradlew generateNativeBridge` を実行してから、`src/main/rust/Cargo.toml` を Cargo プロジェクトとして開きます。生成された API は普通の依存クレートなので、補完、型検査、定義へのジャンプが使えます。
+
+### Rust で定義する Java クラス
+
+| 属性 | 付ける場所 | Java 側 |
+|---|---|---|
+| `#[native_class(java = "com.example.Name")]` | 構造体 | `public final class Name` |
+| `#[native_methods]` | その `impl` ブロック (1 クラスに 1 つ) | |
+| `#[native_static]` | `self` のない関数 | `static native` メソッド |
+| `#[native_method]` | `&self` / `&mut self` の関数 | `native` メソッド |
+| `#[native_constructor]` | `Self` を返す関数 | コンストラクタ |
+
+- `count_players` は `countPlayers` になります。変えるには `#[native_static(name = "count")]`、可視性は `access = "package"` です。Rust 側の `pub` の有無は影響しません。
+- コンストラクタのあるクラスは C++ と同じく Java が所有し、`close()` か GC で `Drop` が実行されます。複数のスレッドから呼べるように、構造体は `Send + Sync` である必要があります。
+- 読み込み時に処理をするには `nativebridge::library!(on_load = 関数名)` と書きます。
+
+| Rust | Java |
+|---|---|
+| `bool`、`u16`、`f32`、`f64` | `boolean`、`char`、`float`、`double` |
+| `i8` / `i16` / `i32` / `i64` | `byte` / `short` / `int` / `long` |
+| `&str`、`String`、`JavaString` | `String` |
+| `&[T]`、`Vec<T>` (コピー)、`JavaArray<T>` (参照) | `T[]` |
+| 生成された Java クラスの型、`JavaObject`、`JavaClass` | 対応するクラス、`Object`、`Class<?>` |
+| コンストラクタのある native クラスの `&T` / `&mut T` (引数だけ) | その Java クラス |
+| `Option<T>` | null を許す |
+
+### 生成される Rust API
+
+| Java | Rust |
+|---|---|
+| `net.minecraft.core.BlockPos` | `nativebridge::minecraft::core::BlockPos` |
+| `Map.Entry` | `Map_Entry` |
+| `new BlockPos(1, 2, 3)` | `BlockPos::new(1, 2, 3)?` |
+| `getPlayerList()` | `get_player_list()?` |
+| 同名のメソッド | 引数が最も少ないものが元の名前。他は `offset_i32_i32_i32` のように引数の型が付く |
+| `static final` の定数値 / その他 | `BlockPos::MIN` / `BlockPos::zero()?` |
+| フィールド `x` | `get_x()?` / `set_x(v)?` |
+| `@Nullable` の戻り値 | `Option<T>` |
+| `List<ServerPlayer>` | `java::util::List<ServerPlayer>` (`for` で回せる) |
+| 予約語 (`match` など) | `r#match` |
+
+- **引数:** 文字列は `&str` や `String`、配列はスライスをそのまま渡せます。null は `None` か `Null` です。`NativeResult` も渡せるので、`Component::literal("x")` に `?` は要りません。
+- **エラー:** 戻り値の `NativeResult<T>` は `Result<T, NativeError>` です。Java の例外は `Err` になり、Java に返すと元の例外がそのまま投げられます。標準的な Rust のエラーも `?` で返せます。例外の種類は `NativeError::throw("java.lang.IllegalArgumentException", "...")` で選びます。
+- **panic:** 捕まえて Java の `RuntimeException` にします。このため `panic = "abort"` はコンパイルエラーになります。
+- **オブジェクトの寿命:** 値は JNI のローカル参照で、別スレッドに渡すとコンパイルエラー、呼び出しの後に使うと `IllegalStateException` です。長く持つ場合や別スレッドに渡す場合は `Global<T>`、弱参照は `Weak<T>` を使います。
+- **型変換:** `obj.cast::<T>()?`、`obj.instance_of::<T>()?`。`compileOnly` のクラスは `is_available::<T>()` で確認します。
+- **生成されていないメンバー:** `unsafe { obj.call::<f32>("getHealth", "()F", &[])? }`。`jni` クレートを直接使うには `with_jni` があります。
 
 ## 設定
 
@@ -146,6 +262,14 @@ nativeBridge {
         sourceDirectories.from("src/native")   // 既定は src/main/cpp
         clang = "/opt/llvm/bin/clang++"        // 自動で見つからない場合だけ
     }
+    rust {
+        crateDirectory = file("src/main/rust")
+        features.add("extra")
+        profile = "release"                // Cargo のプロファイル
+        targets.add("aarch64-unknown-linux-gnu")   // 既定はこのマシン。指定したものだけをビルドする
+        environment.put("CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER", "aarch64-linux-gnu-gcc")
+        module("com.simibubi.create", "create")    // 既定は cpp の namespace と同じ
+    }
     mappingFile = file("named-to-runtime.tsrg")   // 実行時の名前が違う環境でだけ必要
     jenny { enabled = true }               // Jenny の生プロキシも生成する
 }
@@ -159,9 +283,11 @@ nativeBridge {
 
 ```
 ./gradlew build                        # 単体テスト
-./gradlew -p integration-test check    # プラグイン → 生成 → CMake → JVM 上で実行
+cargo test --manifest-path rust/Cargo.toml
+cargo test --manifest-path rust/nativebridge-scan/Cargo.toml
+./gradlew -p integration-test check    # プラグイン → 生成 → CMake / Cargo → JVM 上で実行
 ./gradlew -p integration-test check -Pjenny=true
 ./gradlew -p examples/neoforge-mod runGameTestServer    # 実物の Minecraft で実行
 ```
 
-最後の 1 つは Java 21 が必要です。CI は同じ内容を 3 つの OS で実行します。
+`integration-test` には CMake、Clang、Rust がすべて必要です。最後の 1 つは Java 21 も必要です。CI は同じ内容を 3 つの OS で実行します。

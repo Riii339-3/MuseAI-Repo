@@ -66,34 +66,49 @@ primitive_is!(bool, i8, u16, i16, i32, i64, f32, f64);
 // SAFETY: Java's arrays are covariant. Writing the wrong element throws an ArrayStoreException, as in Java.
 unsafe impl<A: Is<B>, B: JavaType> Is<JavaArray<B>> for JavaArray<A> {}
 
-impl<T, E: ArrayElement> Arg<T> for &JavaArray<E> where JavaArray<E>: Is<T> {
+impl<T, E: ArrayElement> Arg<T> for &JavaArray<E>
+where
+    JavaArray<E>: Is<T>,
+{
     fn pass(self) -> NativeResult<Passed> {
         Passed::borrowed(&self.0)
     }
 }
 
-impl<T, E: ArrayElement> Arg<T> for JavaArray<E> where JavaArray<E>: Is<T> {
+impl<T, E: ArrayElement> Arg<T> for JavaArray<E>
+where
+    JavaArray<E>: Is<T>,
+{
     fn pass(self) -> NativeResult<Passed> {
         Passed::owned(self.0)
     }
 }
 
 /// Copies. What Java writes into the array is lost.
-impl<T, E: ArrayElement> Arg<T> for &[E] where JavaArray<E>: Is<T> {
+impl<T, E: ArrayElement> Arg<T> for &[E]
+where
+    JavaArray<E>: Is<T>,
+{
     fn pass(self) -> NativeResult<Passed> {
         Passed::owned(JavaArray::from_slice(self)?.0)
     }
 }
 
 /// Copies. What Java writes into the array is lost.
-impl<T, E: ArrayElement> Arg<T> for &Vec<E> where JavaArray<E>: Is<T> {
+impl<T, E: ArrayElement> Arg<T> for &Vec<E>
+where
+    JavaArray<E>: Is<T>,
+{
     fn pass(self) -> NativeResult<Passed> {
         self.as_slice().pass()
     }
 }
 
 /// Copies. What Java writes into the array is lost.
-impl<T, E: ArrayElement, const N: usize> Arg<T> for &[E; N] where JavaArray<E>: Is<T> {
+impl<T, E: ArrayElement, const N: usize> Arg<T> for &[E; N]
+where
+    JavaArray<E>: Is<T>,
+{
     fn pass(self) -> NativeResult<Passed> {
         self.as_slice().pass()
     }

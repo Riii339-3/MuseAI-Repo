@@ -66,8 +66,14 @@ enum Target {
 }
 
 const PRIMITIVES: [(&str, &str, &str); 8] = [
-    ("bool", "boolean", "Z"), ("i8", "byte", "B"), ("u16", "char", "C"), ("i16", "short", "S"),
-    ("i32", "int", "I"), ("i64", "long", "J"), ("f32", "float", "F"), ("f64", "double", "D"),
+    ("bool", "boolean", "Z"),
+    ("i8", "byte", "B"),
+    ("u16", "char", "C"),
+    ("i16", "short", "S"),
+    ("i32", "int", "I"),
+    ("i64", "long", "J"),
+    ("f32", "float", "F"),
+    ("f64", "double", "D"),
 ];
 const STANDARD: [&str; 5] = ["String", "Vec", "Option", "Result", "str"];
 const RUNTIME: [&str; 5] = ["JavaObject", "JavaString", "JavaClass", "JavaArray", "NativeResult"];
@@ -173,7 +179,11 @@ impl<'a> Resolver<'a> {
                 values.insert(parameter.clone(), value);
             }
         }
-        if output { self.output_in(ty, at, &values, depth + 1) } else { self.value(ty, at, &values, depth + 1) }
+        if output {
+            self.output_in(ty, at, &values, depth + 1)
+        } else {
+            self.value(ty, at, &values, depth + 1)
+        }
     }
 
     fn value(&self, ty: &Type, module: usize, arguments: &Arguments, depth: usize) -> Result<JavaType, String> {
@@ -245,7 +255,11 @@ impl<'a> Resolver<'a> {
             return None;
         }
         let segments: Vec<String> = p.path.segments.iter().map(|s| s.ident.to_string()).collect();
-        if p.path.leading_colon.is_some() { self.external(&segments) } else { self.follow(&segments, module, 0) }
+        if p.path.leading_colon.is_some() {
+            self.external(&segments)
+        } else {
+            self.follow(&segments, module, 0)
+        }
     }
 
     fn follow(&self, path: &[String], module: usize, depth: usize) -> Option<Target> {
@@ -344,7 +358,9 @@ fn plain(ty: &Type) -> &Type {
 
 fn type_arguments(path: &Path) -> Vec<&Type> {
     match path.segments.last().map(|s| &s.arguments) {
-        Some(PathArguments::AngleBracketed(a)) => a.args.iter().filter_map(|a| if let GenericArgument::Type(t) = a { Some(t) } else { None }).collect(),
+        Some(PathArguments::AngleBracketed(a)) => {
+            a.args.iter().filter_map(|a| if let GenericArgument::Type(t) = a { Some(t) } else { None }).collect()
+        }
         _ => Vec::new(),
     }
 }
@@ -355,8 +371,10 @@ fn unknown(text: &str) -> String {
         "u32" | "u64" | "usize" | "isize" | "u128" | "i128" => ": it has no such number, use i32 or i64",
         "char" => ": use u16 for Java's char, or String",
         _ if text.starts_with('&') => ": a reference can only be the type of a parameter or in Option<&T>",
-        _ => ": possible are bool, i8, u16 (char), i16, i32, i64, f32, f64, String, &str, Vec<T>, &[T], Option<T>, JavaObject, JavaString, \
-              JavaClass, JavaArray<T>, classes of the crate nativebridge and references to native classes with a constructor",
+        _ => {
+            ": possible are bool, i8, u16 (char), i16, i32, i64, f32, f64, String, &str, Vec<T>, &[T], Option<T>, JavaObject, JavaString, \
+              JavaClass, JavaArray<T>, classes of the crate nativebridge and references to native classes with a constructor"
+        }
     };
     format!("'{text}' has no counterpart in Java{hint}")
 }

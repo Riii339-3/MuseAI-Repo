@@ -123,7 +123,11 @@ impl fmt::Display for JavaException {
 /// Turns a pending Java exception into an error.
 pub(crate) fn check(env: *mut sys::JNIEnv) -> NativeResult<()> {
     // SAFETY: called with the environment of this thread.
-    if unsafe { jni_call!(env, ExceptionCheck) } == 0 { Ok(()) } else { Err(take(env)) }
+    if unsafe { jni_call!(env, ExceptionCheck) } == 0 {
+        Ok(())
+    } else {
+        Err(take(env))
+    }
 }
 
 /// The pending exception, no longer pending.

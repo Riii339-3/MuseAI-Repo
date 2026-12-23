@@ -24,7 +24,10 @@ macro_rules! check {
 }
 
 pub fn loaded() -> NativeResult {
-    LOADED.store(JavaClass::for_name("example.ExampleMod")?.get_name()? == "example.ExampleMod", Ordering::SeqCst);
+    LOADED.store(
+        JavaClass::for_name("example.ExampleMod")?.get_name()? == "example.ExampleMod",
+        Ordering::SeqCst,
+    );
     Ok(())
 }
 
@@ -44,7 +47,9 @@ pub fn run(server: &MinecraftServer) -> NativeResult<i32> {
 }
 
 fn message<T>(result: NativeResult<T>) -> String {
-    result.err().map_or("(no error)".into(), |e| format!("{e:?}"))
+    result
+        .err()
+        .map_or("(no error)".into(), |e| format!("{e:?}"))
 }
 
 fn chain_and_iteration(server: &MinecraftServer) -> NativeResult {
@@ -58,7 +63,10 @@ fn chain_and_iteration(server: &MinecraftServer) -> NativeResult {
     check!(players.get(2)?.get_uuid()?.to_string() == "00000000-0000-0000-0000-000000000002");
     check!(Component::empty()?.get_string()? == "");
     check!(Component::literal("x")?.copy()?.get_string()? == "x");
-    let names = players.iter().map(|p| Ok(p?.get_uuid()?.to_string())).collect::<NativeResult<Vec<_>>>()?;
+    let names = players
+        .iter()
+        .map(|p| Ok(p?.get_uuid()?.to_string()))
+        .collect::<NativeResult<Vec<_>>>()?;
     check!(names.len() == 3 && names[0].ends_with("00"));
     Ok(())
 }
@@ -70,7 +78,9 @@ fn members_and_fields(player: &ServerPlayer) -> NativeResult {
     ServerPlayer::set_count(count + 1)?;
     check!(ServerPlayer::get_count()? == count + 1);
 
-    let pos = BlockPos::new(1, 2, 3)?.offset_i32_i32_i32(1, 1, 1)?.offset(BlockPos::zero())?;
+    let pos = BlockPos::new(1, 2, 3)?
+        .offset_i32_i32_i32(1, 1, 1)?
+        .offset(BlockPos::zero())?;
     pos.set_y(64)?;
     check!((pos.get_x()?, pos.get_y()?, pos.get_z()?) == (2, 64, 4));
     player.teleport_to(&pos)?;
@@ -99,7 +109,10 @@ fn members_and_fields(player: &ServerPlayer) -> NativeResult {
 fn library() -> NativeResult {
     let text = JavaBox::<JavaString>::new("東")?;
     check!(text.get()? == "東" && text.get_value()?.to_rust()?.len() == 3);
-    check!(text.describe_bool(true)? == "boolean true" && text.describe_string("text")? == "String text");
+    check!(
+        text.describe_bool(true)? == "boolean true"
+            && text.describe_string("text")? == "String text"
+    );
     check!(text.describe_i64(5)? == "long 5");
     let values = JavaArray::<JavaObject>::new(2)?;
     values.set(0, JavaString::new("a")?.as_object().clone())?;
@@ -109,7 +122,11 @@ fn library() -> NativeResult {
 
     check!(Box_Entry::LETTER == u16::from(b'x') && Box_Entry::NOT_A_NUMBER.is_nan());
     check!(Box_Bits::reverse(&[1, 2, 3])?.to_vec()? == [3, 2, 1]);
-    check!(Box_Bits::as_byte(-128)? == -128 && Box_Bits::as_short(-32768)? == -32768 && Box_Bits::as_char(u16::MAX)? == u16::MAX);
+    check!(
+        Box_Bits::as_byte(-128)? == -128
+            && Box_Bits::as_short(-32768)? == -32768
+            && Box_Bits::as_char(u16::MAX)? == u16::MAX
+    );
     check!(Box_Bits::sum(0.5, 0.25, 1 << 40)? == 1099511627776.75);
     let table = Box_Bits::table()?;
     check!(table.get(0)?.get(1)? == "b" && table.get(1)?.len()? == 1);
@@ -131,10 +148,14 @@ fn mappings() -> NativeResult {
 fn errors(player: &ServerPlayer) -> NativeResult {
     let error = player.teleport_to(Null).unwrap_err();
     let exception = error.exception().map(|e| e.to_string()).unwrap_or_default();
-    check!(exception.contains("java.lang.IllegalArgumentException") && exception.contains("no position 東"));
+    check!(
+        exception.contains("java.lang.IllegalArgumentException")
+            && exception.contains("no position 東")
+    );
     // The pending exception is gone, Java can be used again.
     check!(player.get_health().is_ok());
-    check!(message(player.cast::<BlockPos>()).contains("ServerPlayer is not a net.minecraft.core.BlockPos"));
+    check!(message(player.cast::<BlockPos>())
+        .contains("ServerPlayer is not a net.minecraft.core.BlockPos"));
     check!(message(JavaObject::null().get_class()) != "(no error)");
     // SAFETY: there is no such method.
     check!(message(unsafe { player.call::<()>("missing", "()V", &[]) }).contains("missing"));
@@ -154,7 +175,9 @@ fn threads(player: &ServerPlayer) -> NativeResult {
             let mode = global.game_mode()?.name()?.to_rust()?;
             // First use of this class, so it is not in any cache yet.
             let entry = Box_Entry::<JavaString>::new()?.get_class()?.get_name()?;
-            let same = weak.upgrade()?.is_some_and(|p| p.is_same(&*global).unwrap_or(false));
+            let same = weak
+                .upgrade()?
+                .is_some_and(|p| p.is_same(&*global).unwrap_or(false));
             Ok(format!("{mode} {entry} {same}"))
         };
         work().map_err(|e| format!("{e:?}"))

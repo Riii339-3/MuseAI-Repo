@@ -19,7 +19,7 @@ import java.util.Properties;
 import java.util.zip.GZIPInputStream;
 
 /**
- * Loads a native library that was built with NativeBridge.
+ * Loads a native library, written in C++ or Rust, that was built with NativeBridge.
  *
  * <pre>{@code
  * public final class ExampleMod {
@@ -28,7 +28,7 @@ import java.util.zip.GZIPInputStream;
  * }
  * }</pre>
  *
- * Everything else happens in C++. Only this class talks to the library while it is being loaded:
+ * Everything else happens on the native side. Only this class talks to the library while it is being loaded:
  * it hands over ClassLoaders and name mappings and makes sure both sides were built together.
  */
 public final class NativeBridge {
@@ -131,7 +131,7 @@ public final class NativeBridge {
                         System.load(path.toString());
                         if (handover != null) {
                             throw new UnsatisfiedLinkError("Library '" + id + "' has no NativeBridge entry point or was already loaded: " + path
-                                    + ". Create it with nativebridge_add_library().");
+                                    + ". Create it with nativebridge_add_library() in CMake or nativebridge::library!() in Rust.");
                         }
                     } finally {
                         handover = null;

@@ -30,7 +30,11 @@ fn scan(name: &str, files: &[(&str, &str)]) -> Result<String, String> {
         .unwrap();
     let text = fs::read_to_string(folder.join("out.json"));
     fs::remove_dir_all(&folder).unwrap();
-    if result.status.success() { Ok(text.unwrap()) } else { Err(String::from_utf8(result.stderr).unwrap()) }
+    if result.status.success() {
+        Ok(text.unwrap())
+    } else {
+        Err(String::from_utf8(result.stderr).unwrap())
+    }
 }
 
 /// The problems of one class with these functions.

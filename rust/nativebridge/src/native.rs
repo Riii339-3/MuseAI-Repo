@@ -222,7 +222,11 @@ impl<T: Convert<Jni = sys::jobject>> Convert for Option<T> {
         T::descriptor()
     }
     unsafe fn from_java(raw: sys::jobject, what: &str) -> NativeResult<Option<T>> {
-        if raw.is_null() { Ok(None) } else { T::from_java(raw, what).map(Some) }
+        if raw.is_null() {
+            Ok(None)
+        } else {
+            T::from_java(raw, what).map(Some)
+        }
     }
     fn to_java(self) -> NativeResult<sys::jobject> {
         self.map_or(Ok(std::ptr::null_mut()), T::to_java)
@@ -445,7 +449,11 @@ pub unsafe fn on_load(vm: *mut sys::JavaVM, classes: &[Registration], hook: Opti
         hook.map_or(Ok(()), |f| f())?;
         Ok(sys::JNI_VERSION_1_8)
     });
-    if version == 0 { sys::JNI_ERR } else { version }
+    if version == 0 {
+        sys::JNI_ERR
+    } else {
+        version
+    }
 }
 
 fn register(class: &Registration) -> NativeResult<()> {
@@ -459,19 +467,23 @@ fn register(class: &Registration) -> NativeResult<()> {
             return Err(NativeError::link(format!(
                 "{}.{} is {} in Rust, but {} in the generated Java class. Run generateNativeBridge again; if that does not \
                  help, write the types of this function without macros and aliases",
-                class.class, m.name, m.descriptor, if java.is_empty() { "missing".into() } else { java.join(" or ") }
+                class.class,
+                m.name,
+                m.descriptor,
+                if java.is_empty() { "missing".into() } else { java.join(" or ") }
             )));
         }
-        names.push((
-            crate::member::to_modified_utf8(m.name)?,
-            crate::member::to_modified_utf8(&registry::runtime_descriptor(&m.descriptor))?,
-        ));
+        names.push((crate::member::to_modified_utf8(m.name)?, crate::member::to_modified_utf8(&registry::runtime_descriptor(&m.descriptor))?));
     }
-    let table: Vec<sys::JNINativeMethod> = names.iter().zip(&methods).map(|((name, descriptor), m)| sys::JNINativeMethod {
-        name: name.as_ptr().cast_mut(),
-        signature: descriptor.as_ptr().cast_mut(),
-        fnPtr: m.function,
-    }).collect();
+    let table: Vec<sys::JNINativeMethod> = names
+        .iter()
+        .zip(&methods)
+        .map(|((name, descriptor), m)| sys::JNINativeMethod {
+            name: name.as_ptr().cast_mut(),
+            signature: descriptor.as_ptr().cast_mut(),
+            fnPtr: m.function,
+        })
+        .collect();
     let target = registry::find_class(class.class)?;
     let env = vm::env()?;
     // SAFETY: the macros derive descriptor and function from the same types.

@@ -50,7 +50,11 @@ impl Crate {
         let mut out = Crate { modules: Vec::new(), classes: Vec::new(), implementations: Vec::new(), cfgs, problems: Vec::new() };
         let folder = root.parent().unwrap_or(Path::new("")).to_owned();
         out.file_module(root, None, &folder);
-        if out.problems.is_empty() { Ok(out) } else { Err(out.problems) }
+        if out.problems.is_empty() {
+            Ok(out)
+        } else {
+            Err(out.problems)
+        }
     }
 
     /// "src/main/rust/src/lib.rs:12:5: message"

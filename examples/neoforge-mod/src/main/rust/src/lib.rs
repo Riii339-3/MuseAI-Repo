@@ -18,7 +18,8 @@ impl RustNatives {
     pub fn on_player_joined(server: &MinecraftServer, joined: &ServerPlayer) -> NativeResult {
         let name = joined.get_name()?.get_string()?;
         for player in &server.get_player_list()?.get_players()? {
-            player?.send_system_message(Component::literal(format!("Rust says hello to {name}")))?;
+            player?
+                .send_system_message(Component::literal(format!("Rust says hello to {name}")))?;
         }
         Ok(())
     }
