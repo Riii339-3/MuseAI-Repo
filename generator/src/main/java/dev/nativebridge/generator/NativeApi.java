@@ -5,7 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** The C++ classes Java can use, as found by {@link NativeApiScanner}. Saved as metadata/natives.json. */
+/** The C++ or Rust classes Java can use, as found by {@link NativeApiScanner} or nativebridge-scan. Saved as metadata/natives.json. */
 final class NativeApi {
     /** A type at the border, in all the forms the generated code needs. */
     static final class NativeType {
@@ -72,6 +72,8 @@ final class NativeApi {
         String access;
         /** Path for #include, relative to one of the source folders. */
         String header;
+        /** Rust: name of the function that lists the methods. Null for C++. */
+        String symbol;
         List<String> doc = List.of();
         final List<NativeMethod> methods = new ArrayList<>();
 
@@ -99,6 +101,9 @@ final class NativeApi {
             json.put("cpp", c.cppName);
             json.put("access", c.access);
             json.put("header", c.header);
+            if (c.symbol != null) {
+                json.put("symbol", c.symbol);
+            }
             json.put("doc", c.doc);
             List<Object> methods = new ArrayList<>();
             for (NativeMethod m : c.methods) {
@@ -131,6 +136,7 @@ final class NativeApi {
             c.cppName = (String) from.get("cpp");
             c.access = (String) from.get("access");
             c.header = (String) from.get("header");
+            c.symbol = (String) from.get("symbol");
             c.doc = strings(from.get("doc"));
             for (Object entry : (List<?>) from.get("methods")) {
                 Map<?, ?> method = (Map<?, ?>) entry;

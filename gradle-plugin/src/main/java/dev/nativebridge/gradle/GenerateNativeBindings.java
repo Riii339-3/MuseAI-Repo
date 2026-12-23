@@ -1,5 +1,6 @@
 package dev.nativebridge.gradle;
 
+import dev.nativebridge.generator.GeneratorConfig;
 import org.gradle.api.DefaultTask;
 import org.gradle.api.file.ConfigurableFileCollection;
 import org.gradle.api.file.DirectoryProperty;
@@ -23,11 +24,14 @@ import org.gradle.workers.WorkerExecutor;
 
 import javax.inject.Inject;
 
-/** Scans the compile classpath and writes headers, metadata and the CMake module. */
+/** Scans the compile classpath and writes the C++ headers, metadata and CMake module, or the Rust crates. */
 @CacheableTask
 public abstract class GenerateNativeBindings extends DefaultTask {
     /** Everything that decides the output. Doubles as the parameters of the worker. */
     public interface Settings extends WorkParameters {
+        @Input
+        Property<GeneratorConfig.Language> getLanguage();
+
         /** JAR names are recorded in the output and used by exclusions, therefore they count and folders do not. */
         @InputFiles
         @PathSensitive(PathSensitivity.NAME_ONLY)
@@ -136,6 +140,7 @@ public abstract class GenerateNativeBindings extends DefaultTask {
         // A process of its own: Minecraft plus libraries needs more memory than the Gradle daemon has by default.
         getWorkers().processIsolation(spec -> spec.getForkOptions().setMaxHeapSize(getMaxHeapSize().get()))
                 .submit(GenerateAction.class, to -> {
+                    to.getLanguage().set(from.getLanguage());
                     to.getCompileClasspath().from(from.getCompileClasspath());
                     to.getRuntimeClasspath().from(from.getRuntimeClasspath());
                     to.getMappingFile().set(from.getMappingFile());

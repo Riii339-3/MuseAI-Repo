@@ -2,6 +2,7 @@ package example;
 
 import dev.nativebridge.NativeBridge;
 import example.natives.NativeApiCheck;
+import example.rust.RustCheck;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import net.minecraft.server.MinecraftServer;
@@ -47,6 +48,6 @@ public final class ExampleMod implements Callable<Integer> {
                 failures++;
             }
         }
-        return failures + new NativeApiCheck().run(server);
+        return failures + new NativeApiCheck().run(server) + new RustCheck().run(server);
     }
 }

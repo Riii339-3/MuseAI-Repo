@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeSet;
 
 /** Input of one generator run. Plain mutable fields; the Gradle plugin and tests fill them in. */
 public final class GeneratorConfig {
@@ -63,6 +64,31 @@ public final class GeneratorConfig {
             "net.neoforged.neoforge", "neoforge"));
     /** Namespace of packages without an entry in {@link #namespaces}. */
     public String externalNamespace = "external";
+
+    /** Where a Java package goes in the native language: "net.minecraft.server" becomes minecraft, server. */
+    List<String> namespacePath(String pkg) {
+        String best = null;
+        for (String prefix : new TreeSet<>(namespaces.keySet())) {
+            boolean matches = pkg.equals(prefix) || pkg.startsWith(prefix + ".");
+            if (matches && (best == null || prefix.length() > best.length())) {
+                best = prefix;
+            }
+        }
+        String root = best == null ? externalNamespace : namespaces.get(best);
+        String rest = best == null ? pkg : pkg.substring(Math.min(pkg.length(), best.length() + 1));
+        List<String> out = new ArrayList<>();
+        for (String part : (root.replace("::", ".") + "." + rest).split("\\.")) {
+            if (!part.isEmpty()) {
+                out.add(part);
+            }
+        }
+        return out;
+    }
+
+    /** What {@link NativeBridgeGenerator#run} writes: C++ headers and metadata, or crates for Rust. */
+    public Language language = Language.CPP;
+
+    public enum Language { CPP, RUST }
 
     /** How many return types deep a public header pulls in other classes, so that chained calls work with one include. */
     public int includeDepth = 3;

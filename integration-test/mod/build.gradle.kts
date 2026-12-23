@@ -27,4 +27,7 @@ nativeBridge {
     cmake {
         enabled.set(true)
     }
+    rust {
+        enabled.set(true)
+    }
 }

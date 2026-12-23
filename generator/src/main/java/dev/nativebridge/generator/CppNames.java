@@ -5,7 +5,6 @@ import java.util.HashSet;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.TreeSet;
 import java.util.regex.Pattern;
 
 /** Assigns C++ namespaces, class names and header paths, avoiding every kind of clash. */
@@ -91,26 +90,15 @@ final class CppNames {
         return names.get(internalName);
     }
 
-    private static String nestedName(ClassInfo c, ClassDatabase database) {
+    static String nestedName(ClassInfo c, ClassDatabase database) {
         ClassInfo outer = database.get(c.outerName);
         return outer == null ? c.simpleName : nestedName(outer, database) + "_" + c.simpleName;
     }
 
     private String namespaceOf(String pkg) {
-        String best = null;
-        for (String prefix : new TreeSet<>(config.namespaces.keySet())) {
-            boolean matches = pkg.equals(prefix) || pkg.startsWith(prefix + ".");
-            if (matches && (best == null || prefix.length() > best.length())) {
-                best = prefix;
-            }
-        }
-        String root = best == null ? config.externalNamespace : config.namespaces.get(best);
-        String rest = best == null ? pkg : pkg.substring(Math.min(pkg.length(), best.length() + 1));
         StringBuilder out = new StringBuilder("nativebridge");
-        for (String part : (root.replace("::", ".") + "." + rest).split("\\.")) {
-            if (!part.isEmpty()) {
-                out.append("::").append(namespacePart(part));
-            }
+        for (String part : config.namespacePath(pkg)) {
+            out.append("::").append(namespacePart(part));
         }
         return out.toString();
     }

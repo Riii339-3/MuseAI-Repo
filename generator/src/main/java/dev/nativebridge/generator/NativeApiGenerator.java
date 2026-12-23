@@ -13,7 +13,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-/** The way back: from C++ classes marked with NB_NATIVE_CLASS to Java classes with native methods. */
+/** The way back: from C++ classes marked with NB_NATIVE_CLASS, or Rust types with #[native_class], to Java classes with native methods. */
 public final class NativeApiGenerator {
     private static final Pattern HEADER = Pattern.compile(".*\\.(h|hh|hpp|hxx|inl)", Pattern.CASE_INSENSITIVE);
     private static final Pattern SOURCE = Pattern.compile(".*\\.(c|cc|cpp|cxx|mm)", Pattern.CASE_INSENSITIVE);
@@ -67,7 +67,19 @@ public final class NativeApiGenerator {
             }
             api = new NativeApiScanner(clang, config.workDirectory, headers).scan(classes);
         }
-        OutputTree out = new OutputTree(config.outputDirectory);
+        write(api, config.outputDirectory, report);
+        return report;
+    }
+
+    /** The same for Rust, from the output of nativebridge-scan. */
+    public static Report rustDeclarations(Path scan, Path outputDirectory) throws IOException {
+        Report report = new Report();
+        write(read(scan), outputDirectory, report);
+        return report;
+    }
+
+    private static void write(NativeApi api, Path outputDirectory, Report report) throws IOException {
+        OutputTree out = new OutputTree(outputDirectory);
         out.write("metadata/natives.json", api.toJson());
         for (NativeApi.NativeClass c : api.classes) {
             out.write("java/" + c.javaName.replace('.', '/') + ".java", NativeSources.java(c));
@@ -76,17 +88,25 @@ public final class NativeApiGenerator {
         }
         out.deleteStale();
         report.changedFiles = out.changedCount();
-        return report;
+    }
+
+    private static NativeApi read(Path natives) throws IOException {
+        try (InputStream in = Files.newInputStream(natives)) {
+            return NativeApi.fromJson(new JsonReader(in).value());
+        }
     }
 
     /** Writes nativebridge_registration.cpp for the natives.json written by {@link #declarations}. */
     public static void registration(Path natives, Path outputDirectory) throws IOException {
-        NativeApi api;
-        try (InputStream in = Files.newInputStream(natives)) {
-            api = NativeApi.fromJson(new JsonReader(in).value());
-        }
         OutputTree out = new OutputTree(outputDirectory);
-        out.write("nativebridge_registration.cpp", NativeSources.registration(api));
+        out.write("nativebridge_registration.cpp", NativeSources.registration(read(natives)));
+        out.deleteStale();
+    }
+
+    /** Writes registration.rs for the natives.json written by {@link #rustDeclarations}. */
+    public static void rustRegistration(Path natives, Path outputDirectory) throws IOException {
+        OutputTree out = new OutputTree(outputDirectory);
+        out.write("registration.rs", NativeSources.rustRegistration(read(natives)));
         out.deleteStale();
     }
 

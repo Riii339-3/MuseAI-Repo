@@ -21,4 +21,15 @@ public final class NbExampleTests {
         NbNatives.onPlayerJoined(server, player); // throws if anything on the C++ side goes wrong
         helper.succeed();
     }
+
+    @GameTest(template = "empty")
+    @SuppressWarnings("removal")
+    public static void rustSeesPlayers(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        helper.assertTrue(RustNatives.countPlayers(server) == server.getPlayerList().getPlayers().size()
+                && RustNatives.countPlayers(server) > 0, "wrong number of players");
+        RustNatives.onPlayerJoined(server, player); // throws if anything on the Rust side goes wrong
+        helper.succeed();
+    }
 }

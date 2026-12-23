@@ -25,7 +25,11 @@ neoForge {
 nativeBridge {
     // Same id as in NativeBridge.load(...) and as the CMake target.
     id = "nbexample"
+    // One of the two is enough. A mod with both loads the Rust library as "nbexample_rust".
     cmake {
+        enabled = true
+    }
+    rust {
         enabled = true
     }
 }

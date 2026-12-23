@@ -3,6 +3,8 @@ package dev.nativebridge.generator;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Path;
+import java.nio.file.Files;
+import java.util.Arrays;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -13,6 +15,19 @@ public final class NativeBridgeGenerator {
     /** Files copied verbatim from this JAR to include/nativebridge/runtime. */
     private static final List<String> RUNTIME = List.of("NativeBridge.hpp", "Jni.hpp", "Registry.hpp", "JavaObject.hpp",
             "JavaArray.hpp", "Reference.hpp", "Iteration.hpp", "Bootstrap.hpp", "Native.hpp");
+
+    /** Files copied from this JAR to the crates for Rust. */
+    private static final List<String> CRATES = List.of(
+            "nativebridge/Cargo.toml", "nativebridge/build.rs", "nativebridge/src/lib.rs", "nativebridge/src/array.rs", "nativebridge/src/error.rs",
+            "nativebridge/src/iterate.rs", "nativebridge/src/member.rs", "nativebridge/src/native.rs", "nativebridge/src/object.rs",
+            "nativebridge/src/pass.rs", "nativebridge/src/peer.rs", "nativebridge/src/reference.rs", "nativebridge/src/registry.rs",
+            "nativebridge/src/string.rs", "nativebridge/src/vm.rs", "nativebridge-macros/Cargo.toml", "nativebridge-macros/src/lib.rs",
+            "nativebridge-syntax/Cargo.toml", "nativebridge-syntax/src/lib.rs");
+
+    /** The program that lists the functions Java can call. Built apart from the project's crate. */
+    private static final List<String> SCANNER = List.of(
+            "nativebridge-syntax/Cargo.toml", "nativebridge-syntax/src/lib.rs", "nativebridge-scan/Cargo.toml",
+            "nativebridge-scan/src/main.rs", "nativebridge-scan/src/crate_tree.rs", "nativebridge-scan/src/resolve.rs");
 
     /** What happened, for logging and tests. */
     public static final class Report {
@@ -56,7 +71,6 @@ public final class NativeBridgeGenerator {
 
         Mappings mappings = config.mappingFile == null ? Mappings.identity() : Mappings.read(config.mappingFile);
         ApiModel model = new ApiModel(database, config);
-        CppNames names = new CppNames(model, database, config);
         ClassDatabase runtime = new ClassDatabase();
         if (!config.runtimeClasspath.isEmpty()) {
             ClassScanner runtimeScanner = new ClassScanner(runtime, config.javaVersion);
@@ -68,22 +82,11 @@ public final class NativeBridgeGenerator {
         }
 
         OutputTree out = new OutputTree(config.outputDirectory);
-        for (String file : RUNTIME) {
-            try (InputStream in = NativeBridgeGenerator.class.getResourceAsStream("/nativebridge/runtime/" + file)) {
-                if (in == null) {
-                    throw new IOException("runtime header missing from the generator: " + file);
-                }
-                out.write("include/nativebridge/runtime/" + file, in.readAllBytes());
-            }
+        if (config.language == GeneratorConfig.Language.RUST) {
+            rust(model, database, mappings, config, out);
+        } else {
+            cpp(model, database, mappings, config, out, report);
         }
-        new CppGenerator(model, names, config).generate(out);
-        MetadataGenerator metadata = new MetadataGenerator(model, database, names, mappings, config);
-        metadata.generate(out);
-        CMakeFiles.generate(out, metadata.fingerprint(), config.jenny);
-        if (config.jenny) {
-            report.jennyClasses = JennySources.generate(model, names, database, mappings, config, out, report.warnings);
-        }
-
         if (!config.runtimeClasspath.isEmpty()) {
             report.runtimeDifferences.addAll(MetadataGenerator.compareClasspaths(model, mappings, database, runtime));
         }
@@ -98,6 +101,54 @@ public final class NativeBridgeGenerator {
         report.files = out.fileCount();
         report.changedFiles = out.changedCount();
         return report;
+    }
+
+    private static void cpp(ApiModel model, ClassDatabase database, Mappings mappings, GeneratorConfig config, OutputTree out, Report report)
+            throws IOException {
+        CppNames names = new CppNames(model, database, config);
+        for (String file : RUNTIME) {
+            out.write("include/nativebridge/runtime/" + file, resource("runtime/" + file));
+        }
+        new CppGenerator(model, names, config).generate(out);
+        MetadataGenerator metadata = new MetadataGenerator(model, database, names, mappings, config);
+        metadata.generate(out);
+        CMakeFiles.generate(out, metadata.fingerprint(), config.jenny);
+        if (config.jenny) {
+            report.jennyClasses = JennySources.generate(model, names, database, mappings, config, out, report.warnings);
+        }
+    }
+
+    private static void rust(ApiModel model, ClassDatabase database, Mappings mappings, GeneratorConfig config, OutputTree out) throws IOException {
+        for (String file : CRATES) {
+            out.write(file, resource("rust/" + file));
+        }
+        // The same fingerprint as in the manifest, which the run for C++ writes from the same input.
+        MetadataGenerator metadata = new MetadataGenerator(model, database, null, mappings, config);
+        metadata.generate(out);
+        RustGenerator generator = new RustGenerator(model, database, new RustNames(model, database, config));
+        generator.generate(out, "nativebridge/", metadata.fingerprint());
+        out.write("metadata/types.tsv", generator.types(metadata));
+    }
+
+    /** Writes the source of nativebridge-scan. Leaves files alone that did not change, so that Cargo does not build them again. */
+    public static void writeRustScanner(Path directory) throws IOException {
+        for (String file : SCANNER) {
+            Path target = directory.resolve(file);
+            byte[] content = resource("rust/" + file);
+            if (!Files.exists(target) || !Arrays.equals(content, Files.readAllBytes(target))) {
+                Files.createDirectories(target.getParent());
+                Files.write(target, content);
+            }
+        }
+    }
+
+    private static byte[] resource(String name) throws IOException {
+        try (InputStream in = NativeBridgeGenerator.class.getResourceAsStream("/nativebridge/" + name)) {
+            if (in == null) {
+                throw new IOException("missing from the generator: " + name);
+            }
+            return in.readAllBytes();
+        }
     }
 
     private static String problems(Report report) {

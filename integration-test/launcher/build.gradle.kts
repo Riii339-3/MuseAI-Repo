@@ -1,7 +1,7 @@
 val mod by configurations.creating
 
 dependencies {
-    implementation("dev.nativebridge:bootstrap:0.3.0")
+    implementation("dev.nativebridge:bootstrap:0.4.0")
     mod(project(":mod"))
 }
 

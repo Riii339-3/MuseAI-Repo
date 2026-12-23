@@ -1,6 +1,6 @@
 package dev.nativebridge.gradle;
 
-/** How much of the scanned dependencies becomes C++ API. */
+/** How much of the scanned dependencies becomes C++ and Rust API. */
 public enum ScanMode {
     /** Everything that is not excluded. */
     ALL_DEPENDENCIES,

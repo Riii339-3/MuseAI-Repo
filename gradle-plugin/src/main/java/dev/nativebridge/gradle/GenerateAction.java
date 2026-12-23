@@ -22,6 +22,7 @@ public abstract class GenerateAction implements WorkAction<GenerateNativeBinding
     public void execute() {
         GenerateNativeBindings.Settings s = getParameters();
         GeneratorConfig c = new GeneratorConfig();
+        c.language = s.getLanguage().get();
         c.id = s.getId().get();
         c.outputDirectory = s.getOutputDirectory().get().getAsFile().toPath();
         c.compileClasspath = paths(s.getCompileClasspath());
@@ -51,7 +52,12 @@ public abstract class GenerateAction implements WorkAction<GenerateNativeBinding
         c.jenny = s.getJenny().get();
         c.jennyChunkSize = s.getJennyChunkSize().get();
         try {
-            log(NativeBridgeGenerator.run(c));
+            NativeBridgeGenerator.Report report = NativeBridgeGenerator.run(c);
+            if (c.language == GeneratorConfig.Language.CPP) {
+                log(report);
+            } else { // the rest would be the same as for C++
+                LOG.lifecycle("NativeBridge: {} classes generated for Rust, {} of {} files changed", report.generatedClasses, report.changedFiles, report.files);
+            }
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

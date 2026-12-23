@@ -285,4 +285,58 @@ public class GeneratorTest {
         assertTrue(header, header.contains("impl/external/p/B.hpp") && header.contains("impl/java/util/List.hpp"));
         assertFalse(header, header.contains("impl/external/p/C.hpp"));
     }
+
+    // ------------------------------------------------------------------ Rust
+
+    private String rust(String path) throws IOException {
+        return Files.readString(out.resolve("nativebridge/src/generated/" + path + ".rs"));
+    }
+
+    @Test
+    public void rustGetsTheSameApiInItsOwnStyle() throws IOException {
+        config.compileClasspath.add(jar("a.jar",
+                "net/minecraft/A", "package net.minecraft; public class A extends Base<B> { public static final int MAX_SIZE = 3; public static final A ONE = null; public B b; "
+                        + "public A(int i) {} public void sendMessage(String text) {} public void sendMessage(String text, boolean loud) {} "
+                        + "@Nullable public B findIt() { return null; } "
+                        + "public void match(int type) {} public A clone() { return this; } void hidden() {} }",
+                "net/minecraft/Base", "package net.minecraft; public class Base<T> { public T value() { return null; } public static class In {} }",
+                "net/minecraft/B", "package net.minecraft; public interface B { enum E { X } }",
+                "net/minecraft/Nullable", "package net.minecraft; @interface Nullable {}"));
+        config.language = GeneratorConfig.Language.RUST;
+        run();
+        String a = rust("minecraft/A");
+        for (String part : List.of(
+                "pub const MAX_SIZE: i32 = 3;",
+                "pub fn one() -> crate::NativeResult<crate::minecraft::A>",
+                "pub fn new(arg0: i32) -> crate::NativeResult<Self>",
+                "pub fn send_message(&self, arg0: impl crate::Arg<crate::JavaString>) -> crate::NativeResult<()>",
+                "pub fn send_message_string_bool(&self, arg0: impl crate::Arg<crate::JavaString>, arg1: bool)",
+                "pub fn r#match(&self, arg0: i32)",
+                "pub fn find_it(&self) -> crate::NativeResult<crate::rt::Option<crate::minecraft::B>>",
+                "pub fn java_clone(&self)",
+                "pub fn get_b(&self)", "pub fn set_b(&self, value: impl crate::Arg<crate::minecraft::B>)",
+                "crate::Is<crate::minecraft::Base<")) {
+            assertTrue(part + " not in " + a, a.contains(part));
+        }
+        assertFalse(a, a.contains("hidden"));
+        assertTrue(rust("minecraft/mod").contains("B_E"));
+        String types = Files.readString(out.resolve("metadata/types.tsv"));
+        assertTrue(types, types.contains("minecraft::Base_In\tnet.minecraft.Base.In\tnet/minecraft/Base$In\t0\n"));
+        assertTrue(types, types.contains("minecraft::Base\tnet.minecraft.Base\tnet/minecraft/Base\t1\n"));
+        assertTrue(Files.exists(out.resolve("nativebridge/Cargo.toml")) && Files.exists(out.resolve("nativebridge-macros/src/lib.rs")));
+        assertFalse(generated("minecraft/A"));
+    }
+
+    @Test
+    public void bothLanguagesFitTheSameManifest() throws IOException {
+        config.compileClasspath.add(jar("a.jar", "p/A", "package p; public class A { public void m() {} }"));
+        run();
+        String fingerprint = manifestLine("fingerprint=").substring("fingerprint=".length());
+        config.language = GeneratorConfig.Language.RUST;
+        out = folder.getRoot().toPath().resolve("rust");
+        config.outputDirectory = out;
+        run();
+        assertTrue(fingerprint, rust("mod").contains('"' + fingerprint + '"'));
+        assertEquals("nothing to compile again", 0, run().changedFiles);
+    }
 }

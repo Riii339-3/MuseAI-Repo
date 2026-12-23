@@ -1,0 +1,15 @@
+[package]
+name = "examplemod-rust"
+version = "1.0.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+doctest = false
+
+[features]
+more = []
+
+[dependencies]
+nativebridge = { path = "../../../build/generated/nativebridge-rust/nativebridge" }

@@ -43,6 +43,7 @@ final class MetadataGenerator {
         return fingerprint;
     }
 
+    /** Without names for C++ nothing is written, but the fingerprint is known afterwards. */
     void generate(OutputTree out) throws IOException {
         List<Object> classJson = new ArrayList<>();
         List<Object> methodJson = new ArrayList<>();
@@ -55,7 +56,9 @@ final class MetadataGenerator {
         }
         List<Object> mappingJson = new ArrayList<>();
         for (ApiClass c : model.classes()) {
-            classJson.add(describe(c));
+            if (names != null) {
+                classJson.add(describe(c));
+            }
             api.append("C\t").append(c.info.name).append(c.compileOnly ? "\toptional" : "").append('\n');
             for (ApiField f : c.fields) {
                 String runtime = mappings.field(f.declaredIn.name, f.info.name);
@@ -103,6 +106,9 @@ final class MetadataGenerator {
         String mappingText = mappingLines.isEmpty() ? "" : String.join("\n", mappingLines) + "\n";
         fingerprint = sha256(api + "\n--\n" + mappingText);
 
+        if (names == null) {
+            return;
+        }
         out.write("metadata/classes.json", Json.lines(classJson));
         out.write("metadata/methods.json", Json.lines(methodJson));
         out.write("metadata/mappings.json", Json.lines(mappingJson));
@@ -131,7 +137,7 @@ final class MetadataGenerator {
             json.put("compileOnly", true);
         }
         json.put("java", sourceName(c.info));
-        json.put("typeParameters", hasGenericOuter(c.info) ? 0 : c.info.generics.typeParameters.size());
+        json.put("typeParameters", typeArguments(c.info));
         json.put("cpp", name.qualified().substring(2));
         json.put("header", "nativebridge/" + name.header);
         List<Object> fields = new ArrayList<>();
@@ -151,9 +157,14 @@ final class MetadataGenerator {
     }
 
     /** "java.util.Map.Entry". */
-    private String sourceName(ClassInfo c) {
+    String sourceName(ClassInfo c) {
         ClassInfo outer = database.get(c.outerName);
         return outer == null ? c.displayName() : sourceName(outer) + "." + c.simpleName;
+    }
+
+    /** How many type arguments Java source can give this class. */
+    int typeArguments(ClassInfo c) {
+        return hasGenericOuter(c) ? 0 : c.generics.typeParameters.size();
     }
 
     /** Java has no way to name Outer.Inner&lt;X&gt; without the arguments of Outer; such a class is used raw. */

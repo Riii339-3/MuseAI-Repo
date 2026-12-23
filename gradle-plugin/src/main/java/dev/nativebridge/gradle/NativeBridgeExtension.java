@@ -19,6 +19,7 @@ public abstract class NativeBridgeExtension {
     private final NativeApi nativeApi;
     private final Jenny jenny;
     private final CMake cmake;
+    private final Rust rust;
 
     @Inject
     public NativeBridgeExtension(ObjectFactory objects) {
@@ -28,6 +29,7 @@ public abstract class NativeBridgeExtension {
         nativeApi = objects.newInstance(NativeApi.class);
         jenny = objects.newInstance(Jenny.class);
         cmake = objects.newInstance(CMake.class);
+        rust = objects.newInstance(Rust.class);
     }
 
     /** First argument after the anchor class in {@code NativeBridge.load}. Default: the project name. */
@@ -97,6 +99,14 @@ public abstract class NativeBridgeExtension {
 
     public void cmake(Action<? super CMake> action) {
         action.execute(cmake);
+    }
+
+    public Rust getRust() {
+        return rust;
+    }
+
+    public void rust(Action<? super Rust> action) {
+        action.execute(rust);
     }
 
     public abstract static class Scan {
@@ -264,5 +274,48 @@ public abstract class NativeBridgeExtension {
 
         /** Extra arguments of the configure step. */
         public abstract ListProperty<String> getArguments();
+    }
+
+    /** A crate that uses Java classes and offers functions to Java. Built with Cargo and packaged. */
+    public abstract static class Rust {
+        public abstract Property<Boolean> getEnabled();
+
+        /** Folder with Cargo.toml. Default: src/main/rust. */
+        public abstract DirectoryProperty getCrateDirectory();
+
+        /** Package that becomes the library, if the Cargo workspace has more than one. */
+        public abstract Property<String> getPackageName();
+
+        /**
+         * Name in {@code NativeBridge.loader(...).library(name)}. Default: the id, so that {@code NativeBridge.load}
+         * finds it; with a C++ library built by the cmake block the id followed by "_rust".
+         */
+        public abstract Property<String> getLibraryName();
+
+        /** Cargo profile. Default: release. */
+        public abstract Property<String> getProfile();
+
+        public abstract ListProperty<String> getFeatures();
+
+        public abstract Property<Boolean> getDefaultFeatures();
+
+        /** Target triples to build and package. Default: that of this machine. Others need their target and linker installed. */
+        public abstract ListProperty<String> getTargets();
+
+        /** Extra arguments of {@code cargo build}. */
+        public abstract ListProperty<String> getArguments();
+
+        /** Environment of Cargo, for example the linker of another target. */
+        public abstract MapProperty<String, String> getEnvironment();
+
+        /** Path of cargo. Default: searched on the PATH and in the folder of rustup. */
+        public abstract Property<String> getCargo();
+
+        /** Java package to Rust module. Default: the namespaces of the cpp block. */
+        public abstract MapProperty<String, String> getModules();
+
+        public void module(String javaPackage, String rustModule) {
+            getModules().put(javaPackage, rustModule);
+        }
     }
 }

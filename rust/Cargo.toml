@@ -1,0 +1,5 @@
+# Only for testing the crates in this repository. Projects get them from the generator.
+[workspace]
+members = ["nativebridge", "nativebridge-macros", "nativebridge-syntax"]
+exclude = ["nativebridge-scan"]
+resolver = "2"

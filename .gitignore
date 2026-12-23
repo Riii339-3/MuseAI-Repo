@@ -6,3 +6,6 @@ cmake-build-*/
 .idea/
 *.iml
 .vscode/
+target/
+# Not fixed for the tests and examples in here. Projects should commit theirs.
+Cargo.lock

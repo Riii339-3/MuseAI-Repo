@@ -1,5 +1,6 @@
 package dev.nativebridge.gradle;
 
+import dev.nativebridge.generator.GeneratorConfig;
 import org.gradle.api.Action;
 import org.gradle.api.Plugin;
 import org.gradle.api.Project;
@@ -64,6 +65,9 @@ public class NativeBridgePlugin implements Plugin<Project> {
             task.dependsOn(local);
             task.getMaxHeapSize().set(extension.getMaxHeapSize());
             configure(project, extension, main, task.getSettings());
+            task.getSettings().getLanguage().set(GeneratorConfig.Language.CPP);
+            task.getSettings().getNamespaces().set(extension.getCpp().getNamespaces());
+            task.getSettings().getJenny().set(extension.getJenny().getEnabled());
             task.getSettings().getOutputDirectory().set(generated);
         });
 
@@ -72,11 +76,12 @@ public class NativeBridgePlugin implements Plugin<Project> {
         registerJenny(project, extension, main, generated, generate);
         TaskProvider<GenerateNativeRegistration> registration = registerNativeApi(project, extension, main, generated, generate);
         registerCMake(project, extension, main, registration);
+        TaskProvider<?> rust = RustTasks.register(project, extension, main);
 
         TaskProvider<Task> all = project.getTasks().register("generateNativeBridge", task -> {
             task.setGroup(GROUP);
-            task.setDescription("Generates everything: the C++ API for Java classes and the Java API for C++ classes.");
-            task.dependsOn(generate, registration);
+            task.setDescription("Generates everything: the C++ and Rust API for Java classes and the Java API for C++ and Rust types.");
+            task.dependsOn(generate, registration, extension.getRust().getEnabled().map(on -> on ? List.of(rust) : List.of()));
         });
         HostBuild.runOnIdeSync(project, all);
     }
@@ -110,9 +115,17 @@ public class NativeBridgePlugin implements Plugin<Project> {
         extension.getCmake().getSourceDirectory().convention(project.getLayout().getProjectDirectory());
         extension.getCmake().getBuildType().convention("Release");
         extension.getCmake().getExecutable().convention("cmake");
+
+        NativeBridgeExtension.Rust rust = extension.getRust();
+        rust.getEnabled().convention(false);
+        rust.getCrateDirectory().convention(project.getLayout().getProjectDirectory().dir("src/main/rust"));
+        rust.getLibraryName().convention(project.provider(() -> extension.getId().get() + (extension.getCmake().getEnabled().get() ? "_rust" : "")));
+        rust.getProfile().convention("release");
+        rust.getDefaultFeatures().convention(true);
+        rust.getModules().convention(extension.getCpp().getNamespaces());
     }
 
-    private static void configure(Project project, NativeBridgeExtension e, SourceSet main, GenerateNativeBindings.Settings s) {
+    static void configure(Project project, NativeBridgeExtension e, SourceSet main, GenerateNativeBindings.Settings s) {
         NativeBridgeExtension.Scan scan = e.getScan();
         Configuration compile = project.getConfigurations().getByName(main.getCompileClasspathConfigurationName());
         Configuration runtime = project.getConfigurations().getByName(main.getRuntimeClasspathConfigurationName());
@@ -140,10 +153,8 @@ public class NativeBridgePlugin implements Plugin<Project> {
         s.getExcludedMethods().set(e.getExclude().getMembers().getMethods());
         s.getExcludedFields().set(e.getExclude().getMembers().getFields());
         s.getExcludedJars().set(e.getExclude().getJars());
-        s.getNamespaces().set(e.getCpp().getNamespaces());
         s.getIncludeDepth().set(e.getCpp().getIncludeDepth());
         s.getMaxIncludes().set(e.getCpp().getMaxIncludes());
-        s.getJenny().set(e.getJenny().getEnabled());
         s.getJennyChunkSize().set(e.getJenny().getChunkSize());
     }
 
@@ -180,7 +191,7 @@ public class NativeBridgePlugin implements Plugin<Project> {
 
     private static void addBootstrap(Project project) {
         String version = NativeBridgePlugin.class.getPackage().getImplementationVersion();
-        String notation = "dev.nativebridge:bootstrap:" + (version == null ? "0.3.0" : version);
+        String notation = "dev.nativebridge:bootstrap:" + (version == null ? "0.4.0" : version);
         project.getDependencies().add(JavaPlugin.IMPLEMENTATION_CONFIGURATION_NAME, notation);
         // Jar-in-Jar lets several mods share one copy, NeoForge keeps the newest.
         project.getPluginManager().withPlugin(HostBuild.MOD_DEV_GRADLE, p -> project.getDependencies().add("jarJar", notation));

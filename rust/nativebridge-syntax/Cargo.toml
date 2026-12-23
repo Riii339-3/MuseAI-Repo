@@ -1,0 +1,15 @@
+[package]
+name = "nativebridge-syntax"
+version = "0.4.0"
+edition = "2021"
+rust-version = "1.82"
+description = "What the NativeBridge attributes mean, shared by the macros and the build"
+publish = false
+
+[lib]
+doctest = false
+
+[dependencies]
+proc-macro2 = "1"
+quote = "1"
+syn = { version = "2", features = ["full"] }
