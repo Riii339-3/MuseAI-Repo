@@ -42,9 +42,10 @@ impl RustNatives {
         // Vec3 has both a field x and a method x().
         let position = player.position()?;
         Ok(position.field_x()? == position.x()?
-            // Nothing in the class file says whether this one can be null, so it is an Option.
-            && player.connection()?.is_some()
+            // Marked with @Nullable, so it is an Option. Minecraft says that the others are never null.
+            && player.fishing()?.is_none()
+            && player.connection()?.get_player()?.is_same(player)?
             && BlockPos::zero()?.get_x()? == 0
-            && !Blocks::stone()?.get_name()?.get_string()?.is_empty())
+            && Blocks::stone()?.get_name()?.get_string()? != "")
     }
 }

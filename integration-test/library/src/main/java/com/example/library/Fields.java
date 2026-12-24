@@ -86,6 +86,8 @@ public class Fields extends FieldsBase<String> {
 
     /** Fails to initialise. */
     public static class Failing {
+        /** The quotes keep Jenny away from this class: it would initialise it together with all others. */
+        public static final String NOTE = "\"";
         public static int number = Integer.parseInt("not a number");
     }
 }
