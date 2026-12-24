@@ -1,0 +1,5 @@
+{
+  "outcome": "error",
+  "reason_class": "connector_length_invalid",
+  "public_message": "破損または非対応の BEE です。"
+}

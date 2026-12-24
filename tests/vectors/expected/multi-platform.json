@@ -1,0 +1,18 @@
+{
+  "outcome": "ok",
+  "platform": "Minecraft",
+  "selected_platform": "Minecraft",
+  "unique_version": "v-multi",
+  "section_count": 3,
+  "payload_utf8": "MC-AVATAR-BYTES",
+  "fallback_probe": {
+    "platform": "PlayStation9",
+    "selected_platform": "Generic",
+    "payload_utf8": "GLB-BYTES"
+  },
+  "miss_probe": {
+    "platform": "WebGL2",
+    "selected_platform": "Generic"
+  },
+  "section_lengths": "sequential-from-connector-end"
+}

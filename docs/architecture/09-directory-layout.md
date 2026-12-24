@@ -45,7 +45,7 @@ MuseAI-Repo/
 │   │   ├── settings.gradle.kts
 │   │   ├── build.gradle.kts
 │   │   └── versions/1.20.1-forge/
-│   └── tree-main/                         # Tree B: 7 ノード（Stonecutter）
+│   └── tree-main/                         # Tree B: 6 ノード（Stonecutter）
 │       ├── settings.gradle.kts
 │       ├── stonecutter.gradle.kts
 │       ├── build.gradle.kts
@@ -68,8 +68,8 @@ MuseAI-Repo/
 │           ├── 1.21.1-neoforge/
 │           ├── 26.1.2-fabric/
 │           ├── 26.1.2-neoforge/
-│           ├── 26.4.1-fabric/
-│           └── 26.4.1-neoforge/
+│           └── 26.4.1-fabric/
+│               # 26.4.1-neoforge は D-07 により実装しない（将来の実装想定）
 │
 ├── tests/
 │   ├── vectors/                           # ★BEE テストベクタ（§5）
@@ -95,7 +95,7 @@ MuseAI-Repo/
 
 | 判断 | 理由 |
 |---|---|
-| `core` を独立 Gradle ビルドに | 8 環境で同一バイナリを共有するため（`03-stonecutter.md` §3.3） |
+| `core` を独立 Gradle ビルドに | 7 環境で同一バイナリを共有するため（`03-stonecutter.md` §3.3） |
 | `mc` を `tree-legacy` / `tree-main` に分割 | ForgeGradle と Loom/ModDev の同居回避（`03-stonecutter.md` §3.1） |
 | `native` を独立ワークスペースに | Cargo の依存管理とクロスコンパイルを Gradle から分離 |
 | `docs` を最上位に | Phase 0 の成果物が実装より先に存在することを示す |

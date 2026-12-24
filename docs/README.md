@@ -2,9 +2,9 @@
 
 `basismc` / `io.github.riiimc.basismc` — BasisVR のアバター基盤を Minecraft へ移植するプロジェクト。
 
-**現在のフェーズ: Phase 0（調査・設計）— 実装コードは意図的に含まない。**
-仕様書 §17.4「現時点では調査・設計フェーズを優先する。未解決事項を勝手に決定して実装へ進まないこと」に従い、
-本リポジトリには調査結果と設計案のみを置いている。
+**現在のフェーズ: Phase 0 完了 → Phase 1（開発基盤）着手可能。**
+設計判断 D-01〜D-09 は 2026-12-24 にすべて承認された（D-07・D-08 は利用者による修正・条件付き）。
+実装は Phase 1 から段階的に追加する。
 
 ---
 
@@ -62,11 +62,12 @@
 | 12 | [`architecture/09-directory-layout.md`](architecture/09-directory-layout.md) | ディレクトリ構成案 |
 | 13 | [`roadmap/01-phases.md`](roadmap/01-phases.md) | 実装フェーズと完了条件 |
 
-### 決定事項
+### 決定事項・方針
 
 | 資料 | 内容 |
 |---|---|
-| [`decisions/README.md`](decisions/README.md) | **要承認の設計判断 D-01〜D-09**（回答待ち） |
+| [`decisions/README.md`](decisions/README.md) | **設計判断 D-01〜D-09（承認済み）** と修正・条件の記録 |
+| [`policy/basis-fidelity.md`](policy/basis-fidelity.md) | **BasisVR 忠実性ポリシー**（逸脱の手続き・証跡レベル・逸脱レジスタ） |
 
 ---
 
@@ -75,13 +76,24 @@
 1. **BEE はバイト単位で完全に理解できた。** AES-256-CBC/PKCS7、PBKDF2-HMAC-SHA1 10,000 回、
    `salt(16)||IV(16)||ciphertext`、Int64 LE ヘッダ + 順次 Section。Rust/C++ での相互実装が可能。
 2. **Minecraft 向け Section は「追加」で解決できる。** 未知の `Platform` は Basis 側で読み飛ばされるため、
-   `Platform: "Minecraft"` を足しても BasisVR との後方互換は壊れない。
+   `Platform: "Minecraft"` を足しても BasisVR との後方互換は壊れない。→ D-01 承認
 3. **Unity 依存の 2 点（AssetBundle ロード、CRC 検証）が移植の最大の断層。** ここは自前実装が必要。
-4. **Minecraft 26.2 で Vulkan レンダラが公式に入った。** これは Native Vulkan 構想にとって追い風である一方、
-   Iris が Vulkan 非対応であるため「Iris 互換」と「Vulkan 描画」は正面から衝突する。→ D-04
-5. **VR 表示（HMD への左右眼描画）は Minecraft 側の描画パイプラインを乗っ取る必要があり、最大のスコープリスク。**
-   → D-06 でスコープを確定する必要がある。
-6. **1.20.1 Forge は Iris 非対応（Oculus/Embeddium 系）。** バージョン間で互換対象 Mod が異なるため、
-   「全バージョンで機能差を作らない」方針と衝突する箇所がある。→ D-08
+4. **Minecraft 26.2 で Vulkan レンダラが公式に入った。** Iris が Vulkan 非対応のため
+   「Iris 互換」と「Native Vulkan」は排他。→ **D-04 承認: Entity 描画方式を採用**
+5. **VR 表示（HMD への左右眼描画）は最大のスコープリスク。**
+   → **D-06 承認: VR-0 → VR-1 まで。自前ステレオ描画は対象外**
+6. **1.20.1 Forge は Iris 非対応（Oculus/Embeddium 系）。**
+   → **D-08 承認: 適用範囲は「ユーザー側 + BasisMC 独自 API」。制約による差分のみ許容**
+
+### 承認された対象環境（7 ノード）
+
+```
+1.20.1-forge, 1.20.1-fabric,
+1.21.1-fabric, 1.21.1-neoforge,
+26.1.2-fabric, 26.1.2-neoforge,
+26.4.1-fabric
+```
+
+**26.4.1 NeoForge は実装しない**（D-07。将来の実装想定。26.3 へのフォールバックもしない）。
 
 詳細は各資料と [`decisions/README.md`](decisions/README.md) を参照。

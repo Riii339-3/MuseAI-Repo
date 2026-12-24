@@ -48,7 +48,7 @@ Loom 1.19（26.4 系推奨）が 1.20.1 を扱えるかは未確認 `[U]`。
     ├── tree-legacy/          # Tree A: 1.20.1 Forge のみ
     │   ├── settings.gradle.kts
     │   └── versions/1.20.1-forge/
-    └── tree-main/            # Tree B: 残り 7 ノード
+    └── tree-main/            # Tree B: 残り 6 ノード（計 7）
         ├── settings.gradle.kts
         ├── stonecutter.gradle.kts
         ├── src/               # ★共通ソース（Stonecutter のアクティブツリー）
@@ -58,8 +58,8 @@ Loom 1.19（26.4 系推奨）が 1.20.1 を扱えるかは未確認 `[U]`。
             ├── 1.21.1-neoforge/
             ├── 26.1.2-fabric/
             ├── 26.1.2-neoforge/
-            ├── 26.4.1-fabric/
-            └── 26.4.1-neoforge/
+            └── 26.4.1-fabric/
+            # 26.4.1-neoforge は D-07 により実装しない（将来の実装想定）
 ```
 
 ### 3.1 なぜ 1.20.1 Forge を分離するか
@@ -69,7 +69,7 @@ Loom 1.19（26.4 系推奨）が 1.20.1 を扱えるかは未確認 `[U]`。
 - Java 17 で最も古く、Mixin のバージョンも異なる
 - 1 ノードしかないため、Stonecutter で管理する利点が小さい（**単独ビルドで十分**）
 
-### 3.2 なぜ Tree B に 7 ノードをまとめるか
+### 3.2 なぜ Tree B に 6 ノードをまとめるか
 
 - Loom / ModDevGradle は**ノード単位で適用**できるため共存可能 `[V]`
 - 1.20.1 Fabric と 26.4.1 Fabric を同じ Loom で扱えるかが唯一のリスク `[U]`
@@ -82,7 +82,7 @@ Loom 1.19（26.4 系推奨）が 1.20.1 を扱えるかは未確認 `[U]`。
 
 - Minecraft 非依存のロジック（BEE モデル、プロトコル定義、設定、Adapter インターフェース、
   ライセンスメタのデータクラス）を **`:core` に隔離**する
-- `:core` は **Java 17 バイトコード** で 1 回だけビルドし、8 環境すべてが同じ jar を参照する
+- `:core` は **Java 17 バイトコード** で 1 回だけビルドし、7 環境すべてが同じ jar を参照する
   - Java 21/25 の言語機能は `:core` では使えない（トレードオフとして明示的に受容）
   - これは仕様書 §4.4「可能な限り単一の実装を全環境で利用する」の最も強い形
 - 各ノードは `:core` の jar を `implementation(files(...))` または composite build で参照
@@ -143,7 +143,7 @@ import net.minecraft.resources.Identifier;
 | 「アクティブバージョン」以外のソースは編集しづらい | コミット前に `Reset active project` を実行（公開テンプレートの推奨手順） |
 | バージョン分岐が増えると可読性が落ちる | **分岐は Adapter 内に限定**。`render/` 以外で `//? if` を書いたらレビューで理由を確認 |
 | リソース（`assets/`）の差 | `filters` で対象を絞る。生成は Gradle タスクで行う |
-| 8 ノードのビルド時間 | CI で**ノード並列ビルド**。キャッシュ（`gradle/actions/setup-gradle`）を必須にする |
+| 7 ノードのビルド時間 | CI で**ノード並列ビルド**。キャッシュ（`gradle/actions/setup-gradle`）を必須にする |
 | 依存の解決（26.x は Modrinth/Maven の供給が薄い） | ノードごとに `gradle.properties` でバージョンを固定 |
 
 ---
@@ -175,17 +175,41 @@ stonecutter parameters {
 | 1.20.1-forge | `basismc-1.20.1-forge.jar` | ForgeGradle |
 | 1.20.1-fabric | `basismc-1.20.1-fabric.jar` | remap 済み |
 | 1.21.1-fabric / neoforge | 〃 | remap 済み |
-| 26.1.2 / 26.4.1 | 〃 | **remap なし** |
+| 26.1.2-fabric / neoforge | 〃 | **remap なし** |
+| 26.4.1-fabric | `basismc-26.4.1-fabric.jar` | **remap なし** |
+| ~~26.4.1-neoforge~~ | — | **D-07 により実装しない**（将来の実装想定） |
 
 - すべての jar に**同一のネイティブライブラリ**（`native/` の成果物）を同梱
 - jar 内の `basismc-native.version` と Rust 側 `ABI_VERSION` を一致させる（`02-java-native-bridge.md` §8）
 
 ---
 
-## 8. 決定が必要な点
+## 8. 決定事項（承認済み 2026-12-24）
 
-**D-07**: 本構成（Tree A = 1.20.1 Forge 分離 / Tree B = 7 ノード / `core` 分離）の承認。
-併せて 26.4.1 NeoForge ベータの扱い（`phase0/04-minecraft-platforms.md` §6）。
+**D-07 承認**: 本構成（Tree A = 1.20.1 Forge 分離 / Tree B = 6 ノード / `core` 分離）。
+
+ただし**利用者による修正**が入った。
+
+> 26.4.1 NeoForge を将来の実装想定とし今回は実装しない。26.3 へのフォールバックも行わない。
+
+**結果**:
+
+| 項目 | 決定 |
+|---|---|
+| 実装ノード数 | **7**（Tree A: 1 + Tree B: 6） |
+| 26.4.1 Fabric | ✅ 実装する |
+| 26.4.1 NeoForge | 🕒 実装しない（将来の実装想定として文書化のみ） |
+| 26.3（全ローダー） | ❌ 対象外。**フォールバックしない** |
+
+**将来 26.4.1 NeoForge を追加するときの作業**（記録）:
+
+1. Tree B に `26.4.1-neoforge` ノードを追加（ModDevGradle の 26.4 系）
+2. 26.4.1 NeoForge がベータを脱したかを再評価（`26.4.1.5-beta` 時点）
+3. 機能マトリクス（`04-commonization.md` §5.2）に列を追加し、全項目を検証
+4. **既存 7 ノードに影響が出ないこと**を CI で確認
+
+> この構造は「ノードを 1 つ足すだけ」で済むように設計してある（`core` 分離と Adapter 化の効果）。
+> 逆に言えば、**今 26.4.1 NeoForge を作らない判断が、他の 7 ノードの安定性を守っている。**
 
 ## 9. 未解決
 

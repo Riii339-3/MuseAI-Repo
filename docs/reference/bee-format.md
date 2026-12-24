@@ -56,6 +56,14 @@ section[i].end  = section[i].start + section[i].length - 1
 → **BasisMC のキャッシュ設計では両形式を区別する必要がある。** キャッシュから読むときに 8 バイトヘッダを
 仮定すると壊れる。
 
+**さらに重要な性質（テストベクタ作成時に発見）**: キャッシュには**選択された 1 つの Section しか入っていない**が、
+Connector には**全プラットフォームの Section が列挙されたまま**である。したがって
+**キャッシュ単体では「どの Section が入っているか自己記述できない」。**
+Basis はこの情報を `.BME` メタの `DownloadedPlatform` とファイル名（`GetBeeCacheFilePath(..., cachePlatform)`）に
+持たせている。
+→ BasisMC も**キャッシュキーにプラットフォームを含める**こと。
+`tests/vectors/README.md` に検証手順を記載。
+
 ### 1.2 サイズ上限（実装時に同じ防御を入れる）
 
 `[SRC] BasisBeeConstants.cs` [V]

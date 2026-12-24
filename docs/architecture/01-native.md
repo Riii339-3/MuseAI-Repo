@@ -165,9 +165,9 @@ void    bmc_openvr_shutdown(void);
 
 ---
 
-## 8. 決定が必要な点
+## 8. 決定事項（承認済み）
 
-- **D-03**: Rust 主言語 + C++ 限定アダプタで良いか
-- **D-05**: VR Runtime 連携を Native 側に置くか（Java/LWJGL 側か）
-- **D-04**: 描画を Native Vulkan に置くか、Minecraft の描画パイプラインに載せるか
-  （`bmc-gpu` の存在可否がここで決まる）
+- **D-03 承認**: Rust 主言語 + C++ 限定アダプタ。
+- **D-05 承認**: VR Runtime 連携は Native 側。
+- **D-04 承認**: 描画は Minecraft の Entity パイプラインに載せる。
+  → **`bmc-gpu` crate は作らない**（将来の再検討対象として記録）。`04-rendering.md` 参照。

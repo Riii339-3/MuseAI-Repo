@@ -1,0 +1,6 @@
+{
+  "outcome": "error",
+  "stage": "parse",
+  "reason_class": "decrypt_failed",
+  "public_message": "破損または非対応の BEE です。"
+}

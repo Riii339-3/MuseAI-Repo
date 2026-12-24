@@ -10,22 +10,22 @@
 |---|---|---|---|
 | U-01 | BEE Loader | [V] 判明 | 設計確定済み |
 | U-02 | BEE Memory | [P] 部分判明 | Phase 3 までに確定 |
-| U-03 | BEE Extension | [P] 方式は判明、形式は要決定 | **D-01 要承認** |
+| U-03 | BEE Extension | [P] 方式決定済み | ✅ D-01 承認 |
 | U-04 | BEE Crypto | [V] 判明（実物未検証） | テストベクタ作成が前提 |
-| U-05 | BEE Tooling | [P] 方式のみ判明 | **D-02 要承認** |
+| U-05 | BEE Tooling | [P] 方式決定済み | ✅ D-02 承認 |
 | U-06 | Networking | [P] 暗号は判明、パケット未精読 | Phase 5 |
 | U-07 | Relay | [U] 未確認 | Phase 5 |
 | U-08 | Native Networking | [P] 方針確定 | D-03 |
 | U-09 | VDXR | [U] 未確認 | 実機検証が必要 |
 | U-10 | VMC | [P] プロトコル存在確認 | Phase 2 |
 | U-11 | Quest 3 表情 | [U] 未確認 | 実機検証が必要 |
-| U-12 | Vulkan/GL 共有 | [P] MC 26.2 の Vulkan が前提を変えた | **D-04 要承認** |
+| U-12 | Vulkan/GL 共有 | [P] MC 26.2 の Vulkan が前提を変えた | ✅ D-04 承認（Entity 描画方式） |
 | U-13 | Iris 統合 | [P] 方式の比較は可能 | **D-04 と同時** |
 | U-14 | Super Resolution | [U] 未確認 | Phase 4 |
 | U-15 | Oculus(1.20.1 Forge) | [P] 非対応の事実は判明 | D-08 |
 | U-16 | VR API | [P] 構成方針は確定 | D-05 |
 | U-17 | Physics/IK | [U] 移植対象が未特定 | Phase 2 前に必須 |
-| U-18 | Stonecutter | [P] 構成案は作成 | **D-07 要承認** |
+| U-18 | Stonecutter | [P] 構成確定（7 ノード） | ✅ D-07 承認 |
 | U-19 | Native Build | [P] 方針確定 | D-03 |
 | U-20 | Security | [P] 方針作成済み | 継続課題 |
 
@@ -98,6 +98,9 @@
   - 鍵グラント形式 `\u0001basis-keys-v1:` + `u16 count || count×(salt16,key32)`
 - **推測・未確認事項** [U]: **実 BEE ファイルでの検証が未実施**。Basis 側の実装と本理解が一致するかは、テストベクタでしか保証できない
 - **実装への影響**: 復号器の正しさがプロジェクト全体の前提
+- **進捗（2026-12-24）**: テストベクタを生成済み（`tests/vectors/`、11 種、64 チェック）。
+  `tools/bee-ref/` にリファレンス実装を置いた。**ただし自作ベクタであり証跡レベルは E2**。
+  Basis 生成の実物 BEE での検証（E3/E4）は未達。
 - **推奨案**: Phase 1 の最初に「テストベクタ生成」を行う。
   1. Basis SDK（Unity）で小さな BEE を 1 つ生成できる環境を用意できるか確認
   2. 難しければ、本仕様に従って**自前で BEE を書き、自前で読む**相互検証に留め、その旨を明記する

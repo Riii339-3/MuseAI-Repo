@@ -1,0 +1,8 @@
+{
+  "outcome": "error",
+  "stage": "section_decrypt",
+  "platform": "Minecraft",
+  "reason_class": "decrypt_failed",
+  "public_message": "破損または非対応の BEE です。",
+  "note": "Connector は正常。Section 復号時に初めて検出される"
+}
