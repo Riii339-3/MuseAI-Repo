@@ -1,0 +1,32 @@
+# --- Native (Rust) ---
+native/target/
+target/
+**/*.rs.bk
+
+# --- Gradle / Stonecutter ---
+.gradle/
+build/
+mc/*/versions/*/build/
+mc/*/.gradle/
+out/
+*.class
+
+# --- Minecraft 開発実行ディレクトリ ---
+run/
+logs/
+crash-reports/
+
+# --- IDE ---
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+
+# --- OS ---
+.DS_Store
+Thumbs.db
+
+# --- 例外: テストベクタは必ずコミットする ---
+!tests/vectors/**/*.bee

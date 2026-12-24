@@ -1,0 +1,176 @@
+# Java / Native 連携設計（提出物 5）
+
+仕様書 §3.3 への回答。
+
+---
+
+## 1. 方式の選定：JNI を唯一の境界とする
+
+| 方式 | 1.20.1 (Java 17) | 1.21.1 (Java 21) | 26.x (Java 25) | 判定 |
+|---|---|---|---|---|
+| **JNI** | ○ | ○ | ○ | **採用** |
+| Panama / FFM (JEP 454, Java 22 で正式) | ✗（17 では preview のみ） | ✗（21 は preview） | ○ | 併用は保守コスト過大 |
+| JNA | ○ | ○ | ○ | 遅い。高頻度処理に不適 |
+| gRPC / ソケット IPC | ○ | ○ | ○ | レイテンシ・プロセス管理が過剰 |
+
+**結論: JNI のみ。** 対象に Java 17 が含まれる以上、Panama を共通経路にできない
+（`--enable-preview` を要求する Mod は配布できない）。
+Panama は将来の最適化として記録だけ残す。
+
+---
+
+## 2. 設計原則
+
+1. **JNI を高頻度で往復させない。** 1 フレームあたりの JNI 呼び出しは**上限を設ける**（目標: 10 回未満）
+2. **秘密情報を Java 側に置かない**（`phase0/03-security-licensing.md` §5）
+3. **所有権を境界で移さない。** ハンドル ID で参照する
+4. **エラーは例外にせず戻り値で返す**（JNI 境界で C++/Rust 例外を跨がせない）
+5. **ABI バージョンを明示**し、jar とネイティブの不一致を検出する
+
+---
+
+## 3. ハンドル方式
+
+```java
+public final class NativeHandle implements AutoCloseable {
+    private final long id;        // 0 = invalid
+    private final long typeTag;
+    // close() → nativeRelease(id)
+}
+```
+
+- Native 側は `Slab<Entry>` で ID → リソースを管理
+- **世代番号を含む ID**（`(generation << 32) | index`）にして、解放済み ID の誤用を検出する
+- `AutoCloseable` を徹底し、`Cleaner` を保険として併用
+
+| ハンドル種別 | 例 |
+|---|---|
+| `SecretHandle` | パスワード／鍵グラント（中身は Java から見えない） |
+| `BeeHandle` | 取得済み BEE（Connector + Section） |
+| `AvatarHandle` | ロード済みアバター（GPU/CPU リソース） |
+| `NetHandle` | 接続 |
+| `VrSessionHandle` | VR セッション |
+
+---
+
+## 4. 主要 API（案）
+
+```java
+public interface BasisNative {
+    int abiVersion();
+
+    // --- BEE ---
+    long secretCreate(char[] password);                 // 渡した配列は呼び出し側でゼロ埋め
+    void secretDestroy(long secret);
+    long beeFetch(long secret, String url, long options); // 非同期: 完了は Future/コールバック
+    int  beeStatus(long bee);                             // 0=進行中 1=完了 2=失敗
+    long beeConnectorJson(long bee);                      // JSON を1回だけ取り出す（メタ表示用）
+    void beeRelease(long bee);
+
+    // --- アバター ---
+    long avatarLoad(long bee, String sectionName);
+    long avatarUnload(long avatar);
+
+    // --- VR ---
+    long vrOpen(int backend);            // 0=auto 1=openxr 2=openvr 3=vmc
+    int  vrPoll(long session, float[] outPoses, float[] outExtra);  // 共有配列へ書き込み
+    void vrClose(long session);
+}
+```
+
+### 4.1 高頻度データ（VR トラッキング）の渡し方
+
+**毎フレーム JNI で配列を作らない。** 共有バッファ方式を採る。
+
+```
+[Java]  float[] poses = nativeAllocateTrackingBuffer(nDevices * STRIDE);
+        ループ:
+          int count = nativeVrPollInto(poses);   // Native が既存配列へ直接書き込む
+          // ↑ GetPrimitiveArrayCritical で 1 回だけ pin する
+```
+
+- `GetFloatArrayElements` / `SetFloatArrayElements` を**往復させない**（コピー 2 回を避ける）
+- `GetPrimitiveArrayCritical` のクリティカルセクション内では**他の JNI を呼ばない**
+- データ量: 24 デバイス × (pos 3 + quat 4 + flags) × 4B ≈ 800B/フレーム。これは十分小さい
+
+### 4.2 逆方向（Native → Java）
+
+- **コールバックは最小限**。原則「Java が状態をポーリングする」
+- 例外的に必要なもの（取得完了、切断）だけ `AttachCurrentThread` + `CallVoidMethod`
+- コールバックは**専用の単一スレッド**から発行し、順序を保証する
+
+---
+
+## 5. 非同期処理とエラー伝播
+
+```
+beeFetch()  → 即座に BeeHandle を返す（状態 = Running）
+             → Rust 側 tokio で HTTP + 復号 + 検証
+             → 完了時に状態を Completed/Failed へ遷移
+Java 側      → 毎 tick beeStatus() を確認（1 回の JNI）
+             → 失敗時は beeLastError() で構造化エラーを取得
+```
+
+エラー型（境界を越える形）:
+
+| コード | 意味 | 外部に見せる文言 |
+|---|---|---|
+| 0 | OK | — |
+| 1 | 引数不正 | 内部詳細 |
+| 2 | ネットワーク | ホスト・状況 |
+| 3 | フォーマット不正 | **「破損または非対応」のみ**（詳細を漏らさない） |
+| 4 | 復号失敗 | **同上（パディングオラクル対策）** |
+| 5 | 検証失敗（CRC/ハッシュ） | 「改ざんまたは破損」 |
+| 6 | サイズ上限超過 | 上限値 |
+| 7 | 未対応プラットフォーム | 利用可能な Platform 一覧 |
+| 8 | リソース不足 | — |
+
+> 3 と 4 を**外部から区別できない**ようにするのが要点（`phase0/03-security-licensing.md` §2.1）。
+
+---
+
+## 6. ライフサイクルとスレッド安全性
+
+| 事象 | 挙動 |
+|---|---|
+| Mod 初期化 | ネイティブライブラリを展開・ハッシュ検証・`System.load`・`bmc_init()` |
+| ワールド参加 | ネットワーク／VR セッション開始（任意） |
+| ワールド退出 | セッション停止。**アバターは保持**（キャッシュ） |
+| リソースリロード | 描画リソースのみ再生成。BEE キャッシュは維持 |
+| Mod 終了 | 全ハンドル強制解放 → `bmc_shutdown()` |
+
+- **Render thread から呼んでよい API** を明示する（`vrPollInto`, `drawPrepare` 等）
+- **Server thread から呼んでよい API**（`netSend` 等）を明示する
+- それ以外は「どのスレッドからでも安全（内部でロック）」だが、ブロックする可能性を文書化
+
+### 6.1 デッドロック回避
+
+- Native → Java コールバック中に、Java → Native を再入させない
+- コールバックは「キューに積んで専用スレッドで発行」する
+
+---
+
+## 7. パフォーマンス目標
+
+| 項目 | 目標 | 測定方法 |
+|---|---|---|
+| JNI 呼び出し回数（1 フレーム） | < 10 | カウンタをデバッグ HUD に表示 |
+| VR ポーズ取得 | < 0.1 ms | `vrPollInto` の所要時間を計測 |
+| BEE 復号（10 MB Section） | < 100 ms（4 コア） | ベンチマーク |
+| アバター 1 体あたり描画準備 | < 0.5 ms | プロファイラ |
+
+---
+
+## 8. ABI 互換性
+
+- `bmc_abi_version()` を起動時に照合。**メジャー一致を必須**とする
+- 構造体を境界に渡さない（すべて配列 + プリミティブ）
+- 列挙値は**明示的な数値**を固定し、並べ替えない
+
+---
+
+## 9. 未解決
+
+- `[A]` VR を Native に置くか（D-05）。Java 側（LWJGL openxr）に置く場合は本設計の §4 が変わる
+- `[U]` `GetPrimitiveArrayCritical` の利用が各 JVM（Temurin 17/21/25）で安全か（GC との相互作用）
+- `[U]` macOS でのネイティブ署名（jar 内 `.dylib` の notarization）
