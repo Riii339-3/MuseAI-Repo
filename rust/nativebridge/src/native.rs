@@ -1,6 +1,7 @@
 //! The side Java calls. Used by the code that the macros generate.
 
-use crate::error::{self, check, NativeError, NativeResult};
+use crate::character::JavaChar;
+use crate::error::{self, check, ErrorKind, NativeError, NativeResult};
 use crate::member::Class;
 use crate::object::{JavaObject, JavaType};
 use crate::string::JavaString;
@@ -70,7 +71,7 @@ pub unsafe fn boundary<R: JniValue>(env: *mut sys::JNIEnv, body: impl FnOnce() -
 /// By value: numbers, `String`, `Vec`, Java objects, and `Option` for everything that can be null.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` cannot be exchanged with Java",
-    note = "use numbers, bool, u16 for char, String, Vec, Option, JavaObject, JavaString, JavaArray or a generated class"
+    note = "use numbers, bool, JavaChar or u16 for char, String, Vec, Option, JavaObject, JavaString, JavaArray or a generated class"
 )]
 pub trait Convert: Sized {
     type Jni: JniValue;
@@ -124,6 +125,7 @@ numbers! {
     bool, sys::jboolean, "Z", |v| v != 0, u8::from;
     i8, i8, "B", |v| v, |v| v;
     u16, u16, "C", |v| v, |v| v;
+    JavaChar, u16, "C", JavaChar, u16::from;
     i16, i16, "S", |v| v, |v| v;
     i32, i32, "I", |v| v, |v| v;
     i64, i64, "J", |v| v, |v| v;
@@ -158,7 +160,7 @@ fn write_objects<T: Convert<Jni = sys::jobject>>(values: Vec<T>) -> NativeResult
     let class = registry::find_class(descriptor.strip_prefix('L').and_then(|d| d.strip_suffix(';')).unwrap_or(&descriptor))?;
     // SAFETY: a loaded class, new references, and elements of that class.
     unsafe {
-        let raw = jni_call!(env, NewObjectArray, i32::try_from(values.len())?, class, std::ptr::null_mut());
+        let raw = jni_call!(env, NewObjectArray, i32::try_from(values.len())?, class.as_raw(), std::ptr::null_mut());
         let array = JavaObject::adopt(error::non_null(env, raw)?, frame);
         for (i, value) in values.into_iter().enumerate() {
             let element = JavaObject::adopt(value.to_java()?, frame);
@@ -438,7 +440,7 @@ pub unsafe fn on_load(vm: *mut sys::JavaVM, classes: &[Registration], hook: Opti
         let context: JavaArray<JavaObject> =
             BOOTSTRAP.call_static(0, "handshake", "(Ljava/lang/String;)[Ljava/lang/Object;", &[(&fingerprint).into()])?;
         for loader in context.get(0)?.cast::<JavaArray<JavaObject>>()?.to_vec()? {
-            registry::add_loader(loader.as_raw())?;
+            registry::add_loader(&loader)?;
         }
         for line in context.get(1)?.cast::<JavaArray<JavaString>>()?.to_vec()? {
             registry::add_mapping(&line.to_rust()?)?;
@@ -464,14 +466,17 @@ fn register(class: &Registration) -> NativeResult<()> {
     for m in &methods {
         if !class.expected.iter().any(|(name, descriptor)| *name == m.name && *descriptor == m.descriptor) {
             let java: Vec<&str> = class.expected.iter().filter(|(name, _)| *name == m.name).map(|(_, d)| *d).collect();
-            return Err(NativeError::link(format!(
-                "{}.{} is {} in Rust, but {} in the generated Java class. Run generateNativeBridge again; if that does not \
+            return Err(NativeError::link(
+                ErrorKind::JniError,
+                format!(
+                    "{}.{} is {} in Rust, but {} in the generated Java class. Run generateNativeBridge again; if that does not \
                  help, write the types of this function without macros and aliases",
-                class.class,
-                m.name,
-                m.descriptor,
-                if java.is_empty() { "missing".into() } else { java.join(" or ") }
-            )));
+                    class.class,
+                    m.name,
+                    m.descriptor,
+                    if java.is_empty() { "missing".into() } else { java.join(" or ") }
+                ),
+            ));
         }
         names.push((crate::member::to_modified_utf8(m.name)?, crate::member::to_modified_utf8(&registry::runtime_descriptor(&m.descriptor))?));
     }
@@ -487,10 +492,10 @@ fn register(class: &Registration) -> NativeResult<()> {
     let target = registry::find_class(class.class)?;
     let env = vm::env()?;
     // SAFETY: the macros derive descriptor and function from the same types.
-    let status = unsafe { jni_call!(env, RegisterNatives, target, table.as_ptr(), table.len() as i32) };
+    let status = unsafe { jni_call!(env, RegisterNatives, target.as_raw(), table.as_ptr(), table.len() as i32) };
     check(env)?;
     if status != sys::JNI_OK {
-        return Err(NativeError::link(format!("RegisterNatives failed for {}", class.class)));
+        return Err(NativeError::link(ErrorKind::JniError, format!("RegisterNatives failed for {}", class.class)));
     }
     Ok(())
 }

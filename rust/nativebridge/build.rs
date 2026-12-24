@@ -133,6 +133,8 @@ impl<'a> Index<'a> {
             }
             open = module;
             let _ = writeln!(out, "pub use class_{i}::{};\nmod class_{i} {{", c.name);
+            // The index stays the same if only the content of a line changes, such as the type of a field.
+            println!("cargo:rerun-if-changed=src/generated/{}", c.file);
             let text = fs::read_to_string(Path::new("src/generated").join(c.file))?;
             let mut skip = HashSet::new();
             for m in c.members.iter().filter(|m| !words.contains(m.name)) {

@@ -20,6 +20,22 @@ impl RustMath {
         a.wrapping_add(b)
     }
 
+    /// Fields. Returns the number of failures so far.
+    #[native_static]
+    fn check_fields() -> NativeResult<i32> {
+        crate::checks::fields()
+    }
+
+    #[native_static]
+    fn next_char(value: JavaChar) -> JavaChar {
+        JavaChar(value.0 + 1)
+    }
+
+    #[native_static]
+    fn chars(value: Vec<JavaChar>) -> Vec<JavaChar> {
+        value.into_iter().rev().collect()
+    }
+
     #[native_static]
     fn flip(value: bool) -> bool {
         !value

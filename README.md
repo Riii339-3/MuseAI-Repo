@@ -206,7 +206,7 @@ NativeBridge.loader(ExampleMod.class, "examplemod").library("examplemod_rust").l
 
 | Rust | Java |
 |---|---|
-| `bool`、`u16`、`f32`、`f64` | `boolean`、`char`、`float`、`double` |
+| `bool`、`JavaChar` (`u16` も可)、`f32`、`f64` | `boolean`、`char`、`float`、`double` |
 | `i8` / `i16` / `i32` / `i64` | `byte` / `short` / `int` / `long` |
 | `&str`、`String`、`JavaString` | `String` |
 | `&[T]`、`Vec<T>` (コピー)、`JavaArray<T>` (参照) | `T[]` |
@@ -223,8 +223,9 @@ NativeBridge.loader(ExampleMod.class, "examplemod").library("examplemod_rust").l
 | `new BlockPos(1, 2, 3)` | `BlockPos::new(1, 2, 3)?` |
 | `getPlayerList()` | `get_player_list()?` |
 | 同名のメソッド | 引数が最も少ないものが元の名前。他は `offset_i32_i32_i32` のように引数の型が付く |
-| `static final` の定数値 / その他 | `BlockPos::MIN` / `BlockPos::zero()?` |
-| フィールド `x` | `get_x()?` / `set_x(v)?` |
+| フィールド `playerName` | `player_name()?` / `set_player_name(v)?` |
+| `static` フィールド | `Example::count()?` / `Example::set_count(v)?` |
+| `static final MAX_VALUE` | `Example::max_value()?`。定数値なら `Example::MAX_VALUE` も使える |
 | `@Nullable` の戻り値 | `Option<T>` |
 | `List<ServerPlayer>` | `java::util::List<ServerPlayer>` (`for` で回せる) |
 | 予約語 (`match` など) | `r#match` |
@@ -236,6 +237,29 @@ NativeBridge.loader(ExampleMod.class, "examplemod").library("examplemod_rust").l
 - **型変換:** `obj.cast::<T>()?`、`obj.instance_of::<T>()?`。`compileOnly` のクラスは `is_available::<T>()` で確認します。
 - **生成されていないメンバー:** `unsafe { obj.call::<f32>("getHealth", "()F", &[])? }`。`jni` クレートを直接使うには `with_jni` があります。
 
+### Rust からフィールドを使う
+
+```rust
+example.set_player_name("Steve")?;             // &str、String、Option<String>、JavaString
+let name: Option<String> = example.player_name()?;
+example.set_position(&position)?;              // 消すには None
+let scores = example.scores()?;                // Option<JavaArray<i32>>。Java の配列そのもの
+let copy: Vec<i32> = scores.unwrap().to_vec()?;    // ここで初めてコピーする
+let limit = Example::max_value()?;             // static
+```
+
+- **null:** null にならないと分かるフィールドは `T`、それ以外は `Option<T>` です。根拠にするのは `@NotNull` / `@Nullable` / `@NullMarked` などの注釈、`static final A = new A()` のような初期化、`Blocks` などの登録一覧です。分からない場合は `Option` にします。設定で上書きできます。注釈が誤っていて実際は null だった場合は、`ErrorKind::NullReference` のエラーになります。
+- **`final`:** 読み取り専用です。`set_` は生成しません。
+- **同名のメソッドがある場合:** メソッドが元の名前を使い、フィールドは `field_value()` / `set_field_value(v)` になります。setter も、`set_value` というメソッドがあれば `set_field_value` です。
+- **親クラスの隠れたフィールド:** 親クラス名を前に付けます。`Parent.value` は `child.parent_value()?` です。隠れていなければ `child.value()?` のまま使えます。
+- **名前の指定:** `rust { fieldName("com.example.Example#value", "raw_value") }`。IDE では Java の名前でも検索できます (`#[doc(alias)]`)。
+- **`char`:** Rust の `char` とは違い UTF-16 の 1 単位なので、`JavaChar(u16)` 型です。`to_char()` と `JavaChar::try_from('x')` で変換します。
+- **`volatile`:** JNI の通常の読み書きです。Java の `volatile` と同じ順序の保証はしません。
+- **公開範囲:** 既定では `public` だけです。`protected` などは `scan { members { ... } }` で有効にします。生成しないフィールドは `unsafe { obj.get_field::<i32>("hidden", "I")? }` で読めます。
+- **エラーの分類:** `error.kind()` が `ErrorKind::FieldNotFound`、`NullReference`、`JavaException` などを返します。
+
+**v0.4 からの移行:** `get_x()` は、その名前が空いている限り非推奨として残り、動作は変わりません。例外は `static final` のオブジェクトを読む `BlockPos::zero()` のような関数です。名前が同じなので、null でないと分からない場合だけ戻り値が `Option` に変わりました。
+
 ## 設定
 
 すべて省略可能です。既定では、すべての依存関係の公開 API を生成します。
@@ -245,7 +269,7 @@ nativeBridge {
     scan {
         mode = ScanMode.ALL_DEPENDENCIES   // REACHABLE: roots(...) から到達可能な型だけ / HYBRID: Jenny だけ絞る
         includeTransitive = true
-        members { includeProtected = false }
+        members { includeProtected = false; includeSynthetic = false }
     }
     exclude {
         packages("com.example.internal")
@@ -269,6 +293,9 @@ nativeBridge {
         targets.add("aarch64-unknown-linux-gnu")   // 既定はこのマシン。指定したものだけをビルドする
         environment.put("CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER", "aarch64-linux-gnu-gcc")
         module("com.simibubi.create", "create")    // 既定は cpp の namespace と同じ
+        fieldName("com.example.Example#value", "raw_value")   // フィールドの Rust での名前
+        nonNullFields("com.example.Example#name", "com.example.api.*#*")   // Option にしない
+        nullableFields("com.example.Example#cache")    // 注釈より優先して Option にする
     }
     mappingFile = file("named-to-runtime.tsrg")   // 実行時の名前が違う環境でだけ必要
     jenny { enabled = true }               // Jenny の生プロキシも生成する

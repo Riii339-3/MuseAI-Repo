@@ -29,5 +29,7 @@ nativeBridge {
     }
     rust {
         enabled.set(true)
+        fieldName("com.example.library.Fields#renamed", "raw_renamed")
+        nonNullFields("com.example.library.Fields#config*")
     }
 }

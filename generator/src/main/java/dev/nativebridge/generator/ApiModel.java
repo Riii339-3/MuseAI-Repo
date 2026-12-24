@@ -64,6 +64,11 @@ public final class ApiModel {
         public final List<GenericType> interfaces = new ArrayList<>();
         public final List<ApiMethod> methods = new ArrayList<>();
         public final List<ApiField> fields = new ArrayList<>();
+        /**
+         * Fields of superclasses that are not generated themselves, behind a field of the same name. Java reaches
+         * them with a cast. Only for Rust.
+         */
+        public final List<ApiField> hiddenFields = new ArrayList<>();
         public final List<ClassInfo> nested = new ArrayList<>();
         /** Not on the runtime classpath. */
         public boolean compileOnly;
@@ -273,8 +278,8 @@ public final class ApiModel {
             }
         }
         for (FieldInfo f : from.fields) {
-            if (exclusions.allowsField(from, f) && presentFields.add(f.name)) {
-                api.fields.add(new ApiField(f, from, type(f).substitute(scope)));
+            if (exclusions.allowsField(from, f)) {
+                (presentFields.add(f.name) ? api.fields : api.hiddenFields).add(new ApiField(f, from, type(f).substitute(scope)));
             }
         }
     }

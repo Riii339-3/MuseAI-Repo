@@ -67,7 +67,7 @@ final class JennySources {
         }
         if (!mappings.classOrSame(c.info.name).equals(c.info.name)
                 || c.info.methods.stream().anyMatch(m -> !model.runtimeMethodName(mappings, c.info, m).equals(m.name))
-                || c.info.fields.stream().anyMatch(f -> mappings.field(c.info.name, f.name) != null)) {
+                || c.info.fields.stream().anyMatch(f -> !f.isSynthetic() && mappings.field(c.info.name, f.name) != null)) {
             return "it is renamed at run time, which Jenny does not support";
         }
         String missing = missingType(c.info, database);
@@ -84,7 +84,7 @@ final class JennySources {
             }
         }
         for (ClassInfo.FieldInfo f : c.info.fields) {
-            if ((f.access & Opcodes.ACC_PUBLIC) != 0 && !isUsable(f.name)) {
+            if ((f.access & Opcodes.ACC_PUBLIC) != 0 && !f.isSynthetic() && !isUsable(f.name)) {
                 return unusable(f.name);
             }
         }
@@ -155,6 +155,9 @@ final class JennySources {
             addClass(signature.returnType, types);
         }
         for (ClassInfo.FieldInfo f : c.fields) {
+            if (f.isSynthetic()) {
+                continue;
+            }
             addClass(GenericType.parseType(f.descriptor), types);
         }
         for (String type : types) {

@@ -307,14 +307,17 @@ public class GeneratorTest {
         String a = rust("minecraft/A");
         for (String part : List.of(
                 "pub const MAX_SIZE: i32 = 3;",
-                "pub fn one() -> crate::NativeResult<crate::minecraft::A>",
+                "pub fn max_size() -> crate::NativeResult<i32>",
+                "pub fn one() -> crate::NativeResult<crate::rt::Option<crate::minecraft::A>>",
                 "pub fn new(arg0: i32) -> crate::NativeResult<Self>",
                 "pub fn send_message(&self, arg0: impl crate::Arg<crate::JavaString>) -> crate::NativeResult<()>",
                 "pub fn send_message_string_bool(&self, arg0: impl crate::Arg<crate::JavaString>, arg1: bool)",
                 "pub fn r#match(&self, arg0: i32)",
                 "pub fn find_it(&self) -> crate::NativeResult<crate::rt::Option<crate::minecraft::B>>",
                 "pub fn java_clone(&self)",
-                "pub fn get_b(&self)", "pub fn set_b(&self, value: impl crate::Arg<crate::minecraft::B>)",
+                "pub fn b(&self) -> crate::NativeResult<crate::rt::Option<crate::minecraft::B>>",
+                "pub fn get_b(&self) -> crate::NativeResult<crate::minecraft::B>",
+                "pub fn set_b(&self, value: impl crate::NullableArg<crate::minecraft::B>)",
                 "crate::Is<crate::minecraft::Base<")) {
             assertTrue(part + " not in " + a, a.contains(part));
         }
@@ -325,6 +328,152 @@ public class GeneratorTest {
         assertTrue(types, types.contains("minecraft::Base\tnet.minecraft.Base\tnet/minecraft/Base\t1\n"));
         assertTrue(Files.exists(out.resolve("nativebridge/Cargo.toml")) && Files.exists(out.resolve("nativebridge-macros/src/lib.rs")));
         assertFalse(generated("minecraft/A"));
+    }
+
+    private String rustOf(String... sources) throws IOException {
+        config.compileClasspath.clear();
+        config.compileClasspath.add(jar("a.jar", sources));
+        config.language = GeneratorConfig.Language.RUST;
+        run();
+        return rust("external/" + sources[0]);
+    }
+
+    private static void assertHas(String text, String... parts) {
+        for (String part : parts) {
+            assertTrue(part + " not in " + text, text.contains(part));
+        }
+    }
+
+    private static void assertHasNot(String text, String... parts) {
+        for (String part : parts) {
+            assertFalse(part + " in " + text, text.contains(part));
+        }
+    }
+
+    @Test
+    public void fieldsBecomeGettersAndSetters() throws IOException {
+        String a = rustOf("p/A", "package p; public class A { public int playerName; public char letter; public String text; public int[] ids; "
+                + "public final int id = Integer.parseInt(\"1\"); public static long count; public static final int START = Integer.parseInt(\"1\"); "
+                + "public boolean isRemoved; public int type; int packagePrivate; private int secret; protected int guarded; "
+                + "public class In { } }");
+        assertHas(a, "pub fn player_name(&self) -> crate::NativeResult<i32>", "pub fn set_player_name(&self, value: i32) -> crate::NativeResult<()>",
+                "#[doc(alias = \"playerName\")]",
+                "pub fn letter(&self) -> crate::NativeResult<crate::JavaChar>",
+                "pub fn text(&self) -> crate::NativeResult<crate::rt::Option<::std::string::String>>",
+                "pub fn set_text(&self, value: impl crate::NullableText)",
+                "pub fn ids(&self) -> crate::NativeResult<crate::rt::Option<crate::JavaArray<i32>>>",
+                "pub fn id(&self)", "pub fn count() -> crate::NativeResult<i64>", "pub fn set_count(value: i64)", "pub fn start()",
+                "pub fn is_removed(&self)", "pub fn set_is_removed(&self", "pub fn r#type(&self)", "pub fn set_type(&self");
+        assertHasNot(a, "set_id(", "set_start(", "package_private", "secret", "guarded");
+
+        config.protectedMembers = true;
+        assertHas(rustOf("p/A", "package p; public class A { protected int guarded; }"), "pub fn guarded(&self)", "pub fn set_guarded(&self");
+    }
+
+    @Test
+    public void compilerMadeFieldsAreOnlyThereOnRequest() throws IOException {
+        String[] source = {"p/A_In", "package p; public class A_In { public class X { public int size() { return A_In.this.hashCode(); } } }"};
+        config.packagePrivateMembers = true;
+        rustOf(source);
+        assertHasNot(rust("external/p/A_In_X"), "this$0");
+        config.syntheticFields = true;
+        rustOf(source);
+        String in = rust("external/p/A_In_X");
+        assertHas(in, "\"this$0\"", "-> crate::NativeResult<crate::external::p::A_In>");
+        assertHasNot(in, "Sets `this$0`");
+    }
+
+    @Test
+    public void methodsKeepTheirNameIfAFieldHasTheSame() throws IOException {
+        String a = rustOf("p/A", "package p; public class A { public int value; public int value() { return 1; } "
+                + "public int size; public void setSize(int s) {} public int maxValue; public static int MAX_VALUE; }");
+        assertHas(a, "C.call(self, ", "pub fn value(&self)", "pub fn field_value(&self) -> crate::NativeResult<i32>", "pub fn set_value(&self, value: i32)",
+                "pub fn set_size(&self, arg0: i32)", "pub fn set_field_size(&self, value: i32)");
+        // Two fields with the same name in Rust: one of them has to differ, whichever.
+        List<String> names = a.lines().filter(l -> l.contains("pub fn ") && l.contains("max_value") && !l.contains("get_") && !l.contains("set_"))
+                .map(l -> l.replaceAll(".*pub fn (\\w+).*", "$1")).collect(Collectors.toList());
+        assertEquals(names.toString(), 2, names.stream().distinct().count());
+        assertEquals(names.toString(), 2, names.size());
+    }
+
+    @Test
+    public void hiddenFieldsAreNamedAfterTheirClass() throws IOException {
+        String a = rustOf("p/Child", "package p; public class Child extends Parent { public int value; public static int count; }",
+                "p/Parent", "package p; public class Parent extends Root { public String value; public static int count; public int only; }",
+                "p/Root", "package p; class Root { public long value; public final long top = System.nanoTime(); }");
+        assertHas(a, "Class::new(\"p/Parent\")", "pub fn value(&self) -> crate::NativeResult<i32>",
+                "pub fn parent_value(&self) -> crate::NativeResult<crate::rt::Option<::std::string::String>>", "pub fn set_parent_value(&self",
+                "pub fn parent_count() -> crate::NativeResult<i32>", "pub fn set_parent_count(");
+        assertHasNot(a, "only");
+        // Root is not public and not generated.
+        assertHas(rust("external/p/Parent"), "pub fn root_value(&self) -> crate::NativeResult<i64>", "pub fn top(&self)");
+        assertHasNot(rust("external/p/Parent"), "set_top");
+    }
+
+    @Test
+    public void nullabilityOfFields() throws IOException {
+        String[] sources = {"p/A", "package p; import q.*; public class A { @NotNull public String a; @Nullable public String b; public String c; "
+                + "public static final A D = new A(); public static final A E = make(); static A make() { return null; } "
+                + "@Nullable public static final A F = new A(); public String g; }",
+                "p/Marked", "package p; import q.*; @NullMarked public class Marked<T> { public String a; @Nullable public String b; public T c; public static class In { public String d; } }",
+                "p/Color", "package p; public enum Color { RED }",
+                "q/NotNull", "package q; public @interface NotNull {}", "q/Nullable", "package q; public @interface Nullable {}",
+                "q/NullMarked", "package q; public @interface NullMarked {}"};
+        config.nonNullFields.add("p.A#g");
+        String a = rustOf(sources);
+        String text = "::std::string::String", self = "crate::external::p::A";
+        assertHas(a, "pub fn a(&self) -> crate::NativeResult<" + text + ">", "pub fn set_a(&self, value: impl crate::Arg<crate::JavaString> + crate::Present)",
+                "pub fn b(&self) -> crate::NativeResult<crate::rt::Option<", "pub fn c(&self) -> crate::NativeResult<crate::rt::Option<",
+                "pub fn d() -> crate::NativeResult<" + self + ">", "pub fn e() -> crate::NativeResult<crate::rt::Option<" + self,
+                "pub fn f() -> crate::NativeResult<crate::rt::Option<" + self, "pub fn g(&self) -> crate::NativeResult<" + text + ">");
+        assertHas(rust("external/p/Marked"), "pub fn a(&self) -> crate::NativeResult<" + text, "pub fn b(&self) -> crate::NativeResult<crate::rt::Option<",
+                "pub fn c(&self) -> crate::NativeResult<crate::rt::Option<T>>");
+        assertHas(rust("external/p/Marked_In"), "pub fn d(&self) -> crate::NativeResult<" + text);
+        assertHas(rust("external/p/Color"), "pub fn red() -> crate::NativeResult<crate::external::p::Color>");
+
+        config.nullableFields.add("p.A#*");
+        assertHas(rustOf(sources), "pub fn a(&self) -> crate::NativeResult<crate::rt::Option<", "pub fn g(&self) -> crate::NativeResult<crate::rt::Option<");
+    }
+
+    @Test
+    public void chosenFieldNames() throws IOException {
+        String[] source = {"p/A", "package p; public class A { public int value; public int other() { return 1; } }"};
+        config.rustFieldNames.put("p.A#value", "raw");
+        config.rustFieldNames.put("p.A#typo", "x");
+        config.compileClasspath.add(jar("a.jar", source));
+        config.language = GeneratorConfig.Language.RUST;
+        assertEquals(List.of("p.A#typo"), run().unknownFieldNames);
+        assertHas(rust("external/p/A"), "pub fn raw(&self)", "pub fn set_raw(&self", "#[doc(alias = \"value\")]");
+        for (String bad : List.of("other", "1x", "a b", "")) {
+            config.rustFieldNames.put("p.A#value", bad);
+            String message = "";
+            try {
+                run();
+            } catch (IllegalArgumentException | IllegalStateException e) {
+                message = String.valueOf(e.getMessage());
+            }
+            assertHas(message, "p.A#value");
+        }
+    }
+
+    @Test
+    public void fieldsWithTheSameNameAreMappedByDescriptor() throws IOException {
+        Path file = folder.newFile("m.tsrg").toPath();
+        Files.writeString(file, "tsrg2 left right\np/A x/a\n\tvalue I f_1_\n\tvalue J f_2_\n\tother f_3_\n");
+        Mappings mappings = Mappings.read(file);
+        assertEquals("f_1_", mappings.field("p/A", "value", "I"));
+        assertEquals("f_2_", mappings.field("p/A", "value", "J"));
+        assertEquals("not the one of another type", null, mappings.field("p/A", "value", "Z"));
+        assertEquals("no descriptor in the file", "f_3_", mappings.field("p/A", "other", "Z"));
+    }
+
+    @Test
+    public void metadataOfFields() throws IOException {
+        config.compileClasspath.add(jar("a.jar", "p/A", "package p; public class A { public volatile int v; public transient String t; public final int f = 1; }"));
+        run();
+        String classes = Files.readString(out.resolve("metadata/classes.json"));
+        assertHas(classes, "\"volatile\":true", "\"transient\":true", "\"final\":true", "\"nullability\":\"unknown\"");
+        assertHasNot(classes, "\"synthetic\":true");
     }
 
     @Test

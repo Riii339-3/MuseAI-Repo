@@ -37,6 +37,8 @@ public final class GeneratorConfig {
     public boolean protectedMembers;
     public boolean packagePrivateMembers;
     public boolean privateMembers;
+    /** Fields the compiler made up, such as {@code this$0}. The other options apply to them too. */
+    public boolean syntheticFields;
 
     /** Package prefixes; "sun." and "sun" both match sun and everything below. */
     public List<String> excludedPackages = new ArrayList<>();
@@ -89,6 +91,12 @@ public final class GeneratorConfig {
     public Language language = Language.CPP;
 
     public enum Language { CPP, RUST }
+
+    /** "pkg.Class#field" to the name of the field in Rust, for those where the usual one does not fit. */
+    public Map<String, String> rustFieldNames = new LinkedHashMap<>();
+    /** Fields that are never null, or can be, whatever the class files say. "pkg.Class#field"; '*' is a wildcard. */
+    public List<String> nonNullFields = new ArrayList<>();
+    public List<String> nullableFields = new ArrayList<>();
 
     /** How many return types deep a public header pulls in other classes, so that chained calls work with one include. */
     public int includeDepth = 3;

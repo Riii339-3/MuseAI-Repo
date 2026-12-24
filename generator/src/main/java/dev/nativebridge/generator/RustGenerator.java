@@ -25,6 +25,11 @@ import java.util.stream.Collectors;
  * {@code send_system_message_component_bool(..)}. If several have the fewest, all of them do. An inherited
  * method keeps the name it has in the superclass.
  *
+ * <p>A field is read with {@code value()} and written with {@code set_value(..)}. Methods come first: if there is
+ * one called {@code value}, the field is {@code field_value()}. A field that would be hidden, by a field or method
+ * of a class derived from the one that declares it, is available there with the name of its class in front:
+ * {@code parent_value()}.
+ *
  * <p>Next to them, index.tsv says which lines of a file belong to which member and which classes it mentions.
  * The build script of the crate uses it to compile only what a project needs.
  */
@@ -44,6 +49,10 @@ final class RustGenerator {
     private final ApiModel model;
     private final ClassDatabase database;
     private final RustNames names;
+    private final GeneratorConfig config;
+    private final Nullness nullness;
+    /** Entries of rustFieldNames that belong to a field. */
+    private final Set<String> usedFieldNames = new HashSet<>();
     private final Map<String, RustClass> classes = new TreeMap<>();
     /** Position of each class in index.tsv. */
     private final Map<String, Integer> numbers = new HashMap<>();
@@ -53,10 +62,12 @@ final class RustGenerator {
     private static final char END = '\u0002';
     private static final char LINE = '\u0003';
 
-    RustGenerator(ApiModel model, ClassDatabase database, RustNames names) {
+    RustGenerator(ApiModel model, ClassDatabase database, RustNames names, GeneratorConfig config) {
         this.model = model;
         this.database = database;
         this.names = names;
+        this.config = config;
+        this.nullness = new Nullness(database, config);
     }
 
     void generate(OutputTree out, String folder, String fingerprint) {
@@ -92,6 +103,11 @@ final class RustGenerator {
             out.write(folder + GENERATED + (module.isEmpty() ? "" : RustNames.folder(module) + "/") + "mod.rs", text.toString());
         });
         out.write(folder + "index.tsv", index.toString());
+    }
+
+    /** Chosen names without a field. */
+    List<String> unknownFieldNames() {
+        return config.rustFieldNames.keySet().stream().filter(k -> !usedFieldNames.contains(k)).sorted().collect(Collectors.toList());
     }
 
     /** Moves the marks from the text to the index, as line numbers. */
@@ -197,7 +213,28 @@ final class RustGenerator {
         }
     }
 
+    /** How a field is called in Rust. */
+    private static final class Accessor {
+        final ApiField field;
+        /** Class to look the field up in, or null for the one that is being written. */
+        final String owner;
+        /** Name of the constant with the compile-time value, or null. */
+        String constant;
+        String getter;
+        /** Null for final fields. */
+        String setter;
+        /** What version 0.4 called the getter, or null if that was the same or is taken now. */
+        String oldGetter;
+
+        Accessor(ApiField field, String owner) {
+            this.field = field;
+            this.owner = owner;
+        }
+    }
+
     private final class RustClass {
+        final RustClass parent;
+        final List<Accessor> accessors = new ArrayList<>();
         final ApiClass api;
         final RustNames.Name name;
         final List<String> typeParameters = new ArrayList<>();
@@ -214,6 +251,7 @@ final class RustGenerator {
 
         RustClass(ApiClass api, RustClass parent) {
             this.api = api;
+            this.parent = parent;
             this.name = names.get(api.info.name);
             for (String p : api.info.generics.typeParameters.keySet()) {
                 String id = RustNames.identifier(p);
@@ -226,6 +264,97 @@ final class RustGenerator {
             methodNames.putAll(parent == null ? OBJECT_METHODS : parent.methodNames);
             nameMethods(new HashSet<>(methodNames.values()));
             taken.addAll(methodNames.values());
+            nameFields();
+        }
+
+        private void nameFields() {
+            for (ApiField f : api.fields) {
+                Accessor a = new Accessor(f, null);
+                if (f.info.isStatic() && constant(f.info) != null) {
+                    a.constant = unique(RustNames.identifier(f.info.name));
+                }
+                accessors.add(a);
+            }
+            // Those with a name of their own first: they get it, or the build fails.
+            accessors.stream().filter(a -> explicitName(a.field) != null).forEach(a -> {
+                String wanted = explicitName(a.field);
+                a.getter = explicit(a.field, wanted);
+                a.setter = a.field.info.isFinal() ? null : explicit(a.field, "set_" + wanted);
+            });
+            for (Accessor a : accessors) {
+                if (a.getter == null) {
+                    name(a, RustNames.extend(RustNames.identifier(RustNames.snakeCase(a.field.info.name)), ""));
+                }
+            }
+            for (Accessor a : accessors) {
+                String old = "get_" + RustNames.extend(RustNames.identifier(RustNames.snakeCase(a.field.info.name)), "");
+                boolean had = a.constant == null && !(a.field.info.isStatic() && a.field.info.isFinal());
+                a.oldGetter = had && taken.add(old) ? old : null;
+            }
+
+            Set<String> own = new HashSet<>();
+            functions.forEach(f -> own.add(f.name));
+            accessors.forEach(a -> own.add(a.getter));
+            List<Accessor> hidden = new ArrayList<>();
+            api.hiddenFields.forEach(f -> hidden.add(new Accessor(f, f.declaredIn.name)));
+            for (RustClass p = parent; p != null; p = p.parent) {
+                for (Accessor a : p.accessors) {
+                    if (a.owner == null && own.contains(a.getter)) {
+                        // As seen from here: the T of Parent<T> is a String in "extends Parent<String>".
+                        Map<String, GenericType> values = arguments(p.api.info, superTypes(api).get(p.api.info.name));
+                        hidden.add(new Accessor(new ApiField(a.field.info, a.field.declaredIn, a.field.type.substitute(values)), p.api.info.name));
+                    }
+                }
+            }
+            for (Accessor a : hidden) {
+                ClassInfo declaredIn = a.owner.equals(a.field.declaredIn.name) ? a.field.declaredIn : database.get(a.owner);
+                String prefix = RustNames.snakeCase(RustNames.identifier(declaredIn.simpleName));
+                name(a, RustNames.extend(prefix, "_" + RustNames.snakeCase(RustNames.identifier(a.field.info.name))));
+                accessors.add(a);
+            }
+        }
+
+        private void name(Accessor a, String plain) {
+            a.getter = unique(RustNames.identifier(plain));
+            a.setter = a.field.info.isFinal() ? null : unique("set_" + plain);
+        }
+
+        /** "field_x" if x is taken, "set_field_x" instead of "set_x". */
+        private String unique(String wanted) {
+            if (!RESERVED.contains(wanted) && taken.add(wanted)) {
+                return wanted;
+            }
+            boolean setter = wanted.startsWith("set_");
+            String id = setter ? "set_field_" + wanted.substring(4) : RustNames.extend("field_", RustNames.extend(wanted, ""));
+            String unique = id;
+            for (int n = 2; !taken.add(unique); n++) {
+                unique = id + "_" + n;
+            }
+            return unique;
+        }
+
+        private String explicitName(ApiField f) {
+            String binary = f.declaredIn.name.replace('/', '.') + "#" + f.info.name;
+            for (String key : List.of(binary, binary.replace('$', '.'))) {
+                String name = config.rustFieldNames.get(key);
+                if (name != null) {
+                    usedFieldNames.add(key);
+                    return name;
+                }
+            }
+            return null;
+        }
+
+        private String explicit(ApiField f, String wanted) {
+            String what = f.declaredIn.displayName() + "#" + f.info.name;
+            if (!wanted.equals(RustNames.identifier(wanted))) {
+                throw new IllegalArgumentException("'" + wanted + "', chosen for " + what + ", cannot be the name of a function in Rust");
+            }
+            if (RESERVED.contains(wanted) || !taken.add(wanted)) {
+                throw new IllegalArgumentException("'" + wanted + "', chosen for " + what + ", is already the name of something else in "
+                        + name.simple);
+            }
+            return wanted;
         }
 
         private void nameMethods(Set<String> inherited) {
@@ -285,14 +414,6 @@ final class RustGenerator {
             }
         }
 
-        String claim(String wanted) {
-            String id = RESERVED.contains(wanted) ? "java_" + wanted : wanted;
-            while (!taken.add(id)) {
-                id = RustNames.extend(id, "_field");
-            }
-            return id;
-        }
-
         /** "E, F" */
         String parameters() {
             return String.join(", ", typeParameters);
@@ -348,6 +469,16 @@ final class RustGenerator {
         return known;
     }
 
+    /** Values of the type parameters of a class when it is used as {@code type}. */
+    private static Map<String, GenericType> arguments(ClassInfo c, GenericType type) {
+        Map<String, GenericType> values = new HashMap<>();
+        List<String> parameters = new ArrayList<>(c.generics.typeParameters.keySet());
+        for (int p = 0; p < parameters.size(); p++) {
+            values.put(parameters.get(p), p < type.args.size() ? type.args.get(p) : GenericType.OBJECT);
+        }
+        return values;
+    }
+
     /** Generated classes and interfaces a class can be used as, itself included, with the type arguments. */
     private Map<String, GenericType> superTypes(ApiClass start) {
         Map<String, GenericType> out = new TreeMap<>();
@@ -360,11 +491,7 @@ final class RustGenerator {
             if (c == null || out.putIfAbsent(type.name, type) != null) {
                 continue;
             }
-            Map<String, GenericType> values = new HashMap<>();
-            List<String> parameters = new ArrayList<>(c.info.generics.typeParameters.keySet());
-            for (int p = 0; p < parameters.size(); p++) {
-                values.put(parameters.get(p), p < type.args.size() ? type.args.get(p) : GenericType.OBJECT);
-            }
+            Map<String, GenericType> values = arguments(c.info, type);
             if (c.superType != null) {
                 queue.add(c.superType.substitute(values));
             }
@@ -382,6 +509,8 @@ final class RustGenerator {
         private final StringBuilder members = new StringBuilder();
         /** Index of the next member id. */
         private int ids;
+        /** Classes whose hidden fields are available here, with the number of ids. */
+        private final Map<String, Integer> owners = new LinkedHashMap<>();
 
         ClassWriter(RustClass c) {
             this.c = c;
@@ -392,10 +521,16 @@ final class RustGenerator {
             Map<String, GenericType> superTypes = superTypes(c.api);
             GenericType iterable = superTypes.get("java/lang/Iterable");
             c.functions.forEach(this::function);
-            c.api.fields.forEach(this::field);
+            c.accessors.forEach(this::field);
 
             StringBuilder out = new StringBuilder(BANNER);
-            out.append("\nstatic C: crate::rt::Class<").append(ids).append("> = crate::rt::Class::new(").append(literal(info.name)).append(");\n\n");
+            out.append("\nstatic C: crate::rt::Class<").append(ids).append("> = crate::rt::Class::new(").append(literal(info.name)).append(");\n");
+            int number = 0;
+            for (Map.Entry<String, Integer> owner : owners.entrySet()) {
+                out.append("static C").append(++number).append(": crate::rt::Class<").append(owner.getValue()).append("> = crate::rt::Class::new(")
+                        .append(literal(owner.getKey())).append(");\n");
+            }
+            out.append('\n');
             out.append("/// Java ").append(info.isInterface() ? "interface" : "class").append(" `").append(info.displayName())
                     .append("` (").append(info.origin).append(")\n");
             if (c.api.compileOnly) {
@@ -466,7 +601,7 @@ final class RustGenerator {
                     passed.add(id + ".into()");
                 } else {
                     declared.add(id + ": impl crate::Arg<" + type + ">");
-                    prepare.append("        let ").append(id).append(" = ").append(id).append(".pass()?;\n");
+                    prepare.append("        let ").append(id).append(" = ").append(id).append(".pass()?").append(check(erased.get(i), f.api.parameters.get(i))).append(";\n");
                     passed.add(id + ".value()");
                 }
             }
@@ -503,6 +638,12 @@ final class RustGenerator {
             return erased.kind != generic.kind || !erased.name.equals(generic.name) && !c.type(generic).equals(OBJECT);
         }
 
+        /** For an argument that generics allow and the JVM does not: javac would have refused it, JNI does not notice. */
+        private String check(GenericType erased, GenericType generic) {
+            String real = c.type(erased);
+            return !isUnsure(erased, generic) || real.equals(OBJECT) || real.equals(c.type(generic)) ? "" : ".check::<" + real + ">()?";
+        }
+
         /** Methods marked with Nullable, whoever defined that annotation, return an Option. */
         private String result(GenericType t, List<String> annotations) {
             String type = c.type(t);
@@ -526,40 +667,84 @@ final class RustGenerator {
             return unique;
         }
 
-        private void field(ApiField field) {
-            FieldInfo f = field.info;
-            StringBuilder out = f.isStatic() ? statics : members;
-            String note = "\n    /// `" + (f.isStatic() ? "static " : "") + (f.isFinal() ? "final " : "") + field.type.display() + " " + f.name + "`\n"
-                    + (f.deprecated ? "    ///\n    /// Deprecated in Java.\n" : "");
-            c.mentioned.clear();
-            String constant = f.isStatic() ? constant(f) : null;
-            if (constant != null) {
-                String id = c.claim(RustNames.identifier(f.name));
-                mark(out, id);
-                out.append(note).append("    pub const ").append(id).append(": ")
-                        .append(f.constant instanceof String ? "&'static str" : primitive(f.descriptor.charAt(0))).append(" = ").append(constant).append(";\n").append(END).append('\n');
-                return;
+        private void field(Accessor a) {
+            FieldInfo f = a.field.info;
+            GenericType type = a.field.type;
+            boolean isStatic = f.isStatic();
+            StringBuilder out = isStatic ? statics : members;
+            Nullness.Kind nullness = RustGenerator.this.nullness.of(a.field);
+            StringBuilder note = new StringBuilder("    /// `").append(isStatic ? "static " : "").append(f.isFinal() ? "final " : "")
+                    .append(f.isVolatile() ? "volatile " : "").append(f.isTransient() ? "transient " : "").append(type.display()).append(' ').append(f.name)
+                    .append('`');
+            if (!a.field.declaredIn.name.equals(c.api.info.name)) {
+                note.append(" of `").append(a.field.declaredIn.displayName()).append('`');
             }
-            String id = RustNames.identifier(RustNames.snakeCase(f.name));
-            String plain = RustNames.extend(id, "");
-            // Blocks::stone() for constants, get_x() / set_x() for everything else, so methods named x() stay free.
-            String getter = c.claim(f.isStatic() && f.isFinal() ? id : "get_" + plain);
-            String type = result(field.type, f.annotations);
-            boolean unsure = isUnsure(GenericType.parseType(f.descriptor), field.type);
-            int index = ids++;
+            note.append('\n').append(f.deprecated ? "    ///\n    /// Deprecated in Java.\n" : "");
+            String own = note.toString();
+            if (a.constant != null) {
+                c.mentioned.clear();
+                mark(out, a.constant);
+                out.append('\n').append(own).append("    pub const ").append(a.constant).append(": ")
+                        .append(f.constant instanceof String ? "&'static str" : primitive(f.descriptor.charAt(0))).append(" = ").append(constant(f)).append(";\n")
+                        .append(END).append('\n');
+                own += "    ///\n    /// Asks Java. [`Self::" + a.constant + "`] is the value it had when this was compiled.\n";
+            }
+
+            String target = "C";
+            int index;
+            if (a.owner == null) {
+                index = ids++;
+            } else {
+                index = owners.merge(a.owner, 1, Integer::sum) - 1;
+                target += new ArrayList<>(owners.keySet()).indexOf(a.owner) + 1;
+            }
             String member = index + ", " + literal(f.name) + ", " + literal(f.descriptor);
-            mark(out, getter);
-            out.append(note).append("    pub fn ").append(getter).append(f.isStatic() ? "()" : "(&self)").append(" -> crate::NativeResult<").append(type)
-                    .append("> {\n        C.").append(f.isStatic() ? "get_static" : "get_field").append(unsure ? "::<" + type + ">" : "")
-                    .append(f.isStatic() ? "(" : "(self, ").append(member).append(')').append(unsure ? ".and_then(crate::rt::Checked::check)" : "").append("\n    }\n").append(END).append('\n');
-            if (!f.isFinal()) {
-                boolean primitive = f.descriptor.length() == 1;
-                String setter = c.claim("set_" + plain);
-                mark(out, setter);
-                out.append("\n    /// Sets `").append(f.name).append("`.\n    pub fn ").append(setter).append('(').append(f.isStatic() ? "" : "&self, ")
-                        .append("value: ").append(primitive ? c.type(field.type) : "impl crate::Arg<" + c.type(field.type) + ">").append(") -> crate::NativeResult<()> {\n")
-                        .append(primitive ? "" : "        let value = value.pass()?;\n").append("        C.").append(f.isStatic() ? "set_static(" : "set_field(self, ")
-                        .append(member).append(", ").append(primitive ? "value.into()" : "value.value()").append(")\n    }\n").append(END).append('\n');
+            String self = isStatic ? "" : "&self";
+            String alias = a.getter.equals(f.name) || !f.name.matches("[A-Za-z0-9_$]+") ? "" : "    #[doc(alias = \"" + f.name + "\")]\n";
+
+            c.mentioned.clear();
+            boolean isText = f.descriptor.equals("Ljava/lang/String;");
+            boolean nullable = nullness != Nullness.Kind.NON_NULL;
+            String plain = isText ? "::std::string::String" : f.descriptor.equals("C") ? "crate::JavaChar" : c.type(type);
+            String result = nullable ? "crate::rt::Option<" + plain + ">" : plain;
+            GenericType erased = GenericType.parseType(f.descriptor);
+            boolean unsure = isUnsure(erased, type);
+            mark(out, a.getter);
+            out.append('\n').append(own).append(alias).append("    pub fn ").append(a.getter).append('(').append(self).append(") -> crate::NativeResult<").append(result)
+                    .append("> {\n        ").append(target).append(isStatic ? ".read_static" : ".read").append(unsure ? "::<" + result + ">" : "")
+                    .append(isStatic ? "(" : "(self, ").append(member).append(')').append(unsure ? ".and_then(crate::rt::Checked::check)" : "")
+                    .append("\n    }\n").append(END).append('\n');
+
+            if (a.oldGetter != null) {
+                c.mentioned.clear();
+                String old = result(type, f.annotations);
+                mark(out, a.oldGetter);
+                out.append("\n    /// The name in NativeBridge 0.4. Null and `char` are represented differently here.\n    #[deprecated(note = \"use `")
+                        .append(a.getter).append("`\")]\n    pub fn ").append(a.oldGetter).append('(').append(self).append(") -> crate::NativeResult<").append(old)
+                        .append("> {\n        ").append(target).append(isStatic ? ".get_static" : ".get_field").append(unsure ? "::<" + old + ">" : "")
+                        .append(isStatic ? "(" : "(self, ").append(member).append(')').append(unsure ? ".and_then(crate::rt::Checked::check)" : "")
+                        .append("\n    }\n").append(END).append('\n');
+            }
+
+            if (a.setter != null) {
+                c.mentioned.clear();
+                String accepted;
+                String value;
+                String prepare = "";
+                if (f.isPrimitive()) {
+                    accepted = f.descriptor.equals("C") ? "impl ::core::convert::Into<crate::JavaChar>" : c.type(type);
+                    value = f.descriptor.equals("C") ? "value.into().into()" : "value.into()";
+                } else {
+                    accepted = !nullable ? "impl crate::Arg<" + c.type(type) + "> + crate::Present"
+                            : isText ? "impl crate::NullableText" : "impl crate::NullableArg<" + c.type(type) + ">";
+                    prepare = "        let value = value." + (nullable ? "pass_nullable" : "pass") + "()?" + check(erased, type) + ";\n";
+                    value = "value.value()";
+                }
+                mark(out, a.setter);
+                out.append("\n    /// Sets `").append(f.name).append("`.\n").append(alias).append("    pub fn ").append(a.setter).append('(').append(self)
+                        .append(isStatic ? "" : ", ").append("value: ").append(accepted).append(") -> crate::NativeResult<()> {\n").append(prepare)
+                        .append("        ").append(target).append(isStatic ? ".set_static(" : ".set_field(self, ").append(member).append(", ").append(value)
+                        .append(")\n    }\n").append(END).append('\n');
             }
         }
     }

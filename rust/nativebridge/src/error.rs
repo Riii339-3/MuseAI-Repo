@@ -12,6 +12,35 @@ use std::fmt;
 /// Result of everything that involves Java.
 pub type NativeResult<T = ()> = Result<T, NativeError>;
 
+/// What went wrong, see [`NativeError::kind`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum ErrorKind {
+    /// A class of the generated API does not exist at run time.
+    ClassNotFound,
+    /// The class has no such field, or one of another type.
+    FieldNotFound,
+    /// The class has no such method, or one with other parameters.
+    MethodNotFound,
+    ConstructorNotFound,
+    /// An object is not an instance of the class it was used as.
+    TypeMismatch,
+    /// Null where an object is needed.
+    NullReference,
+    /// Java does not allow this, for example writing a final field.
+    AccessDenied,
+    ArrayIndexOutOfBounds,
+    /// Java code threw an exception, see [`NativeError::exception`]. Whatever class it has, it is this kind.
+    JavaException,
+    /// The JVM cannot be used as intended: an object used after its native call, a thread that is ending,
+    /// an error of the `jni` crate.
+    JniError,
+    /// A panic in Rust, on its way to Java.
+    NativePanic,
+    /// Made by the project itself, with [`NativeError::new`], [`NativeError::throw`] or from another error.
+    Other,
+}
+
 /// Why a call failed. Returned from a native method it becomes a Java exception.
 ///
 /// Every `std` error converts into it with `?`. For that reason it does not implement
@@ -21,7 +50,7 @@ pub struct NativeError(Box<Kind>);
 enum Kind {
     Java(JavaException),
     /// Class name with dots, message.
-    Throw(String, String),
+    Throw(ErrorKind, String, String),
     Rust(Box<dyn std::error::Error + Send + Sync>),
 }
 
@@ -33,23 +62,37 @@ impl NativeError {
 
     /// Becomes an exception of this class, which needs a constructor that takes a String.
     pub fn throw(class: impl Into<String>, message: impl Into<String>) -> NativeError {
-        NativeError(Box::new(Kind::Throw(class.into(), message.into())))
+        NativeError::of(ErrorKind::Other, class, message)
+    }
+
+    pub(crate) fn of(kind: ErrorKind, class: impl Into<String>, message: impl Into<String>) -> NativeError {
+        NativeError(Box::new(Kind::Throw(kind, class.into(), message.into())))
     }
 
     pub(crate) fn null(message: impl Into<String>) -> NativeError {
-        NativeError::throw("java.lang.NullPointerException", message)
+        NativeError::of(ErrorKind::NullReference, "java.lang.NullPointerException", message)
     }
 
-    pub(crate) fn link(message: impl Into<String>) -> NativeError {
-        NativeError::throw("java.lang.LinkageError", message)
+    pub(crate) fn link(kind: ErrorKind, message: impl Into<String>) -> NativeError {
+        NativeError::of(kind, "java.lang.LinkageError", message)
     }
 
     pub(crate) fn expired(message: impl Into<String>) -> NativeError {
-        NativeError::throw("java.lang.IllegalStateException", message)
+        NativeError::of(ErrorKind::JniError, "java.lang.IllegalStateException", message)
     }
 
     pub(crate) fn cast(message: impl Into<String>) -> NativeError {
-        NativeError::throw("java.lang.ClassCastException", message)
+        NativeError::of(ErrorKind::TypeMismatch, "java.lang.ClassCastException", message)
+    }
+
+    /// What went wrong, to react to it: `if error.kind() == ErrorKind::NullReference { .. }`.
+    pub fn kind(&self) -> ErrorKind {
+        match &*self.0 {
+            Kind::Java(_) => ErrorKind::JavaException,
+            Kind::Throw(kind, ..) => *kind,
+            Kind::Rust(e) if e.is::<jni::errors::Error>() => ErrorKind::JniError,
+            Kind::Rust(_) => ErrorKind::Other,
+        }
     }
 
     /// The Java exception, if one was thrown by Java.
@@ -64,7 +107,7 @@ impl NativeError {
     pub fn java_class(&self) -> &str {
         match &*self.0 {
             Kind::Java(e) => &e.class,
-            Kind::Throw(class, _) => class,
+            Kind::Throw(_, class, _) => class,
             Kind::Rust(_) => "java.lang.RuntimeException",
         }
     }
@@ -74,7 +117,7 @@ impl fmt::Display for NativeError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match &*self.0 {
             Kind::Java(e) => e.fmt(f),
-            Kind::Throw(_, message) => f.write_str(message),
+            Kind::Throw(_, _, message) => f.write_str(message),
             Kind::Rust(e) => {
                 e.fmt(f)?;
                 let mut source = e.source();
@@ -179,13 +222,13 @@ fn create(env: *mut sys::JNIEnv, class: &str, message: &str) -> NativeResult<()>
     let text = JavaString::new(message)?;
     // SAFETY: the class is loaded and the constructor takes one String.
     unsafe {
-        let constructor = jni_call!(env, GetMethodID, class, c"<init>".as_ptr(), c"(Ljava/lang/String;)V".as_ptr());
+        let constructor = jni_call!(env, GetMethodID, class.as_raw(), c"<init>".as_ptr(), c"(Ljava/lang/String;)V".as_ptr());
         check(env)?;
-        let raw = jni_call!(env, NewObjectA, class, constructor, &sys::jvalue { l: text.as_raw() });
+        let raw = jni_call!(env, NewObjectA, class.as_raw(), constructor, &sys::jvalue { l: text.as_raw() });
         check(env)?;
         let object = JavaObject::adopt(raw, current()?.1);
         if jni_call!(env, Throw, object.as_raw()) != 0 {
-            return Err(NativeError::link("not a Throwable"));
+            return Err(NativeError::link(ErrorKind::JniError, "not a Throwable"));
         }
     }
     Ok(())
@@ -202,14 +245,28 @@ pub(crate) fn from_panic(payload: Box<dyn Any + Send>) -> NativeError {
             }
         },
     };
-    NativeError::new(format!("Rust panic: {message}"))
+    NativeError::of(ErrorKind::NativePanic, "java.lang.RuntimeException", format!("Rust panic: {message}"))
 }
 
 /// Fails for null, which JNI functions return together with an exception.
 pub(crate) fn non_null<T>(env: *mut sys::JNIEnv, raw: *mut T) -> NativeResult<*mut T> {
     if raw.is_null() {
         check(env)?;
-        return Err(NativeError::new("out of memory in Java"));
+        return Err(NativeError::of(ErrorKind::JniError, "java.lang.RuntimeException", "out of memory in Java"));
     }
     Ok(raw)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn kinds() {
+        assert_eq!(NativeError::null("a").kind(), ErrorKind::NullReference);
+        assert_eq!(NativeError::new("a").kind(), ErrorKind::Other);
+        assert_eq!(NativeError::from("x".parse::<i32>().unwrap_err()).kind(), ErrorKind::Other);
+        assert_eq!(NativeError::from(jni::errors::Error::JavaException).kind(), ErrorKind::JniError);
+        assert_eq!(from_panic(Box::new("a")).kind(), ErrorKind::NativePanic);
+    }
 }

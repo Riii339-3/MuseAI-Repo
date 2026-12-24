@@ -32,4 +32,13 @@ public final class NbExampleTests {
         RustNatives.onPlayerJoined(server, player); // throws if anything on the Rust side goes wrong
         helper.succeed();
     }
+
+    @GameTest(template = "empty")
+    @SuppressWarnings("removal")
+    public static void rustUsesFields(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.tickCount = 1;
+        helper.assertTrue(RustNatives.updateFields(player) && player.tickCount == 101 && player.fallDistance == 1.5f, "wrong fields");
+        helper.succeed();
+    }
 }

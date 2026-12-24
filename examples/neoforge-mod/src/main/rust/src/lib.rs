@@ -1,8 +1,10 @@
 //! What the mod does in Rust.
 
+use nativebridge::minecraft::core::BlockPos;
 use nativebridge::minecraft::network::chat::Component;
 use nativebridge::minecraft::server::level::ServerPlayer;
 use nativebridge::minecraft::server::MinecraftServer;
+use nativebridge::minecraft::world::level::block::Blocks;
 use nativebridge::prelude::*;
 
 nativebridge::library!();
@@ -28,5 +30,21 @@ impl RustNatives {
     #[native_static]
     pub fn count_players(server: &MinecraftServer) -> NativeResult<i32> {
         server.get_player_list()?.get_players()?.size()
+    }
+
+    /// Makes the player 100 ticks older and lets them fall.
+    /// @return whether what Rust reads makes sense
+    #[native_static]
+    pub fn update_fields(player: &ServerPlayer) -> NativeResult<bool> {
+        // Inherited from Entity.
+        player.set_tick_count(player.tick_count()? + 100)?;
+        player.set_fall_distance(1.5)?;
+        // Vec3 has both a field x and a method x().
+        let position = player.position()?;
+        Ok(position.field_x()? == position.x()?
+            // Nothing in the class file says whether this one can be null, so it is an Option.
+            && player.connection()?.is_some()
+            && BlockPos::zero()?.get_x()? == 0
+            && !Blocks::stone()?.get_name()?.get_string()?.is_empty())
     }
 }

@@ -13,6 +13,7 @@
 compile_error!("NativeBridge turns panics into Java exceptions, which needs panic = \"unwind\" in the Cargo profile");
 
 mod array;
+mod character;
 mod error;
 #[cfg(any(nativebridge_everything, rust_analyzer))]
 #[allow(
@@ -56,7 +57,8 @@ mod vm;
 pub use jni;
 
 pub use array::{ArrayElement, JavaArray};
-pub use error::{JavaException, NativeError, NativeResult};
+pub use character::JavaChar;
+pub use error::{ErrorKind, JavaException, NativeError, NativeResult};
 #[allow(unused_imports)] // nothing in it without generated classes
 pub use generated::*;
 pub use iterate::JavaIter;
@@ -64,7 +66,7 @@ pub use member::Value;
 pub use native::library;
 pub use nativebridge_macros::{native_class, native_methods};
 pub use object::{is_available, Is, JavaClass, JavaObject, JavaType};
-pub use pass::{Arg, Null};
+pub use pass::{Arg, Null, NullableArg, NullableText, Present};
 pub use reference::{Global, Weak};
 pub use string::JavaString;
 pub use vm::{scope, with_jni};
@@ -72,7 +74,8 @@ pub use vm::{scope, with_jni};
 /// Everything a file that works with Java usually needs, except the generated classes.
 pub mod prelude {
     pub use crate::{
-        native_class, native_methods, Arg, Global, JavaArray, JavaClass, JavaObject, JavaString, JavaType, NativeError, NativeResult, Null, Weak,
+        native_class, native_methods, Arg, ErrorKind, Global, JavaArray, JavaChar, JavaClass, JavaObject, JavaString, JavaType, NativeError,
+        NativeResult, Null, Weak,
     };
 }
 
@@ -80,9 +83,9 @@ pub mod prelude {
 #[doc(hidden)]
 pub mod rt {
     pub use crate::iterate::JavaIter;
-    pub use crate::member::{Checked, Class, Return, Value};
+    pub use crate::member::{Checked, Class, Return, Stored, Value};
     pub use crate::object::{Is, JavaObject, JavaType};
-    pub use crate::pass::{Arg, Passed};
+    pub use crate::pass::{Arg, NullableArg, NullableText, Passed, Present};
     pub use crate::NativeResult;
     pub use core::marker::PhantomData;
     pub use core::option::Option;

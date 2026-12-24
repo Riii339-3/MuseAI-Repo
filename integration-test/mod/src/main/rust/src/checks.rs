@@ -1,5 +1,9 @@
 //! Calls Java from Rust.
 
+// Written for 0.4, whose names for fields still work. Only Component::empty() has become an Option since: nothing
+// says that this constant is not null. The new names are in fields.rs.
+#![allow(deprecated)]
+
 use nativebridge::external::com::example::library::{Box as JavaBox, Box_Bits, Box_Entry};
 use nativebridge::external::{mapped::Named, optional::Extra};
 use nativebridge::java::lang::Integer;
@@ -11,17 +15,18 @@ use nativebridge::prelude::*;
 use std::cell::RefCell;
 use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 
-static FAILURES: AtomicI32 = AtomicI32::new(0);
+pub static FAILURES: AtomicI32 = AtomicI32::new(0);
 static LOADED: AtomicBool = AtomicBool::new(false);
 
 macro_rules! check {
     ($condition:expr) => {
         if !$condition {
-            FAILURES.fetch_add(1, Ordering::SeqCst);
+            $crate::checks::FAILURES.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
             eprintln!("FAILED {}:{}: {}", file!(), line!(), stringify!($condition));
         }
     };
 }
+pub(crate) use check;
 
 pub fn loaded() -> NativeResult {
     LOADED.store(
@@ -46,7 +51,12 @@ pub fn run(server: &MinecraftServer) -> NativeResult<i32> {
     Ok(FAILURES.load(Ordering::SeqCst))
 }
 
-fn message<T>(result: NativeResult<T>) -> String {
+pub fn fields() -> NativeResult<i32> {
+    crate::fields::run()?;
+    Ok(FAILURES.load(Ordering::SeqCst))
+}
+
+pub fn message<T>(result: NativeResult<T>) -> String {
     result
         .err()
         .map_or("(no error)".into(), |e| format!("{e:?}"))
@@ -61,7 +71,7 @@ fn chain_and_iteration(server: &MinecraftServer) -> NativeResult {
     check!(players.size()? == 3);
     check!(server.get_player_list()?.get_max_players()? == 20);
     check!(players.get(2)?.get_uuid()?.to_string() == "00000000-0000-0000-0000-000000000002");
-    check!(Component::empty()?.get_string()? == "");
+    check!(Component::empty()?.expect("set in Java").get_string()? == "");
     check!(Component::literal("x")?.copy()?.get_string()? == "x");
     let names = players
         .iter()

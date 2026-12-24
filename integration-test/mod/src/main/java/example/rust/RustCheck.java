@@ -33,6 +33,8 @@ public final class RustCheck {
 
     public int run(MinecraftServer server) throws Exception {
         failures += RustMath.runChecks(server);
+        failures = Math.max(failures, RustMath.checkFields());
+        check(RustMath.nextChar('\uFFFE') == '\uFFFF' && Arrays.equals(RustMath.chars(new char[] {'a', 'b'}), new char[] {'b', 'a'}), "JavaChar");
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             check(player.received.contains("Hello from Rust \u6771\uD83D\uDE00!"), "message " + player.received);
         }

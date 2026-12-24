@@ -1,6 +1,6 @@
 [package]
 name = "nativebridge-syntax"
-version = "0.4.0"
+version = "0.5.0"
 edition = "2021"
 rust-version = "1.82"
 description = "What the NativeBridge attributes mean, shared by the macros and the build"

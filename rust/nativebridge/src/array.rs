@@ -1,9 +1,11 @@
 //! Java arrays.
 
-use crate::error::{check, non_null, NativeError, NativeResult};
+use crate::character::JavaChar;
+use crate::error::{check, non_null, ErrorKind, NativeError, NativeResult};
 use crate::object::{Is, JavaObject, JavaType};
-use crate::pass::{Arg, Passed};
+use crate::pass::{Arg, Passed, Present};
 use crate::registry::find_class;
+use crate::string::JavaString;
 use crate::vm::{current, env, jni_call};
 use jni::sys;
 use std::borrow::Cow;
@@ -32,7 +34,7 @@ unsafe impl<E: ArrayElement> JavaType for JavaArray<E> {
     fn descriptor() -> Cow<'static, str> {
         E::array_descriptor().into()
     }
-    fn jclass() -> NativeResult<sys::jclass> {
+    fn jclass() -> NativeResult<JavaObject> {
         find_class(&E::array_descriptor())
     }
 }
@@ -62,7 +64,7 @@ macro_rules! primitive_is {
         unsafe impl Is<JavaArray<$t>> for JavaArray<$t> {}
     )+ };
 }
-primitive_is!(bool, i8, u16, i16, i32, i64, f32, f64);
+primitive_is!(bool, i8, u16, JavaChar, i16, i32, i64, f32, f64);
 // SAFETY: Java's arrays are covariant. Writing the wrong element throws an ArrayStoreException, as in Java.
 unsafe impl<A: Is<B>, B: JavaType> Is<JavaArray<B>> for JavaArray<A> {}
 
@@ -105,12 +107,45 @@ where
 }
 
 /// Copies. What Java writes into the array is lost.
+impl<T, E: ArrayElement> Arg<T> for Vec<E>
+where
+    JavaArray<E>: Is<T>,
+{
+    fn pass(self) -> NativeResult<Passed> {
+        self.as_slice().pass()
+    }
+}
+
+/// Copies. What Java writes into the array is lost.
 impl<T, E: ArrayElement, const N: usize> Arg<T> for &[E; N]
 where
     JavaArray<E>: Is<T>,
 {
     fn pass(self) -> NativeResult<Passed> {
         self.as_slice().pass()
+    }
+}
+
+impl<E> Present for &JavaArray<E> {}
+impl<E> Present for JavaArray<E> {}
+impl<E> Present for &[E] {}
+impl<E> Present for &Vec<E> {}
+impl<E> Present for Vec<E> {}
+impl<E, const N: usize> Present for &[E; N] {}
+
+impl JavaArray<JavaString> {
+    /// A new `String[]` with these texts.
+    pub fn from_strings<S: AsRef<str>>(texts: &[S]) -> NativeResult<JavaArray<JavaString>> {
+        let array = JavaArray::new(texts.len())?;
+        for (i, text) in texts.iter().enumerate() {
+            array.set(i, JavaString::new(text.as_ref())?)?;
+        }
+        Ok(array)
+    }
+
+    /// Copies the texts. `None` for null.
+    pub fn to_strings(&self) -> NativeResult<Vec<Option<String>>> {
+        (0..self.len()?).map(|i| self.get(i)?.optional().map(|s| s.to_rust()).transpose()).collect()
     }
 }
 
@@ -169,7 +204,11 @@ impl<E: ArrayElement> JavaArray<E> {
         if start.checked_add(length).is_some_and(|end| end <= actual) {
             return Ok(());
         }
-        Err(NativeError::throw("java.lang.ArrayIndexOutOfBoundsException", format!("{length} at {start} of an array with {actual}")))
+        Err(NativeError::of(
+            ErrorKind::ArrayIndexOutOfBounds,
+            "java.lang.ArrayIndexOutOfBoundsException",
+            format!("{length} at {start} of an array with {actual}"),
+        ))
     }
 }
 
@@ -205,6 +244,7 @@ primitive! {
     bool, sys::jboolean, "Z", NewBooleanArray, GetBooleanArrayRegion, SetBooleanArrayRegion;
     i8, sys::jbyte, "B", NewByteArray, GetByteArrayRegion, SetByteArrayRegion;
     u16, sys::jchar, "C", NewCharArray, GetCharArrayRegion, SetCharArrayRegion;
+    JavaChar, sys::jchar, "C", NewCharArray, GetCharArrayRegion, SetCharArrayRegion;
     i16, sys::jshort, "S", NewShortArray, GetShortArrayRegion, SetShortArrayRegion;
     i32, sys::jint, "I", NewIntArray, GetIntArrayRegion, SetIntArrayRegion;
     i64, sys::jlong, "J", NewLongArray, GetLongArrayRegion, SetLongArrayRegion;
@@ -220,7 +260,7 @@ impl<T: JavaType> ArrayElement for T {
         let class = T::jclass()?;
         let (env, frame) = current()?;
         // SAFETY: a loaded class and a new reference.
-        unsafe { Ok(JavaObject::adopt(non_null(env, jni_call!(env, NewObjectArray, length, class, std::ptr::null_mut()))?, frame)) }
+        unsafe { Ok(JavaObject::adopt(non_null(env, jni_call!(env, NewObjectArray, length, class.as_raw(), std::ptr::null_mut()))?, frame)) }
     }
     fn read(array: &JavaObject, start: usize, length: usize) -> NativeResult<Vec<T>> {
         let (env, frame) = current()?;

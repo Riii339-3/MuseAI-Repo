@@ -155,6 +155,9 @@ public abstract class NativeBridgeExtension {
         public abstract Property<Boolean> getIncludePackagePrivate();
 
         public abstract Property<Boolean> getIncludePrivate();
+
+        /** Fields made up by the compiler, such as {@code this$0}, if their visibility is included. */
+        public abstract Property<Boolean> getIncludeSynthetic();
     }
 
     /** Blacklist. '*' is a wildcard everywhere. */
@@ -291,6 +294,31 @@ public abstract class NativeBridgeExtension {
          * finds it; with a C++ library built by the cmake block the id followed by "_rust".
          */
         public abstract Property<String> getLibraryName();
+
+        /** "pkg.Class#field" to the name of the function that reads it. The one that writes it has "set_" in front. */
+        public abstract MapProperty<String, String> getFieldNames();
+
+        /** Chooses a name instead of the one made from the Java name: {@code fieldName("pkg.Example#value", "raw_value")}. */
+        public void fieldName(String field, String rustName) {
+            getFieldNames().put(field, rustName);
+        }
+
+        /**
+         * Fields that are never null, so that they are read without Option: "pkg.Class#field", '*' is a wildcard.
+         * Only needed if Java has no annotation that says so.
+         */
+        public abstract ListProperty<String> getNonNullFields();
+
+        public void nonNullFields(String... fields) {
+            getNonNullFields().addAll(fields);
+        }
+
+        /** Fields that can be null although an annotation or NativeBridge says otherwise. */
+        public abstract ListProperty<String> getNullableFields();
+
+        public void nullableFields(String... fields) {
+            getNullableFields().addAll(fields);
+        }
 
         /** Cargo profile. Default: release. */
         public abstract Property<String> getProfile();

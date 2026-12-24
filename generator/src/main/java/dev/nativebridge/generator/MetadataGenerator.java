@@ -25,6 +25,7 @@ final class MetadataGenerator {
     private final CppNames names;
     private final Mappings mappings;
     private final GeneratorConfig config;
+    private final Nullness nullness;
 
     private final List<String> mappingLines = new ArrayList<>();
     private final StringBuilder api = new StringBuilder();
@@ -36,6 +37,7 @@ final class MetadataGenerator {
         this.names = names;
         this.mappings = mappings;
         this.config = config;
+        this.nullness = new Nullness(database, config);
     }
 
     /** Identifies API + mappings. Compiled into the library and compared when it is loaded. */
@@ -61,12 +63,19 @@ final class MetadataGenerator {
             }
             api.append("C\t").append(c.info.name).append(c.compileOnly ? "\toptional" : "").append('\n');
             for (ApiField f : c.fields) {
-                String runtime = mappings.field(f.declaredIn.name, f.info.name);
+                String runtime = mappings.field(f.declaredIn.name, f.info.name, f.info.descriptor);
                 if (runtime != null) {
                     mappingLines.add(String.join("\t", "F", c.info.name, f.info.name, f.info.descriptor, runtime));
                 }
                 api.append("F\t").append(f.info.name).append('\t').append(f.info.descriptor).append('\t')
                         .append(f.info.isStatic() ? 's' : 'i').append('\n');
+            }
+            for (ApiField f : c.hiddenFields) { // looked up in the class that declares them
+                String runtime = mappings.field(f.declaredIn.name, f.info.name, f.info.descriptor);
+                String line = String.join("\t", "F", f.declaredIn.name, f.info.name, f.info.descriptor, runtime == null ? "" : runtime);
+                if (runtime != null && !mappingLines.contains(line)) {
+                    mappingLines.add(line);
+                }
             }
             for (ApiMethod m : c.methods) {
                 String runtime = model.runtimeMethodName(mappings, m.declaredIn, m.info);
@@ -147,6 +156,22 @@ final class MetadataGenerator {
             field.put("descriptor", f.info.descriptor);
             field.put("static", f.info.isStatic());
             field.put("final", f.info.isFinal());
+            field.put("access", f.info.access); // public, protected, volatile, transient, synthetic, ... as in the class file
+            for (String flag : flags(f.info)) {
+                field.put(flag, true);
+            }
+            if (f.info.signature != null) {
+                field.put("signature", f.info.signature);
+            }
+            if (!f.info.isPrimitive()) {
+                field.put("nullability", nullness.of(f).name().toLowerCase(java.util.Locale.ROOT));
+            }
+            if (!f.info.typeAnnotations.isEmpty()) {
+                field.put("typeAnnotations", f.info.typeAnnotations);
+            }
+            if (f.declaredIn != c.info) {
+                field.put("declaredIn", f.declaredIn.name);
+            }
             if (!f.info.annotations.isEmpty()) {
                 field.put("annotations", f.info.annotations);
             }
@@ -154,6 +179,20 @@ final class MetadataGenerator {
         }
         json.put("fields", fields);
         return json;
+    }
+
+    private static List<String> flags(ClassInfo.FieldInfo f) {
+        List<String> out = new ArrayList<>();
+        if (f.isVolatile()) {
+            out.add("volatile");
+        }
+        if (f.isTransient()) {
+            out.add("transient");
+        }
+        if (f.isSynthetic()) {
+            out.add("synthetic");
+        }
+        return out;
     }
 
     /** "java.util.Map.Entry". */

@@ -1,8 +1,8 @@
 //! Class loaders, the mapping from compile-time to run-time names, and the classes found so far.
 
-use crate::error::{check, non_null, NativeError, NativeResult};
+use crate::error::{check, non_null, ErrorKind, NativeError, NativeResult};
 use crate::object::JavaObject;
-use crate::vm::{current, env, jni_call};
+use crate::vm::{current, env, jni_call, GLOBAL};
 use jni::sys;
 use std::borrow::Cow;
 use std::collections::HashMap;
@@ -10,21 +10,73 @@ use std::ffi::CString;
 use std::ptr::null_mut;
 use std::sync::{PoisonError, RwLock, RwLockReadGuard};
 
-/// A global reference that is never deleted.
+/// A reference to a class loader or class that lasts as long as this library.
+///
+/// The library must not be what keeps a mod in memory: a strong reference to its class loader would prevent
+/// all its classes from ever being unloaded. Therefore only classes of the JDK, which stay anyway, are held.
 #[derive(Clone, Copy)]
-struct Forever(sys::jobject);
-// SAFETY: global references are valid on every thread.
-unsafe impl Send for Forever {}
-unsafe impl Sync for Forever {}
+pub(crate) enum Kept {
+    Strong(sys::jobject),
+    Weak(sys::jobject),
+}
+// SAFETY: global and weak global references are valid on every thread.
+unsafe impl Send for Kept {}
+unsafe impl Sync for Kept {}
+
+impl Kept {
+    fn new(env: *mut sys::JNIEnv, object: &JavaObject, strong: bool) -> NativeResult<Kept> {
+        // SAFETY: a live reference.
+        unsafe {
+            Ok(match strong {
+                true => Kept::Strong(non_null(env, jni_call!(env, NewGlobalRef, object.as_raw()))?),
+                false => Kept::Weak(non_null(env, jni_call!(env, NewWeakGlobalRef, object.as_raw()))?),
+            })
+        }
+    }
+
+    /// Keeps the object alive while in use. `None` if Java has collected it.
+    pub(crate) fn get(self) -> NativeResult<Option<JavaObject>> {
+        match self {
+            // SAFETY: never deleted.
+            Kept::Strong(raw) => Ok(Some(unsafe { JavaObject::adopt(raw, GLOBAL) })),
+            Kept::Weak(raw) => {
+                let (env, frame) = current()?;
+                // SAFETY: a new reference, or null.
+                let object = unsafe { JavaObject::adopt(jni_call!(env, NewLocalRef, raw), frame) };
+                Ok(if object.is_null() { None } else { Some(object) })
+            }
+        }
+    }
+
+    #[inline]
+    pub(crate) fn is_alive(self, env: *mut sys::JNIEnv) -> bool {
+        match self {
+            Kept::Strong(_) => true,
+            // SAFETY: a weak reference that is never deleted.
+            Kept::Weak(raw) => unsafe { jni_call!(env, IsSameObject, raw, null_mut()) == 0 },
+        }
+    }
+}
+
+/// Classes of the JDK, and arrays of them or of primitives. Nothing unloads those.
+fn is_permanent(name: &str) -> bool {
+    let element = name.trim_start_matches('[');
+    let is_array = element.len() < name.len();
+    match (is_array, element.strip_prefix('L')) {
+        (true, None) => true,
+        (true, Some(class)) => class.starts_with("java/"),
+        (false, _) => name.starts_with("java/"),
+    }
+}
 
 #[derive(Default)]
 struct Registry {
-    loaders: Vec<Forever>,
+    loaders: Vec<Kept>,
     class_names: HashMap<String, String>,
     /// "owner\tname\tdescriptor", all with compile-time names, to the run-time name.
     member_names: HashMap<String, String>,
     /// By run-time name.
-    classes: HashMap<String, Forever>,
+    classes: HashMap<String, Kept>,
 }
 
 static REGISTRY: RwLock<Option<Registry>> = RwLock::new(None);
@@ -37,12 +89,10 @@ fn update<R>(change: impl FnOnce(&mut Registry) -> R) -> R {
     change(REGISTRY.write().unwrap_or_else(PoisonError::into_inner).get_or_insert_with(Registry::default))
 }
 
-pub(crate) fn add_loader(loader: sys::jobject) -> NativeResult<()> {
+pub(crate) fn add_loader(loader: &JavaObject) -> NativeResult<()> {
     if !loader.is_null() {
-        let env = env()?;
-        // SAFETY: a live reference.
-        let global = Forever(non_null(env, unsafe { jni_call!(env, NewGlobalRef, loader) })?);
-        update(|r| r.loaders.push(global));
+        let kept = Kept::new(env()?, loader, false)?;
+        update(|r| r.loaders.push(kept));
     }
     Ok(())
 }
@@ -54,7 +104,7 @@ pub(crate) fn add_mapping(line: &str) -> NativeResult<()> {
         ["C", compile, runtime] => update(|r| r.class_names.insert(compile.into(), runtime.into())),
         ["M" | "F", owner, name, descriptor, runtime] => update(|r| r.member_names.insert(format!("{owner}\t{name}\t{descriptor}"), runtime.into())),
         [""] => None,
-        _ => return Err(NativeError::link(format!("malformed mapping line: {line}"))),
+        _ => return Err(NativeError::link(ErrorKind::JniError, format!("malformed mapping line: {line}"))),
     };
     Ok(())
 }
@@ -86,35 +136,40 @@ pub(crate) fn runtime_descriptor(descriptor: &str) -> Cow<'_, str> {
     out.into()
 }
 
-/// The class with this compile-time internal name ("java/util/List" or "[I"). Never unloaded.
+/// The class with this compile-time internal name ("java/util/List" or "[I").
 ///
 /// `FindClass` alone is not enough: on native threads it only sees the system class loader, while Minecraft
 /// and mods live in the one of NeoForge. The loaders handed over by `NativeBridge.load` come first.
-pub(crate) fn find_class(name: &str) -> NativeResult<sys::jclass> {
+pub(crate) fn find_class(name: &str) -> NativeResult<JavaObject> {
+    find_kept(name).map(|(_, class)| class)
+}
+
+/// Also returns the reference for caches. The object keeps the class loaded until it is used.
+pub(crate) fn find_kept(name: &str) -> NativeResult<(Kept, JavaObject)> {
     let runtime = match name.starts_with('[') {
         true => runtime_descriptor(name).into_owned(),
         false => read().as_ref().and_then(|r| r.class_names.get(name).cloned()).unwrap_or_else(|| name.to_owned()),
     };
-    let loaders = match read().as_ref() {
-        Some(r) => match r.classes.get(&runtime) {
-            Some(class) => return Ok(class.0),
-            None => r.loaders.clone(),
-        },
-        None => Vec::new(),
-    };
+    let (known, loaders) = read().as_ref().map_or((None, Vec::new()), |r| (r.classes.get(&runtime).copied(), r.loaders.clone()));
+    if let Some(kept) = known {
+        if let Some(class) = kept.get()? {
+            return Ok((kept, class));
+        }
+    }
     // Without the lock: loading a class runs Java code that may call back into this library.
     let (env, _) = current()?;
     let Some(found) = load(env, &runtime, &loaders)? else {
         let mapped = if runtime == name { String::new() } else { format!(" (runtime name {runtime})") };
-        return Err(NativeError::link(format!("class not found: {name}{mapped}; searched {} ClassLoader(s)", loaders.len())));
+        let message = format!("class not found: {name}{mapped}; searched {} ClassLoader(s)", loaders.len());
+        return Err(NativeError::link(ErrorKind::ClassNotFound, message));
     };
-    // SAFETY: a live class.
-    let global = Forever(non_null(env, unsafe { jni_call!(env, NewGlobalRef, found.as_raw()) })?);
-    // If another thread was faster, one global reference too many exists. That happens a few times at most.
-    Ok(update(|r| r.classes.entry(runtime).or_insert(global).0))
+    // If another thread was faster, one small reference too many exists. That happens a few times at most.
+    let kept = Kept::new(env, &found, is_permanent(&runtime))?;
+    update(|r| r.classes.insert(runtime, kept));
+    Ok((kept, found))
 }
 
-fn load(env: *mut sys::JNIEnv, name: &str, loaders: &[Forever]) -> NativeResult<Option<JavaObject>> {
+fn load(env: *mut sys::JNIEnv, name: &str, loaders: &[Kept]) -> NativeResult<Option<JavaObject>> {
     let c_name = CString::new(name)?;
     if name.starts_with("java/") {
         return find_with_jni(env, &c_name);
@@ -133,7 +188,8 @@ fn load(env: *mut sys::JNIEnv, name: &str, loaders: &[Forever]) -> NativeResult<
         );
         check(env)?;
         for loader in loaders {
-            let arguments = [sys::jvalue { l: dotted.as_raw() }, sys::jvalue { z: 0 }, sys::jvalue { l: loader.0 }];
+            let Some(loader) = loader.get()? else { continue }; // Java no longer uses it
+            let arguments = [sys::jvalue { l: dotted.as_raw() }, sys::jvalue { z: 0 }, sys::jvalue { l: loader.as_raw() }];
             let found = jni_call!(env, CallStaticObjectMethodA, class.as_raw(), for_name, arguments.as_ptr());
             ignore_not_found(env)?; // also for -Xcheck:jni, which wants to see this after every call
             if !found.is_null() {
@@ -179,12 +235,21 @@ fn ignore_not_found(env: *mut sys::JNIEnv) -> NativeResult<()> {
 
 /// What to do when `GetMethodID` and its relatives return null.
 #[cold]
-pub(crate) fn missing_member(env: *mut sys::JNIEnv, what: String) -> NativeError {
-    let Err(error) = check(env) else { return NativeError::link(what) };
+pub(crate) fn missing_member(env: *mut sys::JNIEnv, kind: ErrorKind, what: String) -> NativeError {
+    let Err(error) = check(env) else { return NativeError::link(kind, what) };
     match error.java_class() {
-        "java.lang.NoSuchMethodError" | "java.lang.NoSuchFieldError" => NativeError::link(what),
+        "java.lang.NoSuchMethodError" | "java.lang.NoSuchFieldError" => NativeError::link(kind, what),
         _ => error, // for example an exception in the static initialiser
     }
 }
 
-pub(crate) const NO_CLASS: sys::jclass = null_mut();
+#[cfg(test)]
+mod tests {
+    use super::is_permanent;
+
+    #[test]
+    fn only_the_jdk_stays() {
+        assert!(["java/lang/String", "[I", "[[Ljava/util/List;", "[J"].iter().all(|n| is_permanent(n)));
+        assert!(!["javax/X", "net/minecraft/A", "[Lnet/minecraft/A;", "I", "Lava"].iter().any(|n| is_permanent(n)));
+    }
+}

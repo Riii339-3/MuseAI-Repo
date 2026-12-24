@@ -47,8 +47,12 @@ public final class ClassScanner {
         if (Files.isDirectory(element)) {
             String origin = element.getFileName().toString();
             try (Stream<Path> files = Files.walk(element)) {
-                for (Path file : files.filter(f -> isClassFile(f.getFileName().toString())).sorted().collect(Collectors.toList())) {
-                    add(Files.readAllBytes(file), origin, false, element.relativize(file).toString());
+                for (Path file : files.sorted().collect(Collectors.toList())) {
+                    if (isClassFile(file.getFileName().toString())) {
+                        add(Files.readAllBytes(file), origin, false, element.relativize(file).toString());
+                    } else if (file.getFileName().toString().equals("package-info.class")) {
+                        addPackage(Files.readAllBytes(file));
+                    }
                 }
             }
         } else if (Files.isRegularFile(element) && isArchive(element)) {
@@ -71,6 +75,11 @@ public final class ClassScanner {
             }
             for (Map.Entry<String, JarEntry> entry : entries.entrySet()) {
                 String name = entry.getKey();
+                if (name.endsWith("/package-info.class") && !name.startsWith("META-INF/")) {
+                    try (InputStream in = file.getInputStream(entry.getValue())) {
+                        addPackage(in.readAllBytes());
+                    }
+                }
                 if (isClassFile(name.substring(name.lastIndexOf('/') + 1)) && !name.startsWith("META-INF/")) {
                     if (entry.getValue().getRealName().startsWith("META-INF/versions/") && !hasBaseVersion(file, name)) {
                         database.markVersioned(name.substring(0, name.length() - ".class".length()));
@@ -125,6 +134,18 @@ public final class ClassScanner {
         return name.endsWith(".jar") || name.endsWith(".zip");
     }
 
+    /** Annotations of a package are found on a class of their own. */
+    private void addPackage(byte[] bytes) {
+        try {
+            Visitor visitor = new Visitor();
+            ClassReader reader = new ClassReader(bytes);
+            reader.accept(visitor, ClassReader.SKIP_CODE);
+            database.addPackage(reader.getClassName().replaceFirst("/?package-info$", ""), visitor.annotations);
+        } catch (RuntimeException e) {
+            // Only a hint is missing then.
+        }
+    }
+
     private void add(byte[] bytes, String origin, boolean jdk, String location) {
         try {
             ClassInfo info = read(bytes, origin, jdk);
@@ -156,7 +177,9 @@ public final class ClassScanner {
         private boolean unnamed;
         private final List<String> annotations = new ArrayList<>();
         private final List<MethodInfo> methods = new ArrayList<>();
-        private final List<FieldInfo> fields = new ArrayList<>();
+        private final List<java.util.function.Supplier<FieldInfo>> fields = new ArrayList<>();
+        /** Static fields, with whether everything stored in them by the static initialiser is a new object. */
+        private final Map<String, Boolean> initialized = new java.util.HashMap<>();
 
         Visitor() {
             super(API);
@@ -201,10 +224,8 @@ public final class ClassScanner {
 
         @Override
         public FieldVisitor visitField(int access, String name, String descriptor, String signature, Object value) {
-            if ((access & Opcodes.ACC_SYNTHETIC) != 0) {
-                return null;
-            }
             List<String> found = new ArrayList<>();
+            List<String> onType = new ArrayList<>();
             return new FieldVisitor(API) {
                 @Override
                 public AnnotationVisitor visitAnnotation(String annotation, boolean visible) {
@@ -213,8 +234,18 @@ public final class ClassScanner {
                 }
 
                 @Override
+                public AnnotationVisitor visitTypeAnnotation(int typeRef, org.objectweb.asm.TypePath path, String annotation, boolean visible) {
+                    if (path == null) { // not that of an array element or type argument
+                        onType.add(Type.getType(annotation).getInternalName());
+                    }
+                    return null;
+                }
+
+                @Override
                 public void visitEnd() {
-                    fields.add(new FieldInfo(name, descriptor, signature, access, (access & Opcodes.ACC_DEPRECATED) != 0, value, found));
+                    boolean constantObject = (access & Opcodes.ACC_STATIC) != 0 && (access & Opcodes.ACC_FINAL) != 0;
+                    fields.add(() -> new FieldInfo(name, descriptor, signature, access, (access & Opcodes.ACC_DEPRECATED) != 0, value, found, onType,
+                            constantObject && initialized.getOrDefault(name + descriptor, false)));
                 }
             };
         }
@@ -222,7 +253,7 @@ public final class ClassScanner {
         @Override
         public MethodVisitor visitMethod(int access, String name, String descriptor, String signature, String[] exceptions) {
             if (name.equals("<clinit>")) {
-                return null;
+                return new Initializer(this.name, initialized);
             }
             List<String> thrown = exceptions == null ? List.of() : List.of(exceptions);
             return new MethodDetails(access, descriptor, (names, found) -> methods.add(new MethodInfo(name, descriptor, signature, access,
@@ -234,7 +265,108 @@ public final class ClassScanner {
                 return null;
             }
             return new ClassInfo(name, access, signature, superName, interfaces, outerName, simpleName,
-                    (access & Opcodes.ACC_DEPRECATED) != 0, annotations, methods, fields, origin, jdk);
+                    (access & Opcodes.ACC_DEPRECATED) != 0, annotations, methods,
+                    fields.stream().map(java.util.function.Supplier::get).collect(Collectors.toList()), origin, jdk);
+        }
+    }
+
+    /** Finds {@code X = new Y(..)}: a value that comes straight from a constructor is not null. */
+    private static final class Initializer extends MethodVisitor {
+        private final String owner;
+        private final Map<String, Boolean> result;
+        private final java.util.Set<Label> targets = new java.util.HashSet<>();
+        private boolean created;
+
+        Initializer(String owner, Map<String, Boolean> result) {
+            super(API);
+            this.owner = owner;
+            this.result = result;
+        }
+
+        @Override
+        public void visitMethodInsn(int opcode, String owner, String name, String descriptor, boolean isInterface) {
+            created = opcode == Opcodes.INVOKESPECIAL && name.equals("<init>");
+        }
+
+        @Override
+        public void visitFieldInsn(int opcode, String owner, String name, String descriptor) {
+            if (opcode == Opcodes.PUTSTATIC && owner.equals(this.owner)) {
+                result.merge(name + descriptor, created, Boolean::logicalAnd);
+            }
+            created = false;
+        }
+
+        @Override
+        public void visitLabel(Label label) {
+            created &= !targets.contains(label); // line numbers are labels too, but nothing jumps there
+        }
+
+        @Override
+        public void visitJumpInsn(int opcode, Label label) {
+            targets.add(label);
+            created = false;
+        }
+
+        @Override
+        public void visitTableSwitchInsn(int min, int max, Label other, Label... labels) {
+            switchTo(other, labels);
+        }
+
+        @Override
+        public void visitLookupSwitchInsn(Label other, int[] keys, Label[] labels) {
+            switchTo(other, labels);
+        }
+
+        private void switchTo(Label other, Label... labels) {
+            targets.add(other);
+            targets.addAll(List.of(labels));
+            created = false;
+        }
+
+        @Override
+        public void visitTryCatchBlock(Label start, Label end, Label handler, String type) {
+            targets.add(handler);
+        }
+
+        @Override
+        public void visitInsn(int opcode) {
+            created = opcode >= Opcodes.IASTORE && opcode <= Opcodes.SASTORE; // the last element of {a, b, c}
+        }
+
+        @Override
+        public void visitIntInsn(int opcode, int operand) {
+            created = opcode == Opcodes.NEWARRAY;
+        }
+
+        @Override
+        public void visitVarInsn(int opcode, int index) {
+            created = false;
+        }
+
+        @Override
+        public void visitTypeInsn(int opcode, String type) {
+            created = opcode == Opcodes.ANEWARRAY || opcode == Opcodes.CHECKCAST && created;
+        }
+
+        @Override
+        public void visitInvokeDynamicInsn(String name, String descriptor, org.objectweb.asm.Handle bootstrap, Object... arguments) {
+            created = bootstrap.getOwner().equals("java/lang/invoke/LambdaMetafactory")
+                    || bootstrap.getOwner().equals("java/lang/invoke/StringConcatFactory");
+        }
+
+        @Override
+        public void visitLdcInsn(Object value) {
+            created = value instanceof String || value instanceof Type;
+        }
+
+        @Override
+        public void visitIincInsn(int index, int increment) {
+            created = false;
+        }
+
+        @Override
+        public void visitMultiANewArrayInsn(String descriptor, int dimensions) {
+            created = true;
         }
     }
 

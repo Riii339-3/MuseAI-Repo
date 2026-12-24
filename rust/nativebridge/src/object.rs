@@ -1,6 +1,6 @@
 //! References to Java objects and the relation between their types.
 
-use crate::error::{check, NativeError, NativeResult};
+use crate::error::{NativeError, NativeResult};
 use crate::member::{Class, Return, Value};
 use crate::reference::Global;
 use crate::registry;
@@ -38,7 +38,7 @@ pub unsafe trait JavaType: Sized {
 
     /// The class, loaded on first use.
     #[doc(hidden)]
-    fn jclass() -> NativeResult<sys::jclass>;
+    fn jclass() -> NativeResult<JavaObject>;
 
     /// This value as a plain object.
     fn as_object(&self) -> &JavaObject {
@@ -73,8 +73,12 @@ pub unsafe trait JavaType: Sized {
     /// Java's `instanceof`. False for null.
     fn instance_of<T: JavaType>(&self) -> NativeResult<bool> {
         let raw = self.as_object().live()?;
+        if raw.is_null() {
+            return Ok(false);
+        }
+        let class = T::jclass()?;
         // SAFETY: a live reference and a loaded class.
-        Ok(!raw.is_null() && unsafe { jni_call!(env()?, IsInstanceOf, raw, T::jclass()?) } != 0)
+        Ok(unsafe { jni_call!(env()?, IsInstanceOf, raw, class.as_raw()) } != 0)
     }
 
     /// Java's cast: another reference to the same object. Null can be cast to everything.
@@ -120,7 +124,7 @@ unsafe impl JavaType for JavaObject {
         "Ljava/lang/Object;".into()
     }
 
-    fn jclass() -> NativeResult<sys::jclass> {
+    fn jclass() -> NativeResult<JavaObject> {
         OBJECT.get()
     }
 }
@@ -221,6 +225,14 @@ impl JavaObject {
     pub unsafe fn get_field<R: Return>(&self, name: &str, descriptor: &str) -> NativeResult<R> {
         crate::member::field_dynamic(self, name, descriptor)
     }
+
+    /// Writes a field that was not generated. Fails with [`crate::ErrorKind::AccessDenied`] if it is final.
+    ///
+    /// # Safety
+    /// The value must be what the descriptor says.
+    pub unsafe fn set_field(&self, name: &str, descriptor: &str, value: impl Into<Value>) -> NativeResult<()> {
+        crate::member::set_field_dynamic(self, name, descriptor, value.into())
+    }
 }
 
 /// Another reference to the same object.
@@ -276,7 +288,7 @@ macro_rules! java_type {
         // SAFETY: the callers define transparent wrappers.
         unsafe impl $(<$($p: $crate::JavaType),+>)? $crate::JavaType for $name $(<$($p),+>)? {
             fn descriptor() -> ::std::borrow::Cow<'static, str> { ::std::borrow::Cow::Borrowed($descriptor) }
-            fn jclass() -> $crate::NativeResult<$crate::jni::sys::jclass> { $class.get() }
+            fn jclass() -> $crate::NativeResult<$crate::JavaObject> { $class.get() }
         }
         $crate::java_value!($name $(<$($p),+>)?, $parent);
     };
@@ -326,20 +338,12 @@ unsafe impl Is<JavaClass> for JavaClass {}
 impl JavaClass {
     /// The class with this name ("com.example.Thing"), found like all generated classes.
     pub fn for_name(name: &str) -> NativeResult<JavaClass> {
-        JavaClass::from_jclass(registry::find_class(&name.replace('.', "/"))?)
+        Ok(JavaClass(registry::find_class(&name.replace('.', "/"))?.clone()))
     }
 
     /// The class a Rust type stands for.
     pub fn of<T: JavaType>() -> NativeResult<JavaClass> {
-        JavaClass::from_jclass(T::jclass()?)
-    }
-
-    fn from_jclass(raw: sys::jclass) -> NativeResult<JavaClass> {
-        let (env, frame) = current()?;
-        // SAFETY: a valid class reference, copied into this frame.
-        let object = unsafe { JavaObject::adopt(jni_call!(env, NewLocalRef, raw), frame) };
-        check(env)?;
-        Ok(JavaClass(object))
+        Ok(JavaClass(T::jclass()?.clone()))
     }
 
     /// "java.util.List"
@@ -354,5 +358,21 @@ impl JavaClass {
     /// `R` and the arguments must be what the descriptor says.
     pub unsafe fn call_static<R: Return>(&self, name: &str, descriptor: &str, arguments: &[Value]) -> NativeResult<R> {
         crate::member::call_static_dynamic(self, name, descriptor, arguments)
+    }
+
+    /// Reads a static field that was not generated.
+    ///
+    /// # Safety
+    /// `R` must be what the descriptor says.
+    pub unsafe fn get_static_field<R: Return>(&self, name: &str, descriptor: &str) -> NativeResult<R> {
+        crate::member::static_field_dynamic(self, name, descriptor)
+    }
+
+    /// Writes a static field that was not generated. Fails with [`crate::ErrorKind::AccessDenied`] if it is final.
+    ///
+    /// # Safety
+    /// The value must be what the descriptor says.
+    pub unsafe fn set_static_field(&self, name: &str, descriptor: &str, value: impl Into<Value>) -> NativeResult<()> {
+        crate::member::set_static_field_dynamic(self, name, descriptor, value.into())
     }
 }

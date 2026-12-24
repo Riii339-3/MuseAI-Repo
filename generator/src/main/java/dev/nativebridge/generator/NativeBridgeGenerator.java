@@ -18,7 +18,7 @@ public final class NativeBridgeGenerator {
 
     /** Files copied from this JAR to the crates for Rust. */
     private static final List<String> CRATES = List.of(
-            "nativebridge/Cargo.toml", "nativebridge/build.rs", "nativebridge/src/lib.rs", "nativebridge/src/array.rs", "nativebridge/src/error.rs",
+            "nativebridge/Cargo.toml", "nativebridge/build.rs", "nativebridge/src/lib.rs", "nativebridge/src/array.rs", "nativebridge/src/character.rs", "nativebridge/src/error.rs",
             "nativebridge/src/iterate.rs", "nativebridge/src/member.rs", "nativebridge/src/native.rs", "nativebridge/src/object.rs",
             "nativebridge/src/pass.rs", "nativebridge/src/peer.rs", "nativebridge/src/reference.rs", "nativebridge/src/registry.rs",
             "nativebridge/src/string.rs", "nativebridge/src/vm.rs", "nativebridge-macros/Cargo.toml", "nativebridge-macros/src/lib.rs",
@@ -43,6 +43,8 @@ public final class NativeBridgeGenerator {
         public final Map<String, Integer> compileOnly = new TreeMap<>();
         /** Differences between compile and runtime classpath. */
         public final List<String> runtimeDifferences = new ArrayList<>();
+        /** Fields that were given a name for Rust but do not exist. */
+        public final List<String> unknownFieldNames = new ArrayList<>();
         public final List<ClassDatabase.Duplicate> duplicates = new ArrayList<>();
     }
 
@@ -83,7 +85,7 @@ public final class NativeBridgeGenerator {
 
         OutputTree out = new OutputTree(config.outputDirectory);
         if (config.language == GeneratorConfig.Language.RUST) {
-            rust(model, database, mappings, config, out);
+            rust(model, database, mappings, config, out, report);
         } else {
             cpp(model, database, mappings, config, out, report);
         }
@@ -118,15 +120,17 @@ public final class NativeBridgeGenerator {
         }
     }
 
-    private static void rust(ApiModel model, ClassDatabase database, Mappings mappings, GeneratorConfig config, OutputTree out) throws IOException {
+    private static void rust(ApiModel model, ClassDatabase database, Mappings mappings, GeneratorConfig config, OutputTree out, Report report)
+            throws IOException {
         for (String file : CRATES) {
             out.write(file, resource("rust/" + file));
         }
         // The same fingerprint as in the manifest, which the run for C++ writes from the same input.
         MetadataGenerator metadata = new MetadataGenerator(model, database, null, mappings, config);
         metadata.generate(out);
-        RustGenerator generator = new RustGenerator(model, database, new RustNames(model, database, config));
+        RustGenerator generator = new RustGenerator(model, database, new RustNames(model, database, config), config);
         generator.generate(out, "nativebridge/", metadata.fingerprint());
+        report.unknownFieldNames.addAll(generator.unknownFieldNames());
         out.write("metadata/types.tsv", generator.types(metadata));
     }
 

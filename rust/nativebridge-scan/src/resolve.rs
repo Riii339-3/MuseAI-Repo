@@ -76,7 +76,7 @@ const PRIMITIVES: [(&str, &str, &str); 8] = [
     ("f64", "double", "D"),
 ];
 const STANDARD: [&str; 5] = ["String", "Vec", "Option", "Result", "str"];
-const RUNTIME: [&str; 5] = ["JavaObject", "JavaString", "JavaClass", "JavaArray", "NativeResult"];
+const RUNTIME: [&str; 6] = ["JavaObject", "JavaString", "JavaChar", "JavaClass", "JavaArray", "NativeResult"];
 const DEPTH: usize = 32;
 
 /// Values of the parameters of a generic type alias.
@@ -210,6 +210,7 @@ impl<'a> Resolver<'a> {
             Some(Target::Bridge(name)) => match name.as_str() {
                 "JavaObject" => Ok(JavaType::new("Object", "Ljava/lang/Object;")),
                 "JavaString" => Ok(string()),
+                "JavaChar" => Ok(JavaType::new("char", "C")),
                 "JavaClass" => Ok(JavaType::new("Class<?>", "Ljava/lang/Class;")),
                 "JavaArray" => Ok(self.value(only()?, module, arguments, depth + 1)?.array()),
                 name => self.generated(name, &p.path, module, arguments, depth).ok_or_else(|| unknown(&text))?,

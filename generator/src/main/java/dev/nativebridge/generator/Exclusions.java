@@ -53,7 +53,7 @@ final class Exclusions {
         return patterns.stream().anyMatch(p -> p.matcher(binary).matches() || p.matcher(source).matches());
     }
 
-    private static boolean matchesMember(List<Pattern> patterns, String owner, String member, String descriptor) {
+    static boolean matchesMember(List<Pattern> patterns, String owner, String member, String descriptor) {
         String binary = owner.replace('/', '.') + "#" + member;
         String source = binary.replace('$', '.');
         String suffix = descriptor.replace('/', '.');
@@ -88,7 +88,7 @@ final class Exclusions {
     }
 
     boolean allowsField(ClassInfo owner, FieldInfo f) {
-        return allowsAccess(f.access) && !matchesMember(fields, owner.name, f.name, "");
+        return (config.syntheticFields || !f.isSynthetic()) && allowsAccess(f.access) && !matchesMember(fields, owner.name, f.name, "");
     }
 
     private boolean allowsAccess(int access) {

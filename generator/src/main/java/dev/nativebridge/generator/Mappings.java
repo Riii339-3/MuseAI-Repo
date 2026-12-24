@@ -18,6 +18,8 @@ public final class Mappings {
     private final Map<String, String> classes = new HashMap<>();
     private final Map<String, String> methods = new HashMap<>();
     private final Map<String, String> fields = new HashMap<>();
+    /** Descriptor to runtime name for the fields whose descriptors are in the file. Tells fields of the same name apart. */
+    private final Map<String, Map<String, String>> typedFields = new HashMap<>();
 
     static Mappings identity() {
         return new Mappings();
@@ -58,6 +60,23 @@ public final class Mappings {
         return fields.get(owner + ' ' + name);
     }
 
+    /** Also right for two fields of the same name, which javac does not produce but other tools do. */
+    String field(String owner, String name, String descriptor) {
+        Map<String, String> typed = typedFields.get(owner + ' ' + name);
+        if (typed == null) {
+            return field(owner, name);
+        }
+        String runtime = typed.get(descriptor);
+        return name.equals(runtime) ? null : runtime;
+    }
+
+    private void putField(String owner, String name, String descriptor, String runtime) {
+        putIfDifferent(fields, owner + ' ' + name, name, runtime);
+        if (descriptor != null) {
+            typedFields.computeIfAbsent(owner + ' ' + name, k -> new HashMap<>()).put(descriptor, runtime);
+        }
+    }
+
     private void readTsrg(List<String> lines) {
         String owner = null;
         for (String line : lines) {
@@ -79,7 +98,7 @@ public final class Mappings {
                 if (method) {
                     putIfDifferent(methods, owner + ' ' + p[0] + p[1], p[0], p[2]);
                 } else { // "name mapped" or, in TSRG2, "name descriptor mapped"
-                    putIfDifferent(fields, owner + ' ' + p[0], p[0], p[p.length - 1]);
+                    putField(owner, p[0], p.length == 3 ? p[1] : null, p[p.length - 1]);
                 }
             }
         }
@@ -94,7 +113,7 @@ public final class Mappings {
                     break;
                 case "FD:": {
                     String target = p[p.length == 5 ? 3 : 2]; // XSRG carries descriptors
-                    putIfDifferent(fields, owner(p[1]) + ' ' + member(p[1]), member(p[1]), member(target));
+                    putField(owner(p[1]), member(p[1]), p.length == 5 ? p[2] : null, member(target));
                     break;
                 }
                 case "MD:":
@@ -126,7 +145,7 @@ public final class Mappings {
             String rest = left.substring(space + 1);
             int paren = rest.indexOf('(');
             if (paren < 0) {
-                putIfDifferent(fields, owner + ' ' + rest, rest, right);
+                putField(owner, rest, descriptorOf(type), right);
             } else {
                 StringBuilder descriptor = new StringBuilder("(");
                 String args = rest.substring(paren + 1, rest.indexOf(')'));

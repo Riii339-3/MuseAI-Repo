@@ -103,6 +103,7 @@ public class NativeBridgePlugin implements Plugin<Project> {
         scan.getMembers().getIncludeProtected().convention(false);
         scan.getMembers().getIncludePackagePrivate().convention(false);
         scan.getMembers().getIncludePrivate().convention(false);
+        scan.getMembers().getIncludeSynthetic().convention(false);
 
         extension.getCpp().getIncludeDepth().convention(3);
         extension.getCpp().getMaxIncludes().convention(200);
@@ -147,6 +148,10 @@ public class NativeBridgePlugin implements Plugin<Project> {
         s.getIncludeProtected().set(scan.getMembers().getIncludeProtected());
         s.getIncludePackagePrivate().set(scan.getMembers().getIncludePackagePrivate());
         s.getIncludePrivate().set(scan.getMembers().getIncludePrivate());
+        s.getIncludeSynthetic().set(scan.getMembers().getIncludeSynthetic());
+        s.getRustFieldNames().set(e.getRust().getFieldNames());
+        s.getNonNullFields().set(e.getRust().getNonNullFields());
+        s.getNullableFields().set(e.getRust().getNullableFields());
         s.getExcludedPackages().set(e.getExclude().getPackages());
         s.getExcludedPackages().add("dev.nativebridge"); // the bootstrap is only needed from Java
         s.getExcludedClasses().set(e.getExclude().getClasses());
@@ -191,7 +196,7 @@ public class NativeBridgePlugin implements Plugin<Project> {
 
     private static void addBootstrap(Project project) {
         String version = NativeBridgePlugin.class.getPackage().getImplementationVersion();
-        String notation = "dev.nativebridge:bootstrap:" + (version == null ? "0.4.0" : version);
+        String notation = "dev.nativebridge:bootstrap:" + (version == null ? "0.5.0" : version);
         project.getDependencies().add(JavaPlugin.IMPLEMENTATION_CONFIGURATION_NAME, notation);
         // Jar-in-Jar lets several mods share one copy, NeoForge keeps the newest.
         project.getPluginManager().withPlugin(HostBuild.MOD_DEV_GRADLE, p -> project.getDependencies().add("jarJar", notation));

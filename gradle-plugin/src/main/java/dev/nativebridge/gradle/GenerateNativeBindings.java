@@ -92,6 +92,18 @@ public abstract class GenerateNativeBindings extends DefaultTask {
         Property<Boolean> getIncludePrivate();
 
         @Input
+        Property<Boolean> getIncludeSynthetic();
+
+        @Input
+        MapProperty<String, String> getRustFieldNames();
+
+        @Input
+        ListProperty<String> getNonNullFields();
+
+        @Input
+        ListProperty<String> getNullableFields();
+
+        @Input
         ListProperty<String> getExcludedPackages();
 
         @Input
@@ -158,6 +170,10 @@ public abstract class GenerateNativeBindings extends DefaultTask {
                     to.getIncludeProtected().set(from.getIncludeProtected());
                     to.getIncludePackagePrivate().set(from.getIncludePackagePrivate());
                     to.getIncludePrivate().set(from.getIncludePrivate());
+                    to.getIncludeSynthetic().set(from.getIncludeSynthetic());
+                    to.getRustFieldNames().set(from.getRustFieldNames());
+                    to.getNonNullFields().set(from.getNonNullFields());
+                    to.getNullableFields().set(from.getNullableFields());
                     to.getExcludedPackages().set(from.getExcludedPackages());
                     to.getExcludedClasses().set(from.getExcludedClasses());
                     to.getExcludedMethods().set(from.getExcludedMethods());

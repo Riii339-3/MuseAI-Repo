@@ -14,6 +14,7 @@ import java.util.zip.CRC32;
 public final class ClassDatabase {
     private final Map<String, ClassInfo> classes = new TreeMap<>();
     private final Map<String, Long> checksums = new TreeMap<>();
+    private final Map<String, List<String>> packages = new TreeMap<>();
     private final Set<String> versioned = new HashSet<>();
     private final List<Duplicate> duplicates = new ArrayList<>();
     private final List<String> warnings = new ArrayList<>();
@@ -43,6 +44,16 @@ public final class ClassDatabase {
         } else {
             duplicates.add(new Duplicate(info.name, known.origin, info.origin, checksums.get(info.name) == crc.getValue()));
         }
+    }
+
+    /** Annotations in package-info.java. As for classes, the first one on the classpath counts. */
+    void addPackage(String name, List<String> annotations) {
+        packages.putIfAbsent(name, List.copyOf(annotations));
+    }
+
+    /** Of the package with this internal name ("a/b"). */
+    List<String> packageAnnotations(String name) {
+        return packages.getOrDefault(name, List.of());
     }
 
     void warn(String message) {

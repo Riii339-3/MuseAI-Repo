@@ -41,6 +41,10 @@ public abstract class GenerateAction implements WorkAction<GenerateNativeBinding
         c.protectedMembers = s.getIncludeProtected().get();
         c.packagePrivateMembers = s.getIncludePackagePrivate().get();
         c.privateMembers = s.getIncludePrivate().get();
+        c.syntheticFields = s.getIncludeSynthetic().get();
+        c.rustFieldNames.putAll(s.getRustFieldNames().get());
+        c.nonNullFields = s.getNonNullFields().get();
+        c.nullableFields = s.getNullableFields().get();
         c.excludedPackages = s.getExcludedPackages().get();
         c.excludedClasses = s.getExcludedClasses().get();
         c.excludedMethods = s.getExcludedMethods().get();
@@ -57,6 +61,7 @@ public abstract class GenerateAction implements WorkAction<GenerateNativeBinding
                 log(report);
             } else { // the rest would be the same as for C++
                 LOG.lifecycle("NativeBridge: {} classes generated for Rust, {} of {} files changed", report.generatedClasses, report.changedFiles, report.files);
+                report.unknownFieldNames.forEach(f -> LOG.warn("NativeBridge: rust.fieldName(\"{}\", ..) has no effect, there is no such field", f));
             }
         } catch (IOException e) {
             throw new UncheckedIOException(e);

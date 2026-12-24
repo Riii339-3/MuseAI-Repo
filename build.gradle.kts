@@ -3,7 +3,7 @@ subprojects {
     apply(plugin = "maven-publish")
 
     group = "dev.nativebridge"
-    version = "0.4.0"
+    version = "0.5.0"
 
     // Old enough for every JVM that runs Gradle or the game.
     configure<JavaPluginExtension> {

@@ -120,9 +120,13 @@ public final class ClassInfo {
         public final Object constant;
         /** Internal names of the annotations. */
         public final List<String> annotations;
+        /** Annotations of the field's type, such as those of JSpecify. Not part of {@link #annotations}. */
+        public final List<String> typeAnnotations;
+        /** A static final field that the static initialiser sets to a new object, and to nothing else. */
+        public final boolean initialized;
 
         FieldInfo(String name, String descriptor, String signature, int access, boolean deprecated, Object constant,
-                List<String> annotations) {
+                List<String> annotations, List<String> typeAnnotations, boolean initialized) {
             this.name = name;
             this.descriptor = descriptor;
             this.signature = signature;
@@ -130,6 +134,8 @@ public final class ClassInfo {
             this.deprecated = deprecated;
             this.constant = constant;
             this.annotations = List.copyOf(annotations);
+            this.typeAnnotations = List.copyOf(typeAnnotations);
+            this.initialized = initialized;
         }
 
         public boolean isStatic() {
@@ -138,6 +144,27 @@ public final class ClassInfo {
 
         public boolean isFinal() {
             return (access & Opcodes.ACC_FINAL) != 0;
+        }
+
+        /** Compiler generated, e.g. the reference of an inner class to the outer one. */
+        public boolean isSynthetic() {
+            return (access & Opcodes.ACC_SYNTHETIC) != 0;
+        }
+
+        public boolean isVolatile() {
+            return (access & Opcodes.ACC_VOLATILE) != 0;
+        }
+
+        public boolean isTransient() {
+            return (access & Opcodes.ACC_TRANSIENT) != 0;
+        }
+
+        public boolean isEnumConstant() {
+            return (access & Opcodes.ACC_ENUM) != 0;
+        }
+
+        public boolean isPrimitive() {
+            return descriptor.length() == 1;
         }
     }
 }
