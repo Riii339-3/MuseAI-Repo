@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "shadercore",
+  "version": "${version}",
+  "name": "Shader Core",
+  "description": "Original shader mod (Phase 1 scaffold).",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "io.github.riiimc.shadercore.fabric.ShaderCoreFabricClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "26.1.2",
+    "java": ">=25"
+  }
+}
