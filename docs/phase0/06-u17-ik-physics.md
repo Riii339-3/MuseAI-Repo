@@ -227,7 +227,7 @@ Unity を実行できないため、**上流の出力を直接は取れない**�
 | P2-4b | 揺れ物理の積分（`JiggleJobSimulate`） | ✅ **完了**（`jiggle/sim.rs`、7 テスト） | Verlet・拘束・カプセル衝突・substeps・風。掴みと広域マップは移植せず（線形走査で代替、doc に明記） |
 | P2-3b | プランナ・体格フィット（`BasisEeriePlanner` / `BasisBodyFitCores`） | ✅ **完了**（`plan.rs` 11 テスト / `fit.rs` 14 テスト） | フレーム計画（肩・腕・脚・足 IK の可否）と体格フィット（対数空間の帯・証拠の蓄積） |
 | P2-4 | Jiggle 物理（Verlet + カプセル + グリッド + substeps + 風） | **入力側のみ完了**（P2-4a）。積分は未着手 | 静止・落下・カプセル衝突のテストが通る |
-| P2-5 | Java アダプタ + JNI バッファ | **一部完了**（脚 IK・揺れ・脊椎・腕の境界。Rust 23 テスト / Java 17 テスト） | フレーム計画のアダプタ、一括転送、クライアントの毎フレーム駆動が残り |
+| P2-5 | Java アダプタ + JNI バッファ | **一部完了**（脚 IK・揺れ・脊椎・腕・フレーム計画の境界。Rust 26 テスト / Java 22 テスト） | 体格フィットのアダプタ、一括転送、クライアントの毎フレーム駆動が残り |
 
 移植済みのコードは `native/crates/bmc-anim/`（`pose.rs` / `spine.rs` / `leg.rs` / `shoulder.rs` / `arm.rs` /
 `plan.rs` / `fit.rs` / `math.rs` / `jiggle/{params,collider,sim}.rs`）。`cargo test --workspace` で検証し、`native.yml` は

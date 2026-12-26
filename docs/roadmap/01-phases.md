@@ -290,10 +290,11 @@ Java から叩く等）はまだ無い。JNI の往復コストやスレッド�
 
 ### P2-5（Java アダプタ + JNI バッファ）の現状
 
-脚 IK・揺れ・脊椎・腕を Java から呼ぶ経路を通してある（`core/.../nativebridge/AnimBridge.java`、
-`native/crates/bmc-jni/src/anim.rs`）。脚 IK は Native 確保バッファ + `long` ハンドル、
-揺れ・脊椎・腕は**状態を Native に持つセッション**（`AnimBridge.JiggleRig` / `SpineRig` / `ArmRig`）。
-エラーはコード。フレーム計画のアダプタ・一括転送・クライアント駆動は未接続。
+脚 IK・揺れ・脊椎・腕・フレーム計画を Java から呼ぶ経路を通してある
+（`core/.../nativebridge/AnimBridge.java`、`native/crates/bmc-jni/src/anim.rs`）。
+脚 IK は Native 確保バッファ + `long` ハンドル、揺れ・脊椎・腕・計画は**状態を Native に持つ
+セッション**（`JiggleRig` / `SpineRig` / `ArmRig` / `PlanRig`）。エラーはコード。
+体格フィットのアダプタ・一括転送・クライアント駆動は未接続。
 **毎フレームの一括転送・脊椎/腕/揺れのアダプタ・クライアントの駆動は未接続**
 （[`architecture/02-java-native-bridge.md`](../architecture/02-java-native-bridge.md) §10）。
 
