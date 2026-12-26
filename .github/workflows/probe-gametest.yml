@@ -50,6 +50,15 @@ jobs:
           echo "::notice title=namespaces::$(grep -m1 'Enabled Gametest Namespaces' /tmp/gt.log | head -c 200)"
           echo "::notice title=passed::$(grep -m3 -E 'required tests passed|All tests passed|test.*passed' /tmp/gt.log | tr '\n' '~' | head -c 400)"
           echo "::notice title=tests-found::$(grep -m8 -E 'basismc' /tmp/gt.log | tr '\n' '~' | head -c 600)"
+          # コンパイルエラーは symbol 行まで出さないと原因が分からない
+          n=0
+          while IFS= read -r line; do
+            echo "::error title=javac::${line:0:400}"
+            n=$((n+1))
+            [ "$n" -ge 12 ] && break
+          done < <(grep -n -A4 'error:' /tmp/gt.log | head -12 || true)
+          # forge の jar に GameTestHolder があるか（パッケージ名の確認）
+          echo "::error title=holders::$(for j in $(find ~/.gradle -name 'forge-*.jar' | head -5); do echo "$j: $(unzip -l \"$j\" 2>/dev/null | grep -c 'gametest/GameTestHolder')"; done | tr '\n' '~' | head -c 700)"
           n=0
           while IFS= read -r line; do
             echo "::error title=err::${line:0:500}"
@@ -94,6 +103,15 @@ jobs:
           echo "::notice title=namespaces::$(grep -m1 'Enabled Gametest Namespaces' /tmp/gt.log | head -c 200)"
           echo "::notice title=passed::$(grep -m3 -E 'required tests passed|All tests passed|test.*passed' /tmp/gt.log | tr '\n' '~' | head -c 400)"
           echo "::notice title=tests-found::$(grep -m8 -E 'basismc' /tmp/gt.log | tr '\n' '~' | head -c 600)"
+          # コンパイルエラーは symbol 行まで出さないと原因が分からない
+          n=0
+          while IFS= read -r line; do
+            echo "::error title=javac::${line:0:400}"
+            n=$((n+1))
+            [ "$n" -ge 12 ] && break
+          done < <(grep -n -A4 'error:' /tmp/gt.log | head -12 || true)
+          # forge の jar に GameTestHolder があるか（パッケージ名の確認）
+          echo "::error title=holders::$(for j in $(find ~/.gradle -name 'forge-*.jar' | head -5); do echo "$j: $(unzip -l \"$j\" 2>/dev/null | grep -c 'gametest/GameTestHolder')"; done | tr '\n' '~' | head -c 700)"
           n=0
           while IFS= read -r line; do
             echo "::error title=err::${line:0:500}"
