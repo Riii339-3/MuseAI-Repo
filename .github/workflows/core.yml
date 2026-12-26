@@ -17,6 +17,7 @@ on:
       - "native/**"
       - "tests/jni/**"
       - ".github/workflows/core.yml"
+  workflow_dispatch:
 
 permissions:
   contents: read
