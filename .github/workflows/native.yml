@@ -115,8 +115,6 @@ jobs:
 
   release-targets:
     name: release build (${{ matrix.target }})
-    # macOS / Windows ランナーは消費が大きいため、通常の push では Linux のみ回す。
-    if: github.event_name == 'workflow_dispatch' || matrix.expensive != true
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
@@ -131,14 +129,6 @@ jobs:
             lib: libbmc_jni.so
             apt: gcc-aarch64-linux-gnu
             linker: aarch64-linux-gnu-gcc
-          - os: windows-latest
-            target: x86_64-pc-windows-msvc
-            lib: bmc_jni.dll
-            expensive: true
-          - os: macos-latest
-            target: aarch64-apple-darwin
-            lib: libbmc_jni.dylib
-            expensive: true
     defaults:
       run:
         working-directory: native
@@ -191,12 +181,76 @@ jobs:
           path: native/target/${{ matrix.target }}/release/${{ matrix.lib }}
           if-no-files-found: error
 
+  # macOS / Windows は課金単価が高い（macOS は 1 分あたり 10 倍）ため、
+  # 通常の push では回さず、手動実行のときだけ 4 ターゲットすべてをビルドする。
+  release-targets-extra:
+    name: release build (${{ matrix.target }}) [手動実行のみ]
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            lib: bmc_jni.dll
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            lib: libbmc_jni.dylib
+    defaults:
+      run:
+        working-directory: native
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: native
+          key: ${{ matrix.target }}
+
+      - name: ビルド
+        shell: bash
+        run: |
+          set -o pipefail
+          cargo build --release --target ${{ matrix.target }} -p bmc-jni 2>&1 | tee build.log && exit 0
+          n=0
+          while IFS= read -r line; do
+            echo "::error title=cargo::${line:0:900}"
+            n=$((n+1))
+            [ "$n" -ge 8 ] && break
+          done < <(grep -nE "^error" build.log || true)
+          exit 1
+
+      - name: 成果物の確認
+        shell: bash
+        run: |
+          set -e
+          f="target/${{ matrix.target }}/release/${{ matrix.lib }}"
+          ls -l "$f"
+          echo "::notice title=${{ matrix.target }}::OK ($(wc -c < "$f") bytes)"
+
+      - name: 成果物をアップロード
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.target }}
+          path: native/target/${{ matrix.target }}/release/${{ matrix.lib }}
+          if-no-files-found: error
+
   # 4 ターゲットのライブラリを 1 つの jar に同梱し、その jar から実際にロードする。
   jar-bundle:
     name: jar 同梱とロード試験
-    needs: release-targets
+    needs: [release-targets, release-targets-extra]
+    # 手動実行時は 4 種、通常の push では Linux の 2 種を期待する
+    if: always() && needs.release-targets.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      EXPECTED_NATIVE: ${{ github.event_name == 'workflow_dispatch' && '4' || '2' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -244,9 +298,9 @@ jobs:
           echo "対象: $jar"
           unzip -l "$jar" | grep -E "basismc/native/" | tee /tmp/entries.txt
           count=$(grep -cE "basismc/native/.*(libbmc_jni\.so|bmc_jni\.dll|libbmc_jni\.dylib)$" /tmp/entries.txt || true)
-          echo "::notice title=bundled::native ライブラリ $count 種"
-          if [ "$count" -lt 4 ]; then
-            echo "::error::jar に 4 種そろっていません（$count）"
+          echo "::notice title=bundled::native ライブラリ $count 種（期待 $EXPECTED_NATIVE）"
+          if [ "$count" -lt "$EXPECTED_NATIVE" ]; then
+            echo "::error::jar に $EXPECTED_NATIVE 種そろっていません（$count）"
             exit 1
           fi
 
