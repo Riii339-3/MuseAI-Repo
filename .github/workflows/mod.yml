@@ -82,10 +82,13 @@ jobs:
             tail -c 900 /tmp/gametest.log | tr '\n' '~' | sed 's/^/::error title=gametest-tail::/'
             exit 1
           fi
-          tests=$(grep -oE 'tests="[0-9]+"' "$report" | head -1 | grep -oE '[0-9]+' || true)
-          echo "::notice title=gametest report::tests=${tests:-unknown}"
-          if [ -z "${tests:-}" ] || [ "$tests" -lt 1 ]; then
-            echo "::error title=gametest::テスト件数が読めない、または 0 件です（未実行を成功とみなさない）"
+          # Fabric のレポートは tests 属性を持たないため、testcase 要素を数える。
+          # 期待するテスト数（BasisMCGameTest の 2 件）に満たなければ失敗とする。
+          expected=2
+          tests=$(grep -o '<testcase' "$report" | wc -l | tr -d ' ')
+          echo "::notice title=gametest report::tests=${tests}（期待 ${expected}）"
+          if [ "$tests" -lt "$expected" ]; then
+            echo "::error title=gametest::テスト数が足りません（${tests}/${expected}）。未実行を成功とみなしません"
             head -c 600 "$report" | tr '\n' '~' | sed 's/^/::error title=report-head::/'
             exit 1
           fi
