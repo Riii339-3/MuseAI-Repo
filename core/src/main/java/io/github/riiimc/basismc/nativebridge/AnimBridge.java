@@ -1248,4 +1248,155 @@ public final class AnimBridge {
             return true;
         }
     }
+
+    /**
+     * 体格フィット（{@code bmc_anim::fit}）のセッション。
+     *
+     * <p>状態を持たないので、必要な値を毎回書いて解く。
+     * 入力は {@code [計測 6][最大偏差 1]} と縮尺用の 13 要素、出力は 5 と 6 要素。
+     */
+    public static final class FitRig implements AutoCloseable {
+
+        /** 体格フィットの計測の要素数（目高・腕スパン・相手の目高・腕スパン・肩幅・均一縮尺）。 */
+        public static final int MEASUREMENT_FLOATS = 6;
+        /** 体格フィットの結果の要素数。 */
+        public static final int BODY_OUTPUT_FLOATS = 5;
+        /** 縮尺フィットの入力の要素数（3 サンプル × 4 + 目の許容）。 */
+        public static final int SCALE_INPUT_FLOATS = 13;
+        /** 縮尺フィットの出力の要素数。 */
+        public static final int SCALE_OUTPUT_FLOATS = 6;
+
+        /** 体格の状態: 合わせた。 */
+        public static final int STATUS_FITTED = 0;
+        /** 体格の状態: 切っている。 */
+        public static final int STATUS_DISABLED = 1;
+
+        /** 縮尺の状態: データ無し。 */
+        public static final int SCALE_NO_DATA = 0;
+        /** 縮尺の状態: 目に一致。 */
+        public static final int SCALE_EYE_EXACT = 1;
+        /** 縮尺の状態: 帯に収めた。 */
+        public static final int SCALE_ADJUSTED = 2;
+        /** 縮尺の状態: 妥協した。 */
+        public static final int SCALE_COMPROMISED = 3;
+
+        private static final int BUFFER_IN = 40;
+        private static final int BUFFER_OUT = 41;
+        private static final int BUFFER_SCALE_IN = 42;
+        private static final int BUFFER_SCALE_OUT = 43;
+
+        private final long handle;
+        private final long inputPointer;
+        private final long outputPointer;
+        private final long scaleInputPointer;
+        private final long scaleOutputPointer;
+        private boolean closed;
+
+        public FitRig() {
+            long created = NativeBridge.bmcAnimSessionNew();
+            if (created == 0L) {
+                throw new IllegalStateException("セッションを作れませんでした。");
+            }
+            this.handle = created;
+            int code = NativeBridge.bmcAnimFitNew(handle);
+            if (code != OK) {
+                NativeBridge.bmcAnimSessionFree(handle);
+                throw new IllegalStateException(statusMessage(code));
+            }
+            this.inputPointer = NativeBridge.bmcAnimSessionBuffer(handle, BUFFER_IN);
+            this.outputPointer = NativeBridge.bmcAnimSessionBuffer(handle, BUFFER_OUT);
+            this.scaleInputPointer = NativeBridge.bmcAnimSessionBuffer(handle, BUFFER_SCALE_IN);
+            this.scaleOutputPointer = NativeBridge.bmcAnimSessionBuffer(handle, BUFFER_SCALE_OUT);
+            if (inputPointer == 0L || outputPointer == 0L
+                    || scaleInputPointer == 0L || scaleOutputPointer == 0L
+                    || NativeBridge.bmcAnimSessionBufferLength(handle, BUFFER_IN) != MEASUREMENT_FLOATS + 1
+                    || NativeBridge.bmcAnimSessionBufferLength(handle, BUFFER_OUT) != BODY_OUTPUT_FLOATS
+                    || NativeBridge.bmcAnimSessionBufferLength(handle, BUFFER_SCALE_IN) != SCALE_INPUT_FLOATS
+                    || NativeBridge.bmcAnimSessionBufferLength(handle, BUFFER_SCALE_OUT) != SCALE_OUTPUT_FLOATS) {
+                NativeBridge.bmcAnimSessionFree(handle);
+                throw new IllegalStateException("バッファの長さが想定と違います。");
+            }
+        }
+
+        private void writeMeasurements(float[] measurements, float maxDeviation) {
+            requireLength(measurements, MEASUREMENT_FLOATS);
+            for (int i = 0; i < MEASUREMENT_FLOATS; i++) {
+                NativeBridge.bmcAnimBufferSet(inputPointer, MEASUREMENT_FLOATS + 1, i, measurements[i]);
+            }
+            NativeBridge.bmcAnimBufferSet(inputPointer, MEASUREMENT_FLOATS + 1, MEASUREMENT_FLOATS, maxDeviation);
+        }
+
+        /** 腕の縮尺を解く。戻り値はコード、結果は {@link #readBody()}。 */
+        public int solveBody(float[] measurements, float maxDeviation) {
+            checkOpen();
+            writeMeasurements(measurements, maxDeviation);
+            return NativeBridge.bmcAnimFitBody(handle);
+        }
+
+        /** 腕スパンの余裕（メートル）。 */
+        public float armSpanSlack(float[] measurements, float maxDeviation) {
+            checkOpen();
+            writeMeasurements(measurements, maxDeviation);
+            int code = NativeBridge.bmcAnimFitSlack(handle);
+            if (code != OK) {
+                throw new IllegalStateException(statusMessage(code));
+            }
+            return NativeBridge.bmcAnimBufferGet(outputPointer, BODY_OUTPUT_FLOATS, 0);
+        }
+
+        /** 縮尺を解く。戻り値はコード、結果は {@link #readScale()}。 */
+        public int solveScale(float[] input) {
+            checkOpen();
+            requireLength(input, SCALE_INPUT_FLOATS);
+            for (int i = 0; i < SCALE_INPUT_FLOATS; i++) {
+                NativeBridge.bmcAnimBufferSet(scaleInputPointer, SCALE_INPUT_FLOATS, i, input[i]);
+            }
+            return NativeBridge.bmcAnimFitScale(handle);
+        }
+
+        /** 体格フィットの結果。 */
+        public float[] readBody() {
+            checkOpen();
+            float[] out = new float[BODY_OUTPUT_FLOATS];
+            for (int i = 0; i < BODY_OUTPUT_FLOATS; i++) {
+                out[i] = NativeBridge.bmcAnimBufferGet(outputPointer, BODY_OUTPUT_FLOATS, i);
+            }
+            return out;
+        }
+
+        /** 縮尺フィットの結果（縮尺・状態・使用数・残差 3）。 */
+        public float[] readScale() {
+            checkOpen();
+            float[] out = new float[SCALE_OUTPUT_FLOATS];
+            for (int i = 0; i < SCALE_OUTPUT_FLOATS; i++) {
+                out[i] = NativeBridge.bmcAnimBufferGet(scaleOutputPointer, SCALE_OUTPUT_FLOATS, i);
+            }
+            return out;
+        }
+
+        public boolean isClosed() {
+            return closed;
+        }
+
+        @Override
+        public void close() {
+            if (closed) {
+                return;
+            }
+            closed = true;
+            NativeBridge.bmcAnimSessionFree(handle);
+        }
+
+        private void checkOpen() {
+            if (closed) {
+                throw new IllegalStateException("セッションは閉じています。");
+            }
+        }
+
+        private static void requireLength(float[] value, int length) {
+            if (value == null || value.length < length) {
+                throw new IllegalArgumentException(length + " 要素の配列が必要です。");
+            }
+        }
+    }
 }

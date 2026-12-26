@@ -805,6 +805,8 @@ pub struct AnimSession {
     pub arm: Option<ArmSession>,
     /// フレーム計画。
     pub plan: Option<PlanSession>,
+    /// 体格フィット。
+    pub fit: Option<FitSession>,
 }
 
 fn registry() -> &'static Mutex<HashMap<u64, AnimSession>> {
@@ -867,6 +869,10 @@ pub fn session_buffer(handle: u64, which: i32) -> Option<(*mut f32, usize)> {
         BUFFER_ARM_OUT => session.arm.as_mut()?.buffer(ARM_BUFFER_OUT),
         BUFFER_PLAN_IN => session.plan.as_mut()?.buffer(PLAN_BUFFER_IN),
         BUFFER_PLAN_OUT => session.plan.as_mut()?.buffer(PLAN_BUFFER_OUT),
+        BUFFER_FIT_IN => session.fit.as_mut()?.buffer(FIT_BUFFER_IN),
+        BUFFER_FIT_OUT => session.fit.as_mut()?.buffer(FIT_BUFFER_OUT),
+        BUFFER_SCALE_IN => session.fit.as_mut()?.buffer(SCALE_BUFFER_IN),
+        BUFFER_SCALE_OUT => session.fit.as_mut()?.buffer(SCALE_BUFFER_OUT),
         _ => session.jiggle.as_mut()?.buffer(which),
     }
 }
@@ -2344,6 +2350,362 @@ mod plan_tests {
             block[PLAN_HANDLE_FLOATS + 9] = f32::NAN;
         }
         assert_eq!(plan_frame(handle), ERR_INPUT);
+        session_free(handle);
+    }
+}
+// ---------------------------------------------------------------- 体格フィット（セッション）
+
+use bmc_anim::fit::{
+    self as fit_core, BodyFitMeasurements, ScaleFitInput, ScaleFitResult, ScaleFitSample,
+};
+
+/// 体格フィットの計測の入力バッファ（計測 6 + 偏差 1）。
+pub const BUFFER_FIT_IN: i32 = 40;
+/// 体格フィットの結果の出力バッファ（5）。
+pub const BUFFER_FIT_OUT: i32 = 41;
+/// 縮尺フィットの入力バッファ（13）。
+pub const BUFFER_SCALE_IN: i32 = 42;
+/// 縮尺フィットの出力バッファ（6）。
+pub const BUFFER_SCALE_OUT: i32 = 43;
+
+const FIT_BUFFER_IN: i32 = 0;
+const FIT_BUFFER_OUT: i32 = 1;
+const SCALE_BUFFER_IN: i32 = 2;
+const SCALE_BUFFER_OUT: i32 = 3;
+
+/// 体格フィットの計測の要素数。
+pub const FIT_INPUT_FLOATS: usize = 7;
+/// 体格フィットの結果の要素数。
+pub const FIT_OUTPUT_FLOATS: usize = 5;
+/// 縮尺フィットの入力の要素数。
+pub const SCALE_INPUT_FLOATS: usize = 13;
+/// 縮尺フィットの出力の要素数。
+pub const SCALE_OUTPUT_FLOATS: usize = 6;
+
+/// 体格フィットのセッション（状態を持たないが、バッファを共有するために束ねる）。
+pub struct FitSession {
+    input: Vec<f32>,
+    output: Vec<f32>,
+    scale_input: Vec<f32>,
+    scale_output: Vec<f32>,
+}
+
+impl Default for FitSession {
+    fn default() -> Self {
+        Self {
+            input: vec![0.0; FIT_INPUT_FLOATS],
+            output: vec![0.0; FIT_OUTPUT_FLOATS],
+            scale_input: vec![0.0; SCALE_INPUT_FLOATS],
+            scale_output: vec![0.0; SCALE_OUTPUT_FLOATS],
+        }
+    }
+}
+
+impl FitSession {
+    /// バッファへのポインタと長さ。
+    pub fn buffer(&mut self, which: i32) -> Option<(*mut f32, usize)> {
+        match which {
+            FIT_BUFFER_IN => Some((self.input.as_mut_ptr(), self.input.len())),
+            FIT_BUFFER_OUT => Some((self.output.as_mut_ptr(), self.output.len())),
+            SCALE_BUFFER_IN => Some((self.scale_input.as_mut_ptr(), self.scale_input.len())),
+            SCALE_BUFFER_OUT => Some((self.scale_output.as_mut_ptr(), self.scale_output.len())),
+            _ => None,
+        }
+    }
+
+    /// 体格（腕）フィットを解く。
+    pub fn solve_body(&mut self) -> i32 {
+        if self.input.iter().any(|v| !v.is_finite()) {
+            return ERR_INPUT;
+        }
+        let measurements = BodyFitMeasurements {
+            player_eye_height: self.input[0],
+            player_arm_span: self.input[1],
+            avatar_eye_height: self.input[2],
+            avatar_arm_span: self.input[3],
+            avatar_shoulder_width: self.input[4],
+            uniform_scale: self.input[5],
+        };
+        let result = fit_core::body_fit_solve(&measurements, self.input[6]);
+        let mut cursor = Cursor::new(&mut self.output);
+        cursor.scalar(result.arm_scale);
+        cursor.scalar(result.leg_scale);
+        cursor.scalar(result.torso_scale);
+        cursor.scalar(status_code(result.arm_status));
+        cursor.scalar(status_code(result.body_status));
+        OK
+    }
+
+    /// 腕スパンの余裕を出す（出力の先頭 1 要素）。
+    pub fn solve_slack(&mut self) -> i32 {
+        if self.input[..6].iter().any(|v| !v.is_finite()) || !self.input[6].is_finite() {
+            return ERR_INPUT;
+        }
+        let measurements = BodyFitMeasurements {
+            player_eye_height: self.input[0],
+            player_arm_span: self.input[1],
+            avatar_eye_height: self.input[2],
+            avatar_arm_span: self.input[3],
+            avatar_shoulder_width: self.input[4],
+            uniform_scale: self.input[5],
+        };
+        self.output[0] = fit_core::arm_span_slack(&measurements, self.input[6]);
+        OK
+    }
+
+    /// 縮尺を解く（対数空間の帯 + 重み付き対数平均）。
+    pub fn solve_scale(&mut self) -> i32 {
+        if self.scale_input.iter().any(|v| !v.is_finite()) {
+            return ERR_INPUT;
+        }
+        let mut reader = Reader::new(&self.scale_input);
+        let input = ScaleFitInput {
+            eye: ScaleFitSample {
+                player: reader.scalar(),
+                avatar: reader.scalar(),
+                slack: reader.scalar(),
+                weight: reader.scalar(),
+            },
+            arm_span: ScaleFitSample {
+                player: reader.scalar(),
+                avatar: reader.scalar(),
+                slack: reader.scalar(),
+                weight: reader.scalar(),
+            },
+            hip_height: ScaleFitSample {
+                player: reader.scalar(),
+                avatar: reader.scalar(),
+                slack: reader.scalar(),
+                weight: reader.scalar(),
+            },
+            max_eye_deviation: reader.scalar(),
+        };
+        let result: ScaleFitResult = fit_core::scale_fit_solve(&input);
+        let mut cursor = Cursor::new(&mut self.scale_output);
+        cursor.scalar(result.scale);
+        cursor.scalar(match result.status {
+            fit_core::ScaleFitStatus::NoData => 0.0,
+            fit_core::ScaleFitStatus::EyeExact => 1.0,
+            fit_core::ScaleFitStatus::Adjusted => 2.0,
+            fit_core::ScaleFitStatus::Compromised => 3.0,
+        });
+        cursor.scalar(result.used_count as f32);
+        cursor.scalar(result.eye_residual);
+        cursor.scalar(result.arm_residual);
+        cursor.scalar(result.hip_residual);
+        OK
+    }
+}
+
+fn status_code(status: bmc_anim::fit::BodyFitStatus) -> f32 {
+    status as u8 as f32
+}
+
+/// 体格フィットのセッションを（再）作る。
+pub fn fit_new(handle: u64) -> i32 {
+    let Ok(mut map) = registry().lock() else {
+        return ERR_HANDLE;
+    };
+    let Some(session) = map.get_mut(&handle) else {
+        return ERR_HANDLE;
+    };
+    session.fit = Some(FitSession::default());
+    OK
+}
+
+fn with_fit<F>(handle: u64, f: F) -> i32
+where
+    F: FnOnce(&mut FitSession) -> i32,
+{
+    let Ok(mut map) = registry().lock() else {
+        return ERR_HANDLE;
+    };
+    let Some(session) = map.get_mut(&handle) else {
+        return ERR_HANDLE;
+    };
+    let Some(fit) = session.fit.as_mut() else {
+        return ERR_STATE;
+    };
+    f(fit)
+}
+
+/// 体格（腕）フィット。
+pub fn fit_body(handle: u64) -> i32 {
+    with_fit(handle, |fit| fit.solve_body())
+}
+
+/// 腕スパンの余裕。
+pub fn fit_slack(handle: u64) -> i32 {
+    with_fit(handle, |fit| fit.solve_slack())
+}
+
+/// 縮尺フィット。
+pub fn fit_scale(handle: u64) -> i32 {
+    with_fit(handle, |fit| fit.solve_scale())
+}
+
+/// C ABI: 体格フィットのセッション作成。
+#[no_mangle]
+pub extern "C" fn bmc_anim_fit_new(handle: u64) -> i32 {
+    fit_new(handle)
+}
+
+/// C ABI: 体格（腕）フィット。
+#[no_mangle]
+pub extern "C" fn bmc_anim_fit_body(handle: u64) -> i32 {
+    fit_body(handle)
+}
+
+/// C ABI: 腕スパンの余裕。
+#[no_mangle]
+pub extern "C" fn bmc_anim_fit_slack(handle: u64) -> i32 {
+    fit_slack(handle)
+}
+
+/// C ABI: 縮尺フィット。
+#[no_mangle]
+pub extern "C" fn bmc_anim_fit_scale(handle: u64) -> i32 {
+    fit_scale(handle)
+}
+
+/// JNI: `NativeBridge#bmcAnimFitNew(long)`。
+#[no_mangle]
+pub extern "system" fn Java_io_github_riiimc_basismc_nativebridge_NativeBridge_bmcAnimFitNew(
+    _env: *mut std::ffi::c_void,
+    _class: *mut std::ffi::c_void,
+    handle: i64,
+) -> i32 {
+    if handle <= 0 {
+        return ERR_HANDLE;
+    }
+    fit_new(handle as u64)
+}
+
+/// JNI: `NativeBridge#bmcAnimFitBody(long)`。
+#[no_mangle]
+pub extern "system" fn Java_io_github_riiimc_basismc_nativebridge_NativeBridge_bmcAnimFitBody(
+    _env: *mut std::ffi::c_void,
+    _class: *mut std::ffi::c_void,
+    handle: i64,
+) -> i32 {
+    if handle <= 0 {
+        return ERR_HANDLE;
+    }
+    fit_body(handle as u64)
+}
+
+/// JNI: `NativeBridge#bmcAnimFitSlack(long)`。
+#[no_mangle]
+pub extern "system" fn Java_io_github_riiimc_basismc_nativebridge_NativeBridge_bmcAnimFitSlack(
+    _env: *mut std::ffi::c_void,
+    _class: *mut std::ffi::c_void,
+    handle: i64,
+) -> i32 {
+    if handle <= 0 {
+        return ERR_HANDLE;
+    }
+    fit_slack(handle as u64)
+}
+
+/// JNI: `NativeBridge#bmcAnimFitScale(long)`。
+#[no_mangle]
+pub extern "system" fn Java_io_github_riiimc_basismc_nativebridge_NativeBridge_bmcAnimFitScale(
+    _env: *mut std::ffi::c_void,
+    _class: *mut std::ffi::c_void,
+    handle: i64,
+) -> i32 {
+    if handle <= 0 {
+        return ERR_HANDLE;
+    }
+    fit_scale(handle as u64)
+}
+
+#[cfg(test)]
+mod fit_tests {
+    use super::*;
+
+    fn write_input(handle: u64, values: [f32; FIT_INPUT_FLOATS]) {
+        let (ptr, len) = session_buffer(handle, BUFFER_FIT_IN).expect("fit in");
+        assert_eq!(len, FIT_INPUT_FLOATS);
+        let block = unsafe { std::slice::from_raw_parts_mut(ptr, len) };
+        block.copy_from_slice(&values);
+    }
+
+    fn read_output(handle: u64, buffer: i32, len: usize) -> Vec<f32> {
+        let (ptr, got) = session_buffer(handle, buffer).expect("fit out");
+        assert_eq!(got, len);
+        unsafe { std::slice::from_raw_parts(ptr, got) }.to_vec()
+    }
+
+    #[test]
+    fn 作成前は状態エラー() {
+        let handle = session_new();
+        assert_eq!(fit_body(handle), ERR_STATE);
+        assert_eq!(fit_new(handle), OK);
+        assert!(session_buffer(handle, BUFFER_FIT_IN).is_some());
+        session_free(handle);
+    }
+
+    #[test]
+    fn 体格フィットは腕の縮尺を返す() {
+        let handle = session_new();
+        assert_eq!(fit_new(handle), OK);
+        // プレイヤー 1.7 / 1.75、アバター 1.6 / 1.6、肩幅 0.4、uniform 0、偏差 0.1
+        write_input(handle, [1.7, 1.75, 1.6, 1.6, 0.4, 0.0, 0.1]);
+        assert_eq!(fit_body(handle), OK);
+        let out = read_output(handle, BUFFER_FIT_OUT, FIT_OUTPUT_FLOATS);
+        assert!(out.iter().all(|v| v.is_finite()));
+        // arm_status = Fitted(0)、leg/torso は 1、body_status は Disabled(1)
+        assert_eq!(out[3], 0.0);
+        assert_eq!(out[4], 1.0);
+        assert!((out[1] - 1.0).abs() < 1e-6);
+        assert!((out[2] - 1.0).abs() < 1e-6);
+
+        // 偏差 0 なら Disabled
+        write_input(handle, [1.7, 1.75, 1.6, 1.6, 0.4, 0.0, 0.0]);
+        assert_eq!(fit_body(handle), OK);
+        let out = read_output(handle, BUFFER_FIT_OUT, FIT_OUTPUT_FLOATS);
+        assert_eq!(out[3], 1.0);
+        assert!((out[0] - 1.0).abs() < 1e-6);
+        session_free(handle);
+    }
+
+    #[test]
+    fn 腕スパンの余裕と縮尺() {
+        let handle = session_new();
+        assert_eq!(fit_new(handle), OK);
+        write_input(handle, [1.7, 1.75, 1.6, 1.6, 0.4, 0.0, 0.1]);
+        assert_eq!(fit_slack(handle), OK);
+        let out = read_output(handle, BUFFER_FIT_OUT, FIT_OUTPUT_FLOATS);
+        assert!((out[0] - 0.12).abs() < 1e-5, "{}", out[0]);
+
+        // 縮尺: 目 1.7→1.6、腕 1.75→1.65、腰なし
+        let scale_input: [f32; SCALE_INPUT_FLOATS] = [
+            1.7, 1.6, 0.02, 1.0, // eye
+            1.75, 1.65, 0.05, 0.7, // arm span
+            0.0, 0.0, 0.0, 0.0, // hip
+            0.05,
+        ];
+        {
+            let (ptr, len) = session_buffer(handle, BUFFER_SCALE_IN).expect("scale in");
+            let block = unsafe { std::slice::from_raw_parts_mut(ptr, len) };
+            block.copy_from_slice(&scale_input);
+        }
+        assert_eq!(fit_scale(handle), OK);
+        let out = read_output(handle, BUFFER_SCALE_OUT, SCALE_OUTPUT_FLOATS);
+        assert!(out.iter().all(|v| v.is_finite()));
+        assert!((out[0] - 1.6 / 1.7).abs() < 1e-3, "{}", out[0]);
+        assert_eq!(out[2], 2.0); // used_count
+        session_free(handle);
+    }
+
+    #[test]
+    fn 非有限の入力はエラーコード() {
+        let handle = session_new();
+        assert_eq!(fit_new(handle), OK);
+        write_input(handle, [f32::NAN, 1.0, 1.0, 1.0, 1.0, 1.0, 0.1]);
+        assert_eq!(fit_body(handle), ERR_INPUT);
+        assert_eq!(fit_slack(handle), ERR_INPUT);
         session_free(handle);
     }
 }

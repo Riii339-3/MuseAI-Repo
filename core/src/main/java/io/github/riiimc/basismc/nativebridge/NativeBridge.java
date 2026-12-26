@@ -218,4 +218,14 @@ public final class NativeBridge {
     static native int bmcAnimPlanBind(long handle);
 
     static native int bmcAnimPlanFrame(long handle);
+
+    // ---- 体格フィット（U-17 / P2-5）----
+
+    static native int bmcAnimFitNew(long handle);
+
+    static native int bmcAnimFitBody(long handle);
+
+    static native int bmcAnimFitSlack(long handle);
+
+    static native int bmcAnimFitScale(long handle);
 }
