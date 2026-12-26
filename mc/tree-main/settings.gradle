@@ -1,0 +1,40 @@
+pluginManagement {
+    repositories {
+        maven { url "https://maven.fabricmc.net/" }
+        maven { url "https://maven.architectury.dev/" }
+        maven { url "https://files.minecraftforge.net/maven/" }
+        maven { url "https://maven.kikugie.dev/releases" }
+        gradlePluginPortal()
+    }
+
+    plugins {
+        id 'dev.architectury.loom' version '1.17-SNAPSHOT'
+        id 'dev.architectury.loom-no-remap' version '1.17-SNAPSHOT'
+        id 'architectury-plugin' version '3.5-SNAPSHOT'
+        id 'com.gradleup.shadow' version '9.6.1'
+    }
+}
+
+plugins {
+    id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
+    id 'dev.kikugie.stonecutter' version '0.9.8'
+}
+
+rootProject.name = 'basismc'
+
+stonecutter {
+    kotlinController = false
+    centralScript = 'build.gradle'
+
+    create(getRootProject()) {
+        // 対応ノードは D-07 の 7 環境（26.4.1 NeoForge は実装しない）。
+        // このツリーは「同じソースを複数バージョンで通す」ためのもので、
+        // 実際に配布する組み合わせだけを並べる。1.20.1（Java 17 / Forge 系）は別ツリー。
+        versions '1.21.1'
+        vcsVersion = '1.21.1'
+
+        branch 'common'
+        branch 'fabric'
+        branch 'neoforge'
+    }
+}

@@ -1,0 +1,185 @@
+// Shared setup for every Minecraft version node of common, fabric and neoforge.
+// Each branch's build.gradle applies this first. The node's Minecraft version is stonecutter.current.version.
+
+def loader = project.parent.name
+
+// Per-version dependency versions live in versions/<version>/gradle.properties.
+def versionProperties = new Properties()
+rootProject.file("versions/${stonecutter.current.project}/gradle.properties").withInputStream { versionProperties.load(it) }
+versionProperties.each { key, value -> project.ext.set(key, value) }
+
+// Minecraft is obfuscated up to 1.21.11 and unobfuscated from 26.1 on. Obfuscated versions need the remapping Loom,
+// Mojang's mappings and a remapped release jar; unobfuscated versions need none of that.
+def unobfuscated = stonecutter.eval(stonecutter.current.version, '>=26.1')
+def javaVersion = (project.java_version as String).toInteger()
+ext.unobfuscated = unobfuscated
+// Remapping Loom puts mod dependencies on mod* configurations; without remapping they are plain configurations.
+ext.modImplementation = unobfuscated ? 'implementation' : 'modImplementation'
+ext.modApi = unobfuscated ? 'api' : 'modApi'
+// A loader depends on the common node of the same version: in its remapped (named) form when Loom remaps.
+ext.commonNamed = { String path -> unobfuscated ? project.project(path) : project.dependencies.project(path: path, configuration: 'namedElements') }
+
+// All nodes of one Minecraft version share the project name (e.g. "26.2"). Gradle identifies a project
+// dependency by group:name:version, so without a per-loader group :fabric:26.2 would resolve
+// :common:26.2 to itself. The publication below restores the plain group.
+group = "${rootProject.maven_group}.${loader}"
+// The Minecraft version is part of the version, so the jars of all versions can sit side by side.
+version = "${rootProject.mod_version}+${project.minecraft_version}"
+
+// loom.platform (neoforge/versions/<version>/gradle.properties) must be set before Loom is applied.
+apply plugin: unobfuscated ? 'dev.architectury.loom-no-remap' : 'dev.architectury.loom'
+apply plugin: 'architectury-plugin'
+apply plugin: 'maven-publish'
+// Only the loader jars bundle common. A shadow jar of common would just copy its whole classpath.
+if (loader in ['fabric', 'neoforge']) {
+    apply plugin: 'com.gradleup.shadow'
+}
+
+architectury {
+    minecraft = project.minecraft_version
+}
+
+base {
+    archivesName = "$rootProject.archives_name-$loader"
+}
+
+repositories {
+    maven {
+        name = 'ParchmentMC'
+        url = 'https://maven.parchmentmc.org'
+    }
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:$project.minecraft_version"
+    if (!unobfuscated) {
+        // Mojang's names at development time; Loom remaps the release jar to the loader's runtime names.
+        mappings loom.officialMojangMappings()
+    }
+}
+
+if (loader in ['fabric', 'neoforge']) {
+    loom.runs {
+        configureEach {
+            generateRunConfig.set(true)
+            appendProjectPathToDisplayName.set(false)
+            ideConfigFolder.set(loader == 'fabric' ? 'Fabric' : 'NeoForge')
+        }
+
+        def standardClient = getByName('client')
+        standardClient.displayName.set("Client:${loader}:${stonecutter.current.version}")
+
+        named('server') {
+            displayName.set("Server:${loader}:${stonecutter.current.version}")
+        }
+    }
+
+    tasks.named('ideaSyncTask').configure {
+        doLast {
+            def runConfigsDir = rootProject.file('.idea/runConfigurations')
+            if (runConfigsDir.exists()) {
+                def oldModule = "${rootProject.name}.${loader}.${project.name}.main"
+                def newModule = "${rootProject.name}.${loader}.${project.name.replace('.', '_')}.main"
+                runConfigsDir.listFiles().each { file ->
+                    if (file.name.endsWith('.xml')) {
+                        def text = file.text
+                        if (text.contains(oldModule)) {
+                            file.text = text.replace(oldModule, newModule)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+java {
+    withSourcesJar()
+
+    // Java 21 for Minecraft 1.21.x, 25 for 26.x (versions/<version>/gradle.properties: java_version).
+    sourceCompatibility = JavaVersion.toVersion(javaVersion)
+    targetCompatibility = JavaVersion.toVersion(javaVersion)
+
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(javaVersion)
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    it.options.encoding = 'UTF-8'
+    it.options.release = javaVersion
+    it.options.compilerArgs += ['-Xmaxerrs', '2000']
+}
+
+tasks.withType(AbstractArchiveTask).configureEach {
+    zip64 = true
+}
+
+if (loader in ['fabric', 'neoforge']) {
+    // The loader sources jar also carries common's sources, where nearly all code lives. They come from the common
+    // node's own sources jar: for an inactive version only that task knows to generate them first.
+    def commonSourcesJar = ":common:${stonecutter.current.project}:sourcesJar"
+    tasks.named('sourcesJar') {
+        dependsOn commonSourcesJar
+        from({ zipTree(project(commonSourcesJar - ':sourcesJar').tasks.named('sourcesJar').get().archiveFile) }) {
+            exclude 'META-INF/MANIFEST.MF'
+        }
+        duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    }
+
+    // The jar players install: the shadow jar (common bundled), remapped to the loader's runtime names when Loom
+    // remaps. Without remapping, the shadow jar itself is the release jar.
+    tasks.named('shadowJar') {
+        archiveClassifier = unobfuscated ? '' : 'dev-shadow'
+    }
+    if (!unobfuscated) {
+        tasks.named('remapJar') {
+            inputFile.set(tasks.named('shadowJar').flatMap { it.archiveFile })
+            dependsOn 'shadowJar'
+            archiveClassifier = ''
+        }
+    }
+    ext.releaseJarTask = tasks.named(unobfuscated ? 'shadowJar' : 'remapJar')
+    tasks.register('releaseJar') {
+        group = 'build'
+        description = 'Builds the jar to publish and install for this loader and Minecraft version.'
+        dependsOn releaseJarTask
+    }
+    tasks.named('assemble') { dependsOn 'releaseJar' }
+}
+
+// Configure Maven publishing.
+publishing {
+    publications {
+        mavenJava(MavenPublication) {
+            groupId = rootProject.maven_group
+            artifactId = base.archivesName.get()
+            if (loader == 'common') {
+                from components.java
+            } else {
+                // The loader jar consumers need is the release jar (it bundles common).
+                // components.java would point Gradle consumers at the "-raw" jar, which lacks common.
+                artifact(releaseJarTask)
+                artifact(tasks.named('sourcesJar'))
+                // Without a component the POM lists no dependencies; name the mods this one requires at runtime.
+                pom.withXml {
+                    def dependencies = asNode().appendNode('dependencies')
+                    def add = { String group, String artifact, String version ->
+                        def dependency = dependencies.appendNode('dependency')
+                        dependency.appendNode('groupId', group)
+                        dependency.appendNode('artifactId', artifact)
+                        dependency.appendNode('version', version)
+                        dependency.appendNode('scope', 'runtime')
+                    }
+                    add('dev.architectury', "architectury-$loader", project.architectury_api_version)
+                    if (loader == 'fabric') {
+                        add('net.fabricmc.fabric-api', 'fabric-api', project.fabric_api_version)
+                    }
+                }
+            }
+        }
+    }
+
+    repositories {
+    }
+}
