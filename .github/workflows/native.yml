@@ -85,6 +85,21 @@ jobs:
           done < <(grep -nE "^(test .*(FAILED|panicked)|assertion|error|left|right|thread)" /tmp/test.log || true)
           exit 1
 
+      # `cargo test` は 0 件でも成功する。テストが消えたことに気づけるよう件数を数える。
+      - name: テスト件数の確認（0 件を失敗にする）
+        run: |
+          set -o pipefail
+          total=$( { grep -oE "test result: ok\. [0-9]+ passed" /tmp/test.log || true; } | grep -oE "[0-9]+" | awk '{s += $1} END {print s + 0}' )
+          echo "passed の合計: $total"
+          if [ "$total" -le 0 ]; then
+            echo "::error title=test::テストが 1 件も実行されていない"
+            exit 1
+          fi
+          if ! grep -q "Running.*bmc-anim" /tmp/test.log; then
+            echo "::error title=test::bmc-anim のテストが実行されていない"
+            exit 1
+          fi
+
       # 現時点では警告を許容する（コードが固まったら -D warnings に上げる）
       - name: clippy（情報）
         run: |
