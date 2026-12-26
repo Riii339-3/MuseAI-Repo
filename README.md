@@ -1,2 +1,3 @@
 # MuseAI-Repo
-For Muse AI
+For Muse AI and Arena AI Agent  
+**These project is not written by AI**
