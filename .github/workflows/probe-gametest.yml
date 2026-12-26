@@ -4,6 +4,10 @@ name: probe-gametest
 # 分かったら削除する。
 
 on:
+  # 新規ワークフローは push で一度走らないと登録されず、workflow_dispatch も 404 になる。
+  push:
+    paths:
+      - ".github/workflows/probe-gametest.yml"
   workflow_dispatch:
 
 permissions:
