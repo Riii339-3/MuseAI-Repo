@@ -33,6 +33,7 @@ public final class AnimRuntime implements AutoCloseable {
 
     private final AnimBridge.PlanRig plan;
     private final AnimBridge.SpineRig spine;
+    private final int spineBones;
     private final AnimBridge.ArmRig leftArm;
     private final AnimBridge.ArmRig rightArm;
     private final AnimBridge.JiggleRig[] jiggle;
@@ -47,6 +48,7 @@ public final class AnimRuntime implements AutoCloseable {
     private AnimRuntime(Builder builder) {
         this.plan = builder.plan;
         this.spine = builder.spine;
+        this.spineBones = builder.spineBones;
         this.leftArm = builder.leftArm;
         this.rightArm = builder.rightArm;
         this.jiggle = builder.jiggle.clone();
@@ -71,6 +73,11 @@ public final class AnimRuntime implements AutoCloseable {
     /** 脊椎。 */
     public AnimBridge.SpineRig spine() {
         return spine;
+    }
+
+    /** 脊椎のボーン数（無ければ 0）。 */
+    public int spineBoneCount() {
+        return spine == null ? 0 : spineBones;
     }
 
     /** 腕（左）。 */
@@ -225,6 +232,7 @@ public final class AnimRuntime implements AutoCloseable {
     public static final class Builder {
         private AnimBridge.PlanRig plan;
         private AnimBridge.SpineRig spine;
+        private int spineBones;
         private AnimBridge.ArmRig leftArm;
         private AnimBridge.ArmRig rightArm;
         private AnimBridge.JiggleRig[] jiggle = new AnimBridge.JiggleRig[0];
@@ -245,6 +253,7 @@ public final class AnimRuntime implements AutoCloseable {
         public Builder withSpine(int bones) {
             checkNotBuilt();
             this.spine = new AnimBridge.SpineRig(bones);
+            this.spineBones = bones;
             return this;
         }
 
