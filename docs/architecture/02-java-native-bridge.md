@@ -273,11 +273,25 @@ U-17 / P2-5 で、IK（`bmc-anim`）を Java から呼ぶ最初の経路を入�
   腿・すね・足）。
 - `SkeletonBinding`: 役割 → 骨格の添字（未割り当ては `-1`）。**バージョン差はここだけに閉じ込める。**
 
+### 骨格 → rig の橋渡し（`SkeletonDriver`）
+
+`core/.../anim/SkeletonDriver.java` が 1 フレーム分の往復を受け持つ。
+
+1. `AnimSkeleton`（入力）→ 脊椎の姿勢（`setPose`）と目標（股関節・胸ヒント・頭）
+2. 腕（左右）: 体（胸・肩）・レスト（前腕・手）・目標（手）・ヒント（肘）・体の座標系
+3. `AnimRuntime.tick(dt)`（順序と刻みはランタイム）
+4. 結果を `AnimSkeleton`（出力）へ: 脊椎の各ボーン、肘（前腕）と手
+
+- 脊椎として解く骨の並びは `setSpineChain(...)` で指定し、**rig のボーン数と一致**していなければ例外。
+- レストは `bindRest(rest)` で 1 回。腕のレストは毎フレームの入力から取る。
+- 揺れ・計画・体格フィットは骨格と対応しないので、呼び出し側が直接扱う。
+
 ### クライアントへの配線（設計のみ・未実装）
 
 - 配線先: Fabric は `ClientModInitializer` + `ClientTickEvents.END_CLIENT_TICK`、
   NeoForge/Forge はクライアント tick イベント（イベント名と登録先はバージョンで違うので実装時に実物で確認する）。
-- 毎フレーム: `AnimSkeleton` をモデルの部位から埋める → rig に書く → `AnimRuntime.tick(dt)` → 結果を部位へ戻す。
+- 毎フレーム: `AnimSkeleton` をモデルの部位から埋めて `SkeletonDriver.step(dt, input, output)` を呼び、
+  出力を部位へ戻す（往復の面倒は `SkeletonDriver` が見る）。
 
 **未解決（Phase 2.7 の判断待ち）**: バニラの `PlayerModel` は 6 部位（`head` / `body` / 左右の腕・脚）しか持たず、
 `BoneSlot` の前腕・手・すね・足に相当する部位が無い。そのため 2 ボーン IK（腕・脚）は
