@@ -4,6 +4,8 @@ plugins {
 
 // core は Minecraft にもローダーにも依存しない（Java 17 で 1 回だけビルドする）。
 // docs/architecture/09-directory-layout.md を参照。
+version = '0.1.0'
+
 java {
     toolchain {
         languageVersion = JavaLanguageVersion.of(17)
@@ -31,4 +33,52 @@ tasks.named('test') {
         events 'passed', 'skipped', 'failed'
         showStandardStreams = true
     }
+}
+
+// ---------------------------------------------------------------------------
+// ネイティブライブラリの同梱（1.10）
+//
+// CI の native ワークフローで 4 ターゲットをビルドし、native/dist/<target>/ に集めたものを
+// jar の basismc/native/<os>-<arch>/ へ入れる。ディレクトリ名は Java 側の
+// NativeBridge.platformKey() と一致させる（テストで検査する）。
+// ---------------------------------------------------------------------------
+def nativeDist = file(findProperty('basismc.nativeDist') ?: '../native/dist')
+
+def nativeTargets = [
+        'x86_64-unknown-linux-gnu'  : 'linux-x86_64',
+        'aarch64-unknown-linux-gnu' : 'linux-aarch64',
+        'x86_64-pc-windows-msvc'    : 'windows-x86_64',
+        'aarch64-apple-darwin'      : 'macos-aarch64',
+]
+
+tasks.register('bundleNative') {
+    group = 'build'
+    description = 'ネイティブライブラリを jar に同梱できる形に集める。'
+    def outDir = layout.buildDirectory.dir('native-bundle')
+    outputs.dir(outDir)
+    doLast {
+        def out = outDir.get().asFile
+        delete(out)
+        nativeTargets.each { triple, key ->
+            def src = new File(nativeDist, triple)
+            def libs = src.isDirectory()
+                    ? src.listFiles().findAll { it.name.endsWith('.so') || it.name.endsWith('.dll') || it.name.endsWith('.dylib') }
+                    : []
+            if (libs.isEmpty()) {
+                logger.lifecycle("ネイティブライブラリなし（スキップ）: ${triple}")
+                return
+            }
+            libs.each { f ->
+                def dest = new File(out, "${key}/${f.name}")
+                dest.parentFile.mkdirs()
+                dest.bytes = f.bytes
+                logger.lifecycle("同梱: ${key}/${f.name} (${dest.length()} bytes)")
+            }
+        }
+    }
+}
+
+tasks.named('jar') {
+    dependsOn 'bundleNative'
+    from(layout.buildDirectory.dir('native-bundle'))
 }

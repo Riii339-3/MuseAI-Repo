@@ -111,8 +111,8 @@ jobs:
             total=$((total + t)); skipped=$((skipped + s)); bad=$((bad + f2 + e))
           done
           echo "::notice title=core tests::tests=$total skipped=$skipped failures/errors=$bad"
-          if [ "$total" -lt 4 ]; then
-            echo "::error::テストが 4 件未満です（tests=$total）。未実行を成功とみなしません"
+          if [ "$total" -lt 9 ]; then
+            echo "::error::テストが 9 件未満です（tests=$total）。未実行を成功とみなしません"
             exit 1
           fi
           if [ "$skipped" -ne 0 ]; then

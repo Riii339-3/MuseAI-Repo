@@ -18,8 +18,11 @@ public final class NativeBridge {
     /** Java 側が期待する ABI バージョン。Native 側と一致しなければロードしない。 */
     public static final int EXPECTED_ABI_VERSION = 1;
 
-    /** ライブラリの場所を明示するための環境変数（未設定なら {@code bmc_jni} を名前で探す）。 */
+    /** ライブラリの場所を明示するための環境変数（最優先）。 */
     public static final String LIB_PATH_ENV = "BASISMC_NATIVE_LIB";
+
+    /** jar 内に同梱するネイティブライブラリの場所。 */
+    private static final String BUNDLED_ROOT = "basismc/native";
 
     private static volatile boolean loaded;
     private static volatile String loadFailure;
@@ -40,9 +43,12 @@ public final class NativeBridge {
             return false;
         }
         try {
+            // 優先順位: 環境変数（開発用） > jar 同梱（配布物） > 名前で探す（フォールバック）
             String explicit = System.getenv(LIB_PATH_ENV);
             if (explicit != null && !explicit.isBlank()) {
                 System.load(explicit);
+            } else if (hasBundled()) {
+                System.load(extractBundledToTemp());
             } else {
                 System.loadLibrary("bmc_jni");
             }
@@ -54,7 +60,7 @@ public final class NativeBridge {
             }
             loaded = true;
             return true;
-        } catch (UnsatisfiedLinkError | SecurityException e) {
+        } catch (UnsatisfiedLinkError | SecurityException | java.io.IOException e) {
             // 例外そのものはパスを含むことがあるため、外へは出さない
             loadFailure = e.getClass().getSimpleName();
             return false;
@@ -81,6 +87,78 @@ public final class NativeBridge {
             return "Native ライブラリはまだ読み込んでいません。";
         }
         return "Native ライブラリを読み込めませんでした（" + loadFailure + "）。";
+    }
+
+    /** 現在の OS / CPU に対応するキー（例: {@code linux-x86_64}）。 */
+    public static String platformKey() {
+        return platformKey(System.getProperty("os.name", ""), System.getProperty("os.arch", ""));
+    }
+
+    /**
+     * OS 名と CPU 名からキーを作る。
+     *
+     * <p>jar 内のパス（{@code basismc/native/<key>/}）と一致させるため、
+     * 値は {@code build.gradle} のマッピングと揃えてある（テストで検査する）。
+     */
+    static String platformKey(String osName, String osArch) {
+        String os = osName.toLowerCase(java.util.Locale.ROOT);
+        String arch = osArch.toLowerCase(java.util.Locale.ROOT);
+        String osKey;
+        if (os.contains("linux")) {
+            osKey = "linux";
+        } else if (os.contains("win")) {
+            osKey = "windows";
+        } else if (os.contains("mac") || os.contains("darwin")) {
+            osKey = "macos";
+        } else {
+            osKey = "unknown";
+        }
+        String archKey;
+        if (arch.equals("amd64") || arch.equals("x86_64")) {
+            archKey = "x86_64";
+        } else if (arch.equals("aarch64") || arch.equals("arm64")) {
+            archKey = "aarch64";
+        } else {
+            archKey = "unknown";
+        }
+        return osKey + "-" + archKey;
+    }
+
+    /** ネイティブライブラリのファイル名（OS ごとの拡張子）。 */
+    static String libraryFileName() {
+        String key = platformKey();
+        if (key.startsWith("windows")) {
+            return "bmc_jni.dll";
+        }
+        if (key.startsWith("macos")) {
+            return "libbmc_jni.dylib";
+        }
+        return "libbmc_jni.so";
+    }
+
+    static String resourcePath() {
+        return BUNDLED_ROOT + "/" + platformKey() + "/" + libraryFileName();
+    }
+
+    /** jar に現在のプラットフォーム向けのネイティブライブラリが入っているか。 */
+    public static boolean hasBundled() {
+        return NativeBridge.class.getClassLoader().getResource(resourcePath()) != null;
+    }
+
+    private static String extractBundledToTemp() throws java.io.IOException {
+        String name = libraryFileName();
+        String suffix = name.substring(name.lastIndexOf('.'));
+        java.nio.file.Path temp = java.nio.file.Files.createTempFile("basismc-native-", suffix);
+        temp.toFile().deleteOnExit();
+        try (java.io.InputStream in = NativeBridge.class.getClassLoader().getResourceAsStream(resourcePath())) {
+            if (in == null) {
+                throw new java.io.IOException("bundled native library is missing");
+            }
+            java.nio.file.Files.copy(in, temp, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        }
+        // 一時ファイルは所有者だけが実行できるようにする
+        temp.toFile().setExecutable(true, true);
+        return temp.toAbsolutePath().toString();
     }
 
     /** Native 側の ABI バージョン。{@link #tryLoad()} 成功後にのみ呼ぶこと。 */

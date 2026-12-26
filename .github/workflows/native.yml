@@ -168,3 +168,76 @@ jobs:
           f="target/${{ matrix.target }}/release/${{ matrix.lib }}"
           ls -l "$f"
           echo "::notice title=${{ matrix.target }}::OK ($(wc -c < "$f") bytes)"
+
+      - name: 成果物をアップロード
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.target }}
+          path: native/target/${{ matrix.target }}/release/${{ matrix.lib }}
+          if-no-files-found: error
+
+  # 4 ターゲットのライブラリを 1 つの jar に同梱し、その jar から実際にロードする。
+  jar-bundle:
+    name: jar 同梱とロード試験
+    needs: release-targets
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Java 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: |
+            17
+
+      - name: Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: 4 ターゲットのライブラリを取得
+        uses: actions/download-artifact@v8
+        with:
+          path: native/dist
+
+      - name: 取得した内容
+        shell: bash
+        run: find native/dist -type f | sort
+
+      - name: jar を作る
+        working-directory: core
+        shell: bash
+        run: |
+          set -o pipefail
+          ./gradlew jar --stacktrace --no-daemon \
+            -Pbasismc.nativeDist=../native/dist \
+            -Porg.gradle.java.installations.fromEnv=JAVA_HOME_17_X64 \
+            2>&1 | tee /tmp/jar.log && exit 0
+          echo "::error title=tail::$(tail -c 900 /tmp/jar.log | tr '\n' '~')"
+          exit 1
+
+      - name: 同梱内容の確認（4 種そろっていること）
+        shell: bash
+        run: |
+          set -e
+          jar=$(ls core/build/libs/basismc-core-*.jar | grep -v sources | head -1)
+          echo "対象: $jar"
+          unzip -l "$jar" | grep -E "basismc/native/" | tee /tmp/entries.txt
+          count=$(grep -cE "basismc/native/.*(libbmc_jni\.so|bmc_jni\.dll|libbmc_jni\.dylib)$" /tmp/entries.txt || true)
+          echo "::notice title=bundled::native ライブラリ $count 種"
+          if [ "$count" -lt 4 ]; then
+            echo "::error::jar に 4 種そろっていません（$count）"
+            exit 1
+          fi
+
+      - name: jar から実際にロードする
+        shell: bash
+        run: |
+          set -e
+          jar=$(ls core/build/libs/basismc-core-*.jar | grep -v sources | head -1)
+          java -cp "$jar" tests/jni/BundledNativeProbe.java 2>&1 | tee /tmp/probe.log
+          if ! grep -q "OK: jar 同梱のネイティブライブラリを読み込みました" /tmp/probe.log; then
+            echo "::error::jar 同梱ライブラリのロードに失敗しました"
+            exit 1
+          fi
+          echo "::notice title=probe::$(grep -E "platform|ABI=" /tmp/probe.log | tr '\n' ' ')"
