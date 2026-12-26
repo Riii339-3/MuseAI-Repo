@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   build:
-    name: tree-main 1.21.1 (fabric + neoforge)
+    name: tree-main (1.21.1 / 26.1.2 × fabric + neoforge)
     runs-on: ubuntu-latest
     timeout-minutes: 90
     defaults:
@@ -26,12 +26,15 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Java 21
+      # 1.21.x は Java 21、26.x は Java 25 を要求する。両方を入れておき、
+      # ツールチェーン解決は環境変数から行う（ダウンロードを避ける）。
+      - name: Java 21 + 25
         uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: |
             21
+            25
 
       - name: Gradle
         uses: gradle/actions/setup-gradle@v6
@@ -41,8 +44,9 @@ jobs:
           set -o pipefail
           ./gradlew \
             :common:1.21.1:build :fabric:1.21.1:build :neoforge:1.21.1:build \
+            :common:26.1.2:build :fabric:26.1.2:build :neoforge:26.1.2:build \
             --stacktrace --no-daemon \
-            -Porg.gradle.java.installations.fromEnv=JAVA_HOME_21_X64 \
+            -Porg.gradle.java.installations.fromEnv=JAVA_HOME_21_X64,JAVA_HOME_25_X64 \
             2>&1 | tee /tmp/build.log && exit 0
           # ランナーのログ取得ホストへ到達できない環境からでも原因を読めるようにする
           n=0
@@ -58,12 +62,13 @@ jobs:
         run: |
           set -e
           found=0
-          for p in fabric/versions/1.21.1/build/libs neoforge/versions/1.21.1/build/libs; do
+          for p in fabric/versions/1.21.1/build/libs neoforge/versions/1.21.1/build/libs \
+                   fabric/versions/26.1.2/build/libs neoforge/versions/26.1.2/build/libs; do
             ls -l "$p" || true
             if ls "$p"/*.jar >/dev/null 2>&1; then found=$((found+1)); fi
           done
-          if [ "$found" -lt 2 ]; then
-            echo "::error::jar が 2 種そろっていません（found=$found）"
+          if [ "$found" -lt 4 ]; then
+            echo "::error::jar が 4 種そろっていません（found=$found）"
             exit 1
           fi
           echo "jar を確認しました: $found 種"
