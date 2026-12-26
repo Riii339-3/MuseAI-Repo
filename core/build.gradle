@@ -69,7 +69,9 @@ tasks.register('bundleNative') {
                 return
             }
             libs.each { f ->
-                def dest = new File(out, "${key}/${f.name}")
+                // jar のルートではなく basismc/native/<os>-<arch>/ に置く
+                // （Java 側 NativeBridge.resourcePath() と一致させる）
+                def dest = new File(out, "basismc/native/${key}/${f.name}")
                 dest.parentFile.mkdirs()
                 dest.bytes = f.bytes
                 logger.lifecycle("同梱: ${key}/${f.name} (${dest.length()} bytes)")
