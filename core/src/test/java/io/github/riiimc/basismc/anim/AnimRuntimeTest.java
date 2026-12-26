@@ -38,6 +38,34 @@ class AnimRuntimeTest {
                 FORWARD, 0f, 0, false, 1f, 1f, 1f, true, 0f);
     }
 
+    private static float[] planHandles() {
+        float[] values = new float[AnimBridge.PlanRig.HANDLE_FLOATS];
+        int[] bound = {0, 1, 2, 3, 4, 5, 7, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
+            21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31};
+        for (int index : bound) {
+            values[index] = 1f;
+        }
+        values[6] = 4f;
+        values[8] = 2f;
+        return values;
+    }
+
+    private static float[] planFacts(int frame) {
+        float[] values = new float[AnimBridge.PlanRig.FACT_FLOATS];
+        values[0] = 1f; // hips tracked
+        values[5] = 1f; // foot sim ready
+        values[6] = 1f; // foot IK setting
+        values[7] = 1f; // upright
+        values[9] = 1f / 90f;
+        values[16] = 1f;
+        values[17] = 1f;
+        values[18] = 1f;
+        values[19] = 1f;
+        values[28] = 1f;
+        values[34] = 1f;
+        return values;
+    }
+
     private static void writeArm(AnimBridge.ArmRig arm, boolean isLeft, float targetX) {
         float side = isLeft ? -1f : 1f;
         arm.setBody(
@@ -59,6 +87,10 @@ class AnimRuntimeTest {
                 .withArms()
                 .withJiggle(1, 4, 0)
                 .build()) {
+            // 計画のハンドル束縛（1 回だけ）。
+            runtime.plan().setHandles(planHandles());
+            assertEquals(AnimBridge.OK, runtime.plan().bind());
+
             // 脊椎のレスト（1 回だけ）。
             for (int i = 0; i < bones; i++) {
                 runtime.spine().setRest(i, 0f, 1f + 0.15f * i, 0f, 0f, 0f, 0f, 1f);
@@ -77,6 +109,7 @@ class AnimRuntimeTest {
             assertEquals(AnimBridge.OK, tree.bind());
 
             for (int frame = 0; frame < 300; frame++) {
+                runtime.plan().setFacts(planFacts(frame));
                 writeSpine(runtime, bones, 0.02f * (frame % 10));
                 writeArm(runtime.leftArm(), true, 0.01f * (frame % 10));
                 writeArm(runtime.rightArm(), false, 0.01f * (frame % 10));
