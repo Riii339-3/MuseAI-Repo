@@ -220,7 +220,12 @@ jobs:
         shell: bash
         run: |
           set -e
-          jar=$(ls core/build/libs/basismc-core-*.jar | grep -v sources | head -1)
+          echo "::notice title=build/libs::$(ls -la core/build/libs | tr '\n' '~' | cut -c1-700)"
+          jar=$(find core/build/libs -maxdepth 1 -name '*.jar' ! -name '*sources*' | head -1)
+          if [ -z "$jar" ]; then
+            echo "::error::jar が見つかりません"
+            exit 1
+          fi
           echo "対象: $jar"
           unzip -l "$jar" | grep -E "basismc/native/" | tee /tmp/entries.txt
           count=$(grep -cE "basismc/native/.*(libbmc_jni\.so|bmc_jni\.dll|libbmc_jni\.dylib)$" /tmp/entries.txt || true)
@@ -234,7 +239,7 @@ jobs:
         shell: bash
         run: |
           set -e
-          jar=$(ls core/build/libs/basismc-core-*.jar | grep -v sources | head -1)
+          jar=$(find core/build/libs -maxdepth 1 -name '*.jar' ! -name '*sources*' | head -1)
           java -cp "$jar" tests/jni/BundledNativeProbe.java 2>&1 | tee /tmp/probe.log
           if ! grep -q "OK: jar 同梱のネイティブライブラリを読み込みました" /tmp/probe.log; then
             echo "::error::jar 同梱ライブラリのロードに失敗しました"
