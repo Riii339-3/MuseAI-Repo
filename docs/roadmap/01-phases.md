@@ -43,7 +43,7 @@ Phase 6  統合・最適化
 |---|---|---|
 | 1.1 | 7 ノードのビルド骨組み | ✅ **完了**（2026-12-24）。7 ノードすべて jar 生成まで CI で確認（26.4.1-neoforge は**作らない**）。<br>依存バージョンは実測（`docs/reference/target-versions.md`） |
 | 1.2 | `core` の骨組み | ✅ **完了**（2026-12-24）。`core/` を Java 17 でビルドし、`jdeps` で Minecraft / ローダーの参照が無いことを CI で検査 |
-| 1.3 | `native` の骨組み | 🚧 **一部**。Linux x86_64 で `cargo build --release` 成功（`bmc-core` / `bmc-bee` / `bmc-jni`）。<br>4 ターゲット（Windows / macOS を含む）は未対応 |
+| 1.3 | `native` の骨組み | ✅ **完了**（2026-12-24）。4 ターゲットで `cargo build --release -p bmc-jni` 成功:<br>linux x86_64 / linux aarch64（クロス）/ windows x86_64 / macOS aarch64 |
 | 1.4 | JNI 往復の最小実装 | ✅ **完了**（2026-12-24）。`libbmc_jni.so` をビルドし、Java から読み込んで ABI 1 を照合（CI で `tests=4 skipped=0`） |
 | 1.5 | **BEE テストベクタの生成** | ✅ **完了**（`tests/vectors/` に 11 種、`verify_vectors.py` で 64 チェック通過）。<br>Rust 実装での再現が残 |
 | 1.6 | BEE 復号の Native 実装 | ✅ **完了**（2026-12-24）。`native/crates/bmc-bee` に Rust 実装。<br>`native` ワークフローで 14 テスト緑（ベクタ 11 種の適合試験を含む）。<br>⚠ ベクタは自作（E2）であり、実 BEE での一致は未確認 |
@@ -51,6 +51,22 @@ Phase 6  統合・最適化
 | 1.8 | GameTest の骨組み | 🚧 **Fabric は完了**（1.21.1 で GameTest 2 件が CI で実行され成功）。<br>**NeoForge / Forge は未着手**（テスト用の起動タスクの調査から） |
 | 1.9 | Client Smoke Test | Xvfb で起動〜終了まで通る |
 | 1.10 | ネイティブの jar 同梱 | 4 種のライブラリが jar に入り、起動時にロードできる |
+
+### 1.3 の証跡
+
+`native` ワークフローの `release-targets` ジョブ（マトリクス、`fail-fast: false`）。
+成果物のサイズまで確認している（`::notice` に出力）。
+
+| ターゲット | ランナー | 成果物 |
+|---|---|---|
+| `x86_64-unknown-linux-gnu` | ubuntu | `libbmc_jni.so` |
+| `aarch64-unknown-linux-gnu` | ubuntu（`gcc-aarch64-linux-gnu` でクロス） | `libbmc_jni.so` |
+| `x86_64-pc-windows-msvc` | windows | `bmc_jni.dll` |
+| `aarch64-apple-darwin` | macOS | `libbmc_jni.dylib` |
+
+**限界**: 「ビルドが通る」ことだけを確認している。各プラットフォームで **実際に Java から
+読み込めるか**は Linux x86_64 でしか確認していない（`core` ワークフロー）。他 3 ターゲットの
+ロード試験は 1.10（jar 同梱）で行う。
 
 ### 1.2 / 1.4 の証跡
 
