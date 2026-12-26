@@ -11,16 +11,19 @@ import net.minecraftforge.gametest.GameTestHolder;
  * <p>Fabric / NeoForge 側と同じ 2 件を、同じ検証内容で走らせる。テンプレートは自前の
  * {@code data/basismc/structure/empty.nbt}。
  *
- * <p>Forge 47.4.32（1.20.1）の {@code @GameTestHolder} には {@code namespace()} が無い
- * （CI で {@code cannot find symbol: method namespace()} を確認）。テンプレート名に
- * {@code ':'} を含めると「フルパス指定」として前置されずにそのまま使われるので、
- * {@code basismc:empty} と書く。
+ * <p>Forge 47.4.32（1.20.1）は {@code @GameTestHolder} に {@code namespace()} を持たず、
+ * テンプレート名に {@code ':'} を書いても前置を止められない（CI で
+ * {@code minecraft:basismcforgegametest.basismc:empty} という不正な名前になるのを確認）。
+ * 前置はホルダーの {@code value()} が使われるので、{@code "basismc"} を指定し、
+ * テンプレートは {@code "empty"}（→ {@code basismc:basismc.empty}）にする。
+ * そのため構造物ファイルは {@code data/basismc/structure/basismc.empty.nbt}
+ * （NeoForge は前置を切れるので {@code empty.nbt} を使っている）。
  */
-@GameTestHolder
+@GameTestHolder("basismc")
 public final class BasisMCForgeGameTest {
 
     /** サーバー起動時に共通初期化が走っていること。 */
-    @GameTest(template = "basismc:empty")
+    @GameTest(template = "empty")
     public void modIsInitialized(GameTestHelper helper) {
         if (!BasisMCMod.isInitialized()) {
             throw new AssertionError("BasisMC が初期化されていません（loader=forge）");
@@ -29,7 +32,7 @@ public final class BasisMCForgeGameTest {
     }
 
     /** 共通側の値が壊れていないこと。 */
-    @GameTest(template = "basismc:empty")
+    @GameTest(template = "empty")
     public void modConstantsAreSane(GameTestHelper helper) {
         if (!"basismc".equals(BasisMCMod.MOD_ID)) {
             throw new AssertionError("MOD_ID が不正: " + BasisMCMod.MOD_ID);
