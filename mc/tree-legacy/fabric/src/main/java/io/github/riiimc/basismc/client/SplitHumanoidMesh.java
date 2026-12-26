@@ -37,6 +37,12 @@ public final class SplitHumanoidMesh {
                         .addBox(-4f, -8f, -4f, 8f, 8f, 8f, new CubeDeformation(0.5f)),
                 PartPose.ZERO);
 
+        // PlayerModel が期待する子は、分割していないものも空の箱として用意する。
+        for (String empty : new String[] {"ear", "cloak", "left_sleeve", "right_sleeve",
+                "left_pant", "right_pant", "jacket"}) {
+            root.addOrReplaceChild(empty, CubeListBuilder.create(), PartPose.ZERO);
+        }
+
         for (HumanoidSplit.Split split : HumanoidSplit.vanilla()) {
             PartDefinition upper = root.addOrReplaceChild(split.partName(),
                     boxes(split.upper()), pose(split.upper()));
@@ -48,6 +54,12 @@ public final class SplitHumanoidMesh {
 
     /** 役割 → 部位。分割した下半分は `<部位名>_lower`。 */
     public static BoneSlot slotOf(String partName) {
+        // PlayerModel が期待する子は、分割していないものも空の箱として用意する。
+        for (String empty : new String[] {"ear", "cloak", "left_sleeve", "right_sleeve",
+                "left_pant", "right_pant", "jacket"}) {
+            root.addOrReplaceChild(empty, CubeListBuilder.create(), PartPose.ZERO);
+        }
+
         for (HumanoidSplit.Split split : HumanoidSplit.vanilla()) {
             if (split.partName().equals(partName)) {
                 return split.upperSlot();
