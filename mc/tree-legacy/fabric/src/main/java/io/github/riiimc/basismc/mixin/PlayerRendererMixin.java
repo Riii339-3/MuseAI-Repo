@@ -31,7 +31,7 @@ public abstract class PlayerRendererMixin {
     @Inject(method = "<init>", at = @At("RETURN"))
     private void basismc$swapModel(EntityRendererProvider.Context context, boolean slim,
             CallbackInfo ci) {
-        var root = context.bakeLayer(SplitHumanoidMesh.definition());
+        var root = context.getEntityModels().bakeLayer(SplitHumanoidMesh.definition());
         this.model = new SplitPlayerModel(root, slim);
     }
 }
