@@ -417,7 +417,7 @@ mod tests {
     #[test]
     fn 入力は往復しても変わらない() {
         let input = sample_input();
-        let mut buffer = vec![0.0; LEG_INPUT_FLOATS];
+        let mut buffer: Vec<f32> = vec![0.0; LEG_INPUT_FLOATS];
         assert_eq!(encode_leg_input(&input, &mut buffer), OK);
         let decoded = decode_leg_input(&buffer).expect("decode");
         assert_eq!(decoded, input);
@@ -427,7 +427,7 @@ mod tests {
     fn 出力は往復しても変わらない() {
         let input = sample_input();
         let result = leg::solve(&input);
-        let mut buffer = vec![0.0; LEG_OUTPUT_FLOATS];
+        let mut buffer: Vec<f32> = vec![0.0; LEG_OUTPUT_FLOATS];
         assert_eq!(encode_leg_output(&result, &mut buffer), OK);
         assert!(buffer.iter().all(|v| v.is_finite()));
         assert_eq!(buffer[0], result.hint_position.x);
@@ -505,9 +505,9 @@ mod tests {
     #[test]
     fn jni_経由でも同じ結果になる() {
         let input = sample_input();
-        let mut encoded = vec![0.0; LEG_INPUT_FLOATS];
+        let mut encoded: Vec<f32> = vec![0.0; LEG_INPUT_FLOATS];
         encode_leg_input(&input, &mut encoded);
-        let mut out = vec![0.0; LEG_OUTPUT_FLOATS];
+        let mut out: Vec<f32> = vec![0.0; LEG_OUTPUT_FLOATS];
 
         let code = Java_io_github_riiimc_basismc_nativebridge_NativeBridge_bmcAnimLegSolve(
             std::ptr::null_mut(),
