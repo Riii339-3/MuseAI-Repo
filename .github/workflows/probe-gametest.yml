@@ -1,7 +1,7 @@
 name: probe-gametest
 
 # 一時的な調査用ワークフロー（1.8 の NeoForge / Forge GameTest の入口を探す）。
-# 分かったら削除する。
+# 分かったら削除する。判定は「jar の実物」で行う（推測しない）。
 
 on:
   push:
@@ -15,7 +15,7 @@ permissions:
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
 
@@ -30,39 +30,57 @@ jobs:
       - name: Gradle
         uses: gradle/actions/setup-gradle@v6
 
-      - name: tree-main の run タスク一覧
-        working-directory: mc/tree-main
+      - name: 依存を取得（tree-main / tree-legacy）
         run: |
           set +e
-          ./gradlew :neoforge:1.21.1:tasks --all --no-daemon \
-            -Porg.gradle.java.installations.fromEnv=JAVA_HOME_21_X64,JAVA_HOME_25_X64 \
-            > /tmp/tasks.txt 2>&1
-          echo "tasks の終了コード: $?"
-
-          count=$(wc -l < /tmp/tasks.txt)
-          echo "::notice title=lines::${count}"
-
-          # run で始まるタスク名だけを抜き出す（run タスクが無い場合は 0 件）
-          grep -oE '^run[A-Za-z]*' /tmp/tasks.txt | sort -u > /tmp/runs.txt
-          echo "::notice title=run tasks::$(tr '\n' ' ' < /tmp/runs.txt | head -c 800)"
-          echo "::notice title=gametest hits::$(grep -icE 'gametest' /tmp/tasks.txt)"
-
-          n=0
-          while IFS= read -r line; do
-            echo "::error title=run::${line:0:300}"
-            n=$((n+1))
-            [ "$n" -ge 20 ] && break
-          done < /tmp/runs.txt
-
-          echo "::error title=head::$(head -c 600 /tmp/tasks.txt | tr '\n' '~')"
-          echo "::error title=tail::$(tail -c 900 /tmp/tasks.txt | tr '\n' '~')"
+          ( cd mc/tree-main && ./gradlew :neoforge:1.21.1:compileJava --no-daemon \
+              -Porg.gradle.java.installations.fromEnv=JAVA_HOME_21_X64,JAVA_HOME_25_X64 > /tmp/main.log 2>&1; \
+            echo "tree-main compileJava: $?" )
+          ( cd mc/tree-legacy && ./gradlew :forge:1.20.1:compileJava --no-daemon \
+              -Porg.gradle.java.installations.fromEnv=JAVA_HOME_21_X64,JAVA_HOME_25_X64 > /tmp/legacy.log 2>&1; \
+            echo "tree-legacy compileJava: $?" )
+          echo "::notice title=main tail::$(tail -c 400 /tmp/main.log | tr '\n' '~')"
+          echo "::notice title=legacy tail::$(tail -c 400 /tmp/legacy.log | tr '\n' '~')"
           exit 0
 
-      - name: loom のバージョンと runs 定義
-        working-directory: mc/tree-main
+      - name: jar を走査
         run: |
           set +e
-          echo "::error title=props::$(cat gradle.properties | tr '\n' '~' | head -c 900)"
-          echo "::error title=shared-gradle-runs::$(grep -nE 'runs|gameTest|loom' gradle/shared.gradle | tr '\n' '~' | head -c 900)"
-          echo "::error title=runs-files::$(grep -rlnE 'gameTest' . --include=*.gradle | tr '\n' ' ' | head -c 400)"
+          # gametest 関連クラスを持つ jar を探す（ネイティブやアセットは除く）
+          : > /tmp/candidates.txt
+          while IFS= read -r j; do
+            n=$(unzip -l "$j" 2>/dev/null | grep -icE 'gametest')
+            if [ "${n:-0}" -gt 0 ]; then
+              echo "$n $j" >> /tmp/candidates.txt
+            fi
+          done < <(find ~/.gradle/caches -name "*.jar" \
+                     \( -path "*neoforge*" -o -path "*forge*" -o -path "*fabric-loom*" -o -path "*minecraft*" \) \
+                     2>/dev/null | head -400)
+
+          sort -rn /tmp/candidates.txt | head -10 > /tmp/top.txt
+          echo "::notice title=candidates::$(tr '\n' '|' < /tmp/top.txt | head -c 900)"
+
+          k=0
+          while IFS= read -r line; do
+            j=${line#* }
+            [ -z "$j" ] && continue
+            hits=$(unzip -l "$j" 2>/dev/null | grep -oE '[^ /]*(EmptyTemplate|GameTestHolder|GameTestServer|GameTestHooks)[A-Za-z]*\.class' | sort -u | tr '\n' ' ')
+            echo "::error title=jar$(basename "$j" | head -c 40)::${hits:0:800}"
+            k=$((k+1))
+            [ "$k" -ge 6 ] && break
+          done < /tmp/top.txt
+          exit 0
+
+      - name: システムプロパティ名を実物から確認
+        run: |
+          set +e
+          mkdir -p /tmp/x && cd /tmp/x
+          # GameTestHooks 系クラスの中の文字列（システムプロパティ名）を読む
+          for j in $(awk '{print $2}' /tmp/top.txt | head -6); do
+            unzip -o -q "$j" '*GameTestHooks*.class' '*GameTestServer*.class' 2>/dev/null
+          done
+          found=$(find . -name "*.class" | head -20 | tr '\n' ' ')
+          echo "::notice title=classes::${found:0:600}"
+          props=$(cat $found 2>/dev/null | strings | grep -oE '(forge|neoforge)\.[A-Za-z.]{3,40}' | sort -u | tr '\n' ' ')
+          echo "::error title=props::${props:0:900}"
           exit 0
