@@ -83,12 +83,16 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Java 17
+      # Stonecutter 0.9.8 は Gradle 実行に Java 21 以上を要求する。
+      # コンパイル自体は 1.20.1 のツールチェーン（Java 17）で行うため、
+      # 17 と 21 の両方を入れ、既定を 21（末尾）にする。
+      - name: Java 17 + 21
         uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: |
             17
+            21
 
       - name: Gradle
         uses: gradle/actions/setup-gradle@v6
@@ -99,7 +103,7 @@ jobs:
           ./gradlew \
             :common:1.20.1:build :fabric:1.20.1:build :forge:1.20.1:build \
             --stacktrace --no-daemon \
-            -Porg.gradle.java.installations.fromEnv=JAVA_HOME_17_X64 \
+            -Porg.gradle.java.installations.fromEnv=JAVA_HOME_17_X64,JAVA_HOME_21_X64 \
             2>&1 | tee /tmp/build.log && exit 0
           n=0
           while IFS= read -r line; do
