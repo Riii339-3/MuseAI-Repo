@@ -12,7 +12,9 @@
 //! | [`leg`] | `com.basis.eeriemovement/Limbs/BasisLegSolveCore.cs` | MIT (c) 2026 Raliv and Gator Dragon Games |
 //! | [`shoulder`] | `com.basis.eeriemovement/Limbs/BasisArmSolveCore.cs` の `BasisShoulderSolveCore` | MIT (c) 2026 Raliv and Gator Dragon Games |
 //! | [`arm`] | `com.basis.eeriemovement/Limbs/BasisArmSolveCore.cs`（`Solve` / `Pose` / 事前分布） | MIT (c) 2026 Raliv and Gator Dragon Games |
-//! | [`jiggle`] | `com.gator-dragon-games.jigglephysics/Scripts/`（いまはパラメータとコライダ） | MIT (c) naelstrof |
+//! | [`jiggle`] | `com.gator-dragon-games.jigglephysics/Scripts/`（パラメータ・コライダ・積分） | MIT (c) naelstrof |
+//! | [`plan`] | `com.basis.eeriemovement/Plan/BasisEeriePlanner.cs` | MIT (c) 2026 Raliv and Gator Dragon Games |
+//! | [`fit`] | `com.basis.eeriemovement/Fitting/BasisBodyFitCores.cs` | MIT (c) 2026 Raliv and Gator Dragon Games |
 //!
 //! MIT の条件により、移植したファイルには出典と許諾表示の参照を残す
 //! （全文は `THIRD_PARTY_NOTICES.md` と https://opensource.org/license/mit）。
@@ -30,8 +32,10 @@
 mod math;
 
 pub mod arm;
+pub mod fit;
 pub mod jiggle;
 pub mod leg;
+pub mod plan;
 pub mod pose;
 pub mod shoulder;
 pub mod spine;
@@ -40,7 +44,16 @@ pub use pose::{Bone, FixedStep, LocalPose, Skeleton, SkeletonError, WorldPose, M
 pub use arm::{
     pose as pose_arm, solve as solve_arm, ArmSolveInput, ArmSolveResult, ArmState,
 };
+pub use fit::{
+    body_fit_solve, scale_fit_solve, BodyFitMeasurements, BodyFitResult, BodyFitStatus,
+    EvidenceSample, EvidenceState, EvidenceTrack, ScaleFitInput, ScaleFitResult, ScaleFitSample,
+    ScaleFitStatus,
+};
 pub use leg::{solve as solve_leg, LegSolveInput, LegSolveResult};
+pub use plan::{
+    bind as bind_plan, foot_ik as plan_foot_ik, frame as plan_frame, FootIkDecision, FootIkState,
+    FrameFacts, Handles, LimbSource, Plan, ShoulderMode,
+};
 pub use shoulder::{
     blend_rotation as blend_shoulder_rotation, blend_step as blend_shoulder_step, ShoulderSolveInput,
     ShoulderSolveResult,
