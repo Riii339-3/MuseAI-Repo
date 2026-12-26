@@ -4,7 +4,6 @@ name: probe-gametest
 # 分かったら削除する。
 
 on:
-  # 新規ワークフローは push で一度走らないと登録されず、workflow_dispatch も 404 になる。
   push:
     paths:
       - ".github/workflows/probe-gametest.yml"
@@ -34,23 +33,36 @@ jobs:
       - name: tree-main の run タスク一覧
         working-directory: mc/tree-main
         run: |
-          set -o pipefail
+          set +e
           ./gradlew :neoforge:1.21.1:tasks --all --no-daemon \
             -Porg.gradle.java.installations.fromEnv=JAVA_HOME_21_X64,JAVA_HOME_25_X64 \
-            > /tmp/tasks.txt 2>&1 || true
-          echo "--- gametest 関連 ---"
-          grep -inE "gametest" /tmp/tasks.txt | head -30
+            > /tmp/tasks.txt 2>&1
+          echo "tasks の終了コード: $?"
+
+          count=$(wc -l < /tmp/tasks.txt)
+          echo "::notice title=lines::${count}"
+
+          # run で始まるタスク名だけを抜き出す（run タスクが無い場合は 0 件）
+          grep -oE '^run[A-Za-z]*' /tmp/tasks.txt | sort -u > /tmp/runs.txt
+          echo "::notice title=run tasks::$(tr '\n' ' ' < /tmp/runs.txt | head -c 800)"
+          echo "::notice title=gametest hits::$(grep -icE 'gametest' /tmp/tasks.txt)"
+
           n=0
           while IFS= read -r line; do
-            echo "::error title=task::${line:0:400}"
+            echo "::error title=run::${line:0:300}"
             n=$((n+1))
-            [ "$n" -ge 25 ] && break
-          done < <(grep -iE "run[A-Z]|gametest" /tmp/tasks.txt | head -25 || true)
-          echo "--- 失敗していれば末尾 ---"
-          echo "::error title=tail::$(tail -c 700 /tmp/tasks.txt | tr '\n' '~')"
+            [ "$n" -ge 20 ] && break
+          done < /tmp/runs.txt
 
-      - name: architectury loom のバージョン
+          echo "::error title=head::$(head -c 600 /tmp/tasks.txt | tr '\n' '~')"
+          echo "::error title=tail::$(tail -c 900 /tmp/tasks.txt | tr '\n' '~')"
+          exit 0
+
+      - name: loom のバージョンと runs 定義
         working-directory: mc/tree-main
         run: |
-          echo "::error title=props::$(grep -iE 'loom|architectury|stonecutter|gradle' gradle.properties gradle/libs.versions.toml 2>/dev/null | head -12 | tr '\n' '~' | head -c 900)"
-          echo "::error title=settings::$(head -30 settings.gradle | tr '\n' '~' | head -c 900)"
+          set +e
+          echo "::error title=props::$(cat gradle.properties | tr '\n' '~' | head -c 900)"
+          echo "::error title=shared-gradle-runs::$(grep -nE 'runs|gameTest|loom' gradle/shared.gradle | tr '\n' '~' | head -c 900)"
+          echo "::error title=runs-files::$(grep -rlnE 'gameTest' . --include=*.gradle | tr '\n' ' ' | head -c 400)"
+          exit 0
