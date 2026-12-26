@@ -304,6 +304,9 @@ jobs:
           echo "::notice title=bundled::native ライブラリ $count 種（期待 $expected）"
           if [ "$count" -lt "$expected" ]; then
             echo "::error::jar に $expected 種そろっていません（$count）"
+            echo "::error title=entries::$(wc -l < /tmp/entries.txt) 行: $(head -5 /tmp/entries.txt | tr '\n' ' ' | cut -c1-400)"
+            echo "::error title=resources::$(find core/build/resources/main -path '*native*' -type f 2>/dev/null | head -4 | tr '\n' ' ' | cut -c1-400)"
+            echo "::error title=jarzip::$(python3 -c "import zipfile,sys; z=zipfile.ZipFile(sys.argv[1]); n=z.namelist(); print(len(n), n[:6])" "$jar" 2>&1 | cut -c1-400)"
             exit 1
           fi
 
