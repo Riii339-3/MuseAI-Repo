@@ -6,7 +6,17 @@ name: core
 on:
   push:
     branches: ["**"]
+    paths:
+      - "core/**"
+      - "native/**"
+      - "tests/jni/**"
+      - ".github/workflows/core.yml"
   pull_request:
+    paths:
+      - "core/**"
+      - "native/**"
+      - "tests/jni/**"
+      - ".github/workflows/core.yml"
 
 permissions:
   contents: read
@@ -83,6 +93,8 @@ jobs:
             [ "$n" -ge 10 ] && break
           done < <(grep -nE "(^FAILURE|error:|Could not (resolve|find|create|determine)|What went wrong|Caused by|FAILED)" /tmp/core.log || true)
           echo "::error title=tail::$(tail -c 900 /tmp/core.log | tr '\n' '~')"
+          # 失敗したテスト名とメッセージ（あれば）
+          python3 ../.github/scripts/failing_tests.py core/build/test-results/test/TEST-*.xml || true
           exit 1
 
       # core は Minecraft にもローダーにも依存してはならない（設計の前提）。
