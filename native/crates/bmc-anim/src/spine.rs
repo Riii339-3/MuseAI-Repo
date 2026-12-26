@@ -22,15 +22,13 @@
 //!
 //! 角度の単位は上流に合わせ、**定数と中間計算は度**、四元数の生成時だけラジアンへ変換する。
 
+use crate::math::{inverse_lerp, project_on_plane, safe_from_to_rotation, twist_angle_rad};
 use glam::{Quat, Vec3};
 
 /// 脊椎チェーンの最大ボーン数（上流の `FixedList512Bytes<Vector3>` = 42 要素）。
 pub const MAX_SPINE_BONES: usize = 42;
 
-/// 上流 `BasisEerieMovement.epsilon`。
-pub const EPSILON: f32 = 1e-5;
-/// 上流 `BasisEerieMovement.sqrEpsilon`。
-pub const SQR_EPSILON: f32 = 1e-8;
+pub use crate::math::{EPSILON, SQR_EPSILON};
 
 /// 上流 `RalivIKSpine.iterations`。
 pub const ITERATIONS: u32 = 10;
@@ -669,75 +667,6 @@ fn bend_weight(index: usize, joints: usize) -> f32 {
     let k = index as f32;
     let joints = joints as f32;
     k + CURVE_LOWER_BIAS * (k - k * (k - 1.0) / (joints - 1.0))
-}
-
-/// Unity `Vector3.ProjectOnPlane`（法線は正規化済みを前提にする）。
-fn project_on_plane(vector: Vec3, normal: Vec3) -> Vec3 {
-    vector - normal * vector.dot(normal)
-}
-
-/// `Mathf.InverseLerp`。
-fn inverse_lerp(a: f32, b: f32, value: f32) -> f32 {
-    if (b - a).abs() <= f32::EPSILON {
-        return 0.0;
-    }
-    ((value - a) / (b - a)).clamp(0.0, 1.0)
-}
-
-/// `BasisIKMath.TwistAngleRad`（ラジアン）。
-fn twist_angle_rad(q: Quat, axis: Vec3) -> f32 {
-    let mut s = q.x * axis.x + q.y * axis.y + q.z * axis.z;
-    let mut c = q.w;
-    if c < 0.0 {
-        s = -s;
-        c = -c;
-    }
-    if !(s * s + c * c > SQR_EPSILON) {
-        return 0.0;
-    }
-    2.0 * s.atan2(c)
-}
-
-/// 上流 `SafeFromToRotation`。
-fn safe_from_to_rotation(from: Vec3, to: Vec3) -> Quat {
-    if from.length_squared() > SQR_EPSILON && to.length_squared() > SQR_EPSILON {
-        from_to_rotation(from, to)
-    } else {
-        Quat::IDENTITY
-    }
-}
-
-/// Unity `Quaternion.FromToRotation`（最短回転。逆平行は直交軸まわり 180 度）。
-fn from_to_rotation(from: Vec3, to: Vec3) -> Quat {
-    let from = from.normalize();
-    let to = to.normalize();
-    let dot = from.dot(to).clamp(-1.0, 1.0);
-    if dot >= 1.0 - 1e-6 {
-        return Quat::IDENTITY;
-    }
-    if dot <= -1.0 + 1e-6 {
-        // 真逆。どの軸でもよいので直交する軸を選ぶ。
-        let axis = if from.x.abs() < 0.9 {
-            from.cross(Vec3::X)
-        } else {
-            from.cross(Vec3::Y)
-        };
-        let axis = axis.normalize_or_zero();
-        return Quat::from_axis_angle(
-            if axis.length_squared() > SQR_EPSILON {
-                axis
-            } else {
-                Vec3::Y
-            },
-            std::f32::consts::PI,
-        );
-    }
-    let axis = from.cross(to).normalize_or_zero();
-    let angle = dot.acos();
-    if axis.length_squared() <= SQR_EPSILON {
-        return Quat::IDENTITY;
-    }
-    Quat::from_axis_angle(axis, angle)
 }
 
 #[cfg(test)]
