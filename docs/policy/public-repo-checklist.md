@@ -33,24 +33,66 @@ GitHub Actions の課金を避けるためリポジトリを **public** にす�
 > 合成ベクタのパスワード `correct horse battery staple` は XKCD の例示文字列。
 > **実際に使ったパスワードと同一でないこと**を念のため確認しておく（同一なら履歴の書き換えが必要）。
 
-## 2. 公開前にやること（ユーザー操作が必要）
+## 2. 公開リポジトリの設定（ユーザー操作が必要）
 
 `gh` のトークンでは実行できなかった（403）。GitHub の画面から行う。
+**上から順に**やると、事故の影響が大きいものから潰せる。所要 10〜15 分。
 
-- [ ] **Actions の Secret を削除**: Settings → Secrets and variables → Actions →
-      `BASISMC_BEE_TEST_URL` / `BASISMC_BEE_TEST_PASSWORD` を削除。
-      値は既に失効している（アップロード削除・パスワード変更済み）ため、残す理由がない。
-- [ ] **Secret scanning と Push protection を有効化**（public なら無料）:
-      Settings → Code security → 「Secret Protection」を有効化。
-- [ ] **Dependabot alerts** を有効化（public なら無料）。
-- [ ] **Fork からの PR の扱い**: Settings → Actions → General →
-      「Fork pull request workflows」で **Require approval for all outside collaborators**
-      を選ぶ（悪意ある PR でワークフローを走らせない）。
-- [ ] **Workflow の権限**: Settings → Actions → General → Workflow permissions を
-      **Read repository contents** にする（書き込み権限を既定で与えない）。
-- [ ] **ブランチ保護（Ruleset）**: `main` を保護し、**直接 push を禁止**する（§0 の方針と一致）。
-      作業ブランチ（`arena/*`）は各自の持ち物なので保護しない。
-- [x] ~~不要なブランチの整理~~ → **§0 により取りやめ**（他ブランチは別プロジェクト）。
+### 2-1. Actions の Secret を消す（最優先）
+
+- 目的: 使わない認証情報をリポジトリに残さない（値は既に失効済みだが、残す理由が無い）。
+- 手順: Settings → Secrets and variables → **Actions** → `BASISMC_BEE_TEST_URL` /
+  `BASISMC_BEE_TEST_PASSWORD` を削除。
+- 確認: 一覧が空になっていること。ワークフロー側は未設定でも動く（`bee-smoke` は手動のみ、
+  未設定ならスキップする作り）。
+
+### 2-2. Secret scanning と Push protection を有効化
+
+- 目的: 以後の push に秘密が混ざったとき、**コミットされる前に**止める。
+  public リポジトリなら無料。過去の履歴は消せないので「今後の防止」が目的。
+- 手順: Settings → **Code security** → Secret Protection（Secret scanning）と
+  Push protection を有効化。
+- 確認: Code security の画面で両方 Enabled。
+
+### 2-3. Dependabot alerts（＋ security updates）
+
+- 目的: 依存（Gradle / npm / cargo）の既知脆弱性を通知させる。このリポジトリは
+  `.github/dependabot.yml` を置いてあるので、有効化すれば更新 PR も来る。
+- 手順: Settings → Code security → **Dependabot alerts** を有効化
+  （必要なら Dependabot security updates も）。
+- 確認: Insights → Dependency graph に依存が出ていること。
+
+### 2-4. Actions の権限を最小化
+
+- 目的: ワークフローが既定で書き込み権限を持たないようにする（侵害時の被害を限定）。
+- 手順: Settings → Actions → General →
+  - **Workflow permissions** = *Read repository contents and packages permissions*
+  - **Allow GitHub Actions to create and approve pull requests** は**オフ**
+- 確認: 同上。既存ワークフローは `permissions: contents: read` を明示済みなので壊れない。
+
+### 2-5. Fork からの PR は承認制にする
+
+- 目的: 外部の PR でワークフローを勝手に走らせない（`pull_request_target` は使っていないが、
+  実行回数とランナー消費を抑える意味でも有効）。
+- 手順: Settings → Actions → General → Fork pull request workflows →
+  **Require approval for all outside collaborators**。
+- 確認: 同上。
+
+### 2-6. `main` を保護する（Ruleset）
+
+- 目的: `main` は「後で全体説明を書く枠」なので、**直接 push を禁止**して内容を保つ（§0）。
+- 手順: Settings → **Rules** → Rulesets → New branch ruleset
+  - Target: `main`
+  - **Require a pull request before merging** を有効（承認 0 でもよい）
+  - **Block force pushes** を有効
+- 確認: `git push origin main` が拒否されること（やらなくてよい。画面の表示で確認可）。
+- 補足: 作業ブランチ `arena/*` は各自の持ち物なので保護しない（§0）。
+
+### 2-7.（任意）Actions の同時実行を絞る
+
+- 目的: 無料枠の同時実行数（20 ジョブ程度）を、重いマトリクスで埋め尽くさない。
+- 手順: 各ワークフローに `concurrency:` を入れる（`mod` / `core` / `native` は設定済み）。
+- 確認: 同じブランチへの連続 push で古い実行が `cancelled` になること。
 
 ## 3. 他のブランチも公開される（方針: そのまま残す）
 
