@@ -1,0 +1,43 @@
+package io.github.riiimc.basismc.forge.gametest;
+
+import io.github.riiimc.basismc.BasisMCMod;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraftforge.gametest.GameTestHolder;
+
+/**
+ * Forge 1.20.1 の GameTest（1.8）。
+ *
+ * <p>Fabric / NeoForge 側と同じ 2 件を、同じ検証内容で走らせる。テンプレートは自前の
+ * {@code data/basismc/structure/empty.nbt}。
+ *
+ * <p>Forge は {@code @GameTestHolder(namespace = ...)} で名前空間を決め、
+ * {@code @GameTest} のテンプレート名をクラス名で前置する。ここではフルパス
+ * （{@code basismc:empty}）を書いて前置を避けている。
+ */
+@GameTestHolder(namespace = "basismc")
+public final class BasisMCForgeGameTest {
+
+    /** サーバー起動時に共通初期化が走っていること。 */
+    @GameTest(template = "basismc:empty")
+    public void modIsInitialized(GameTestHelper helper) {
+        if (!BasisMCMod.isInitialized()) {
+            throw new AssertionError("BasisMC が初期化されていません（loader=forge）");
+        }
+        helper.succeed();
+    }
+
+    /** 共通側の値が壊れていないこと。 */
+    @GameTest(template = "basismc:empty")
+    public void modConstantsAreSane(GameTestHelper helper) {
+        if (!"basismc".equals(BasisMCMod.MOD_ID)) {
+            throw new AssertionError("MOD_ID が不正: " + BasisMCMod.MOD_ID);
+        }
+        if (BasisMCMod.MINECRAFT_VERSION == null || BasisMCMod.MINECRAFT_VERSION.isBlank()) {
+            throw new AssertionError("MINECRAFT_VERSION が空です");
+        }
+        BasisMCMod.logger().info("GameTest (forge): {} ({})",
+                BasisMCMod.MOD_NAME, BasisMCMod.MINECRAFT_VERSION);
+        helper.succeed();
+    }
+}

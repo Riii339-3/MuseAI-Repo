@@ -1,24 +1,29 @@
 name: probe-gametest
 
-# 一時的な調査用ワークフロー（1.8 の NeoForge / Forge GameTest の入口を探す）。
-# 分かったら削除する。判定は「jar の実物」で行う（推測しない）。
+# 一時的な調査用ワークフロー（1.8 の NeoForge / Forge GameTest を実際に起動して確かめる）。
+# 通ったら mod.yml に移して、このファイルは削除する。
 
 on:
   push:
     paths:
       - ".github/workflows/probe-gametest.yml"
+      - "mc/tree-main/neoforge/**"
+      - "mc/tree-legacy/forge/**"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  probe:
+  neoforge:
+    name: neoforge 1.21.1 GameTest
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: mc/tree-main
     steps:
       - uses: actions/checkout@v7
-
       - name: Java 21 + 25
         uses: actions/setup-java@v6
         with:
@@ -26,61 +31,74 @@ jobs:
           java-version: |
             21
             25
-
       - name: Gradle
         uses: gradle/actions/setup-gradle@v6
-
-      - name: 依存を取得（tree-main / tree-legacy）
+      - name: GameTest を実行
         run: |
+          run_dir=neoforge/versions/1.21.1/run-gametest
+          mkdir -p "$run_dir"
+          echo "eula=true" > "$run_dir/eula.txt"
+          [ -f "$run_dir/server.properties" ] || printf 'online-mode=false\n' > "$run_dir/server.properties"
+
           set +e
-          ( cd mc/tree-main && ./gradlew :neoforge:1.21.1:compileJava --no-daemon \
-              -Porg.gradle.java.installations.fromEnv=JAVA_HOME_21_X64,JAVA_HOME_25_X64 > /tmp/main.log 2>&1; \
-            echo "tree-main compileJava: $?" )
-          ( cd mc/tree-legacy && ./gradlew :forge:1.20.1:compileJava --no-daemon \
-              -Porg.gradle.java.installations.fromEnv=JAVA_HOME_21_X64,JAVA_HOME_25_X64 > /tmp/legacy.log 2>&1; \
-            echo "tree-legacy compileJava: $?" )
-          echo "::notice title=main tail::$(tail -c 400 /tmp/main.log | tr '\n' '~')"
-          echo "::notice title=legacy tail::$(tail -c 400 /tmp/legacy.log | tr '\n' '~')"
-          exit 0
-
-      - name: jar を走査
-        run: |
-          set +e
-          # gametest 関連クラスを持つ jar を探す（ネイティブやアセットは除く）
-          : > /tmp/candidates.txt
-          while IFS= read -r j; do
-            n=$(unzip -l "$j" 2>/dev/null | grep -icE 'gametest')
-            if [ "${n:-0}" -gt 0 ]; then
-              echo "$n $j" >> /tmp/candidates.txt
-            fi
-          done < <(find ~/.gradle/caches -name "*.jar" \
-                     \( -path "*neoforge*" -o -path "*forge*" -o -path "*fabric-loom*" -o -path "*minecraft*" \) \
-                     2>/dev/null | head -400)
-
-          sort -rn /tmp/candidates.txt | head -10 > /tmp/top.txt
-          echo "::notice title=candidates::$(tr '\n' '|' < /tmp/top.txt | head -c 900)"
-
-          k=0
+          timeout 900 ./gradlew :neoforge:1.21.1:runGameTestServer --no-daemon --stacktrace \
+            -Porg.gradle.java.installations.fromEnv=JAVA_HOME_21_X64,JAVA_HOME_25_X64 \
+            > /tmp/gt.log 2>&1
+          rc=$?
+          set -e
+          echo "::notice title=rc::${rc}"
+          echo "::notice title=namespaces::$(grep -m1 'Enabled Gametest Namespaces' /tmp/gt.log | head -c 200)"
+          echo "::notice title=passed::$(grep -m3 -E 'required tests passed|All tests passed|test.*passed' /tmp/gt.log | tr '\n' '~' | head -c 400)"
+          echo "::notice title=tests-found::$(grep -m8 -E 'basismc' /tmp/gt.log | tr '\n' '~' | head -c 600)"
+          n=0
           while IFS= read -r line; do
-            j=${line#* }
-            [ -z "$j" ] && continue
-            hits=$(unzip -l "$j" 2>/dev/null | grep -oE '[^ /]*(EmptyTemplate|GameTestHolder|GameTestServer|GameTestHooks)[A-Za-z]*\.class' | sort -u | tr '\n' ' ')
-            echo "::error title=jar$(basename "$j" | head -c 40)::${hits:0:800}"
-            k=$((k+1))
-            [ "$k" -ge 6 ] && break
-          done < /tmp/top.txt
+            echo "::error title=err::${line:0:500}"
+            n=$((n+1))
+            [ "$n" -ge 8 ] && break
+          done < <(grep -nE "(Caused by|Exception|FAILURE|> Task .*FAILED|error:|Could not)" /tmp/gt.log | head -8 || true)
+          echo "::error title=tail::$(tail -c 900 /tmp/gt.log | tr '\n' '~')"
           exit 0
 
-      - name: システムプロパティ名を実物から確認
+  forge:
+    name: forge 1.20.1 GameTest
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: mc/tree-legacy
+    steps:
+      - uses: actions/checkout@v7
+      - name: Java 21 + 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: |
+            21
+            25
+      - name: Gradle
+        uses: gradle/actions/setup-gradle@v6
+      - name: GameTest を実行
         run: |
+          run_dir=forge/versions/1.20.1/run-gametest
+          mkdir -p "$run_dir"
+          echo "eula=true" > "$run_dir/eula.txt"
+          [ -f "$run_dir/server.properties" ] || printf 'online-mode=false\n' > "$run_dir/server.properties"
+
           set +e
-          mkdir -p /tmp/x && cd /tmp/x
-          # GameTestHooks 系クラスの中の文字列（システムプロパティ名）を読む
-          for j in $(awk '{print $2}' /tmp/top.txt | head -6); do
-            unzip -o -q "$j" '*GameTestHooks*.class' '*GameTestServer*.class' 2>/dev/null
-          done
-          found=$(find . -name "*.class" | head -20 | tr '\n' ' ')
-          echo "::notice title=classes::${found:0:600}"
-          props=$(cat $found 2>/dev/null | strings | grep -oE '(forge|neoforge)\.[A-Za-z.]{3,40}' | sort -u | tr '\n' ' ')
-          echo "::error title=props::${props:0:900}"
+          timeout 900 ./gradlew :forge:1.20.1:runGameTestServer --no-daemon --stacktrace \
+            -Porg.gradle.java.installations.fromEnv=JAVA_HOME_21_X64,JAVA_HOME_25_X64 \
+            > /tmp/gt.log 2>&1
+          rc=$?
+          set -e
+          echo "::notice title=rc::${rc}"
+          echo "::notice title=namespaces::$(grep -m1 'Enabled Gametest Namespaces' /tmp/gt.log | head -c 200)"
+          echo "::notice title=passed::$(grep -m3 -E 'required tests passed|All tests passed|test.*passed' /tmp/gt.log | tr '\n' '~' | head -c 400)"
+          echo "::notice title=tests-found::$(grep -m8 -E 'basismc' /tmp/gt.log | tr '\n' '~' | head -c 600)"
+          n=0
+          while IFS= read -r line; do
+            echo "::error title=err::${line:0:500}"
+            n=$((n+1))
+            [ "$n" -ge 8 ] && break
+          done < <(grep -nE "(Caused by|Exception|FAILURE|> Task .*FAILED|error:|Could not)" /tmp/gt.log | head -8 || true)
+          echo "::error title=tail::$(tail -c 900 /tmp/gt.log | tr '\n' '~')"
           exit 0

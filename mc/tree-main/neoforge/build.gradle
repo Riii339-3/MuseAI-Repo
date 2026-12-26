@@ -61,3 +61,27 @@ shadowJar {
     configurations = [project.configurations.shadowBundle]
     mergeServiceFiles()
 }
+
+// ---------------------------------------------------------------------------
+// GameTest（1.8）
+//
+// Architectury Loom には NeoForge 用の gameTestServer run が無い（`tasks --all` で確認済み。
+// 出るのは runClient / runServer / runClientRenderDoc だけ）。NeoForge 側は
+// `net.minecraft.server.Main` のパッチが `neoforge.gameTestServer` を見て
+// GameTestServer を起動するので、通常の server run にそのプロパティを渡せばよい。
+// 起動するとテストを全部流し、終了コードで結果を返す。
+//
+//   ./gradlew :neoforge:1.21.1:runGameTestServer
+// ---------------------------------------------------------------------------
+loom {
+    runs {
+        gameTestServer {
+            server()
+            name = "Game Test"
+            runDir "run-gametest"
+            property 'neoforge.gameTestServer', 'true'
+            // 空にすると全名前空間が対象になる。basismc だけに絞る。
+            property 'neoforge.enabledGameTestNamespaces', 'basismc'
+        }
+    }
+}

@@ -59,3 +59,23 @@ shadowJar {
     configurations = [project.configurations.shadowBundle]
     mergeServiceFiles()
 }
+
+// ---------------------------------------------------------------------------
+// GameTest（1.8）
+//
+// Forge 1.20.1 も同じ方式。`net.minecraft.server.Main` のパッチが
+// `forge.gameTestServer` を見て GameTestServer を起動する。
+//
+//   ./gradlew :forge:1.20.1:runGameTestServer
+// ---------------------------------------------------------------------------
+loom {
+    runs {
+        gameTestServer {
+            server()
+            name = "Game Test"
+            runDir "run-gametest"
+            property 'forge.gameTestServer', 'true'
+            property 'forge.enabledGameTestNamespaces', 'basismc'
+        }
+    }
+}
