@@ -5,12 +5,11 @@ import io.github.riiimc.basismc.anim.HumanoidSplit;
 import io.github.riiimc.basismc.anim.PartSplit;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.model.geom.CubeListBuilder;
-import net.minecraft.client.model.geom.LayerDefinition;
-import net.minecraft.client.model.geom.MeshDefinition;
-import net.minecraft.client.model.geom.PartPose;
-import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.geom.builders.CubeListBuilder;
+import net.minecraft.client.model.geom.builders.LayerDefinition;
+import net.minecraft.client.model.geom.builders.MeshDefinition;
 import net.minecraft.client.model.geom.builders.PartDefinition;
+import net.minecraft.client.model.geom.builders.PartPose;
 
 /**
  * バニラの人の形を分割したメッシュ（U-17 / P2-5 / Phase 2.7）。
