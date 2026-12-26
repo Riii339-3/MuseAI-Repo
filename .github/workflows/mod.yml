@@ -49,13 +49,28 @@ jobs:
       - name: ビルド
         run: |
           set -o pipefail
-          ./gradlew \
-            :common:1.21.1:build :fabric:1.21.1:build :neoforge:1.21.1:build \
-            :common:26.1.2:build :fabric:26.1.2:build :neoforge:26.1.2:build \
-            --stacktrace --no-daemon \
-            -Dorg.gradle.internal.repository.max.tentatives=5 -Dorg.gradle.internal.repository.initial.backoff=3000 \
-            -Porg.gradle.java.installations.fromEnv=JAVA_HOME_21_X64,JAVA_HOME_25_X64 \
-            2>&1 | tee /tmp/build.log && exit 0
+          # 依存の取得（maven.neoforged.net / Maven Central）は時々失敗する（429 / 一時断）。
+          # ビルドが落ちると以降の GameTest も全部止まるので、ここで 3 回まで試す。
+          rc=1
+          for attempt in 1 2 3; do
+            set +e
+            ./gradlew \
+              :common:1.21.1:build :fabric:1.21.1:build :neoforge:1.21.1:build \
+              :common:26.1.2:build :fabric:26.1.2:build :neoforge:26.1.2:build \
+              --stacktrace --no-daemon \
+              -Dorg.gradle.internal.repository.max.tentatives=5 -Dorg.gradle.internal.repository.initial.backoff=3000 \
+              -Porg.gradle.java.installations.fromEnv=JAVA_HOME_21_X64,JAVA_HOME_25_X64 \
+              2>&1 | tee /tmp/build.log
+            rc=${PIPESTATUS[0]}
+            set -e
+            # `[ ... ] && break` を書くと、rc≠0 のときに set -e で step ごと落ちる。
+            if [ "$rc" -eq 0 ]; then
+              break
+            fi
+            echo "::warning title=gradle::再試行します（$attempt 回目）。依存取得の一時失敗の可能性"
+            sleep 30
+          done
+          if [ "$rc" -eq 0 ]; then exit 0; fi
           # ランナーのログ取得ホストへ到達できない環境からでも原因を読めるようにする
           n=0
           while IFS= read -r line; do
@@ -289,12 +304,27 @@ jobs:
       - name: ビルド
         run: |
           set -o pipefail
-          ./gradlew \
-            :common:1.20.1:build :fabric:1.20.1:build :forge:1.20.1:build \
-            --stacktrace --no-daemon \
-            -Dorg.gradle.internal.repository.max.tentatives=5 -Dorg.gradle.internal.repository.initial.backoff=3000 \
-            -Porg.gradle.java.installations.fromEnv=JAVA_HOME_17_X64,JAVA_HOME_21_X64 \
-            2>&1 | tee /tmp/build.log && exit 0
+          # 依存の取得（maven.neoforged.net / Maven Central）は時々失敗する（429 / 一時断）。
+          # ビルドが落ちると以降の GameTest も全部止まるので、ここで 3 回まで試す。
+          rc=1
+          for attempt in 1 2 3; do
+            set +e
+            ./gradlew \
+              :common:1.20.1:build :fabric:1.20.1:build :forge:1.20.1:build \
+              --stacktrace --no-daemon \
+              -Dorg.gradle.internal.repository.max.tentatives=5 -Dorg.gradle.internal.repository.initial.backoff=3000 \
+              -Porg.gradle.java.installations.fromEnv=JAVA_HOME_17_X64,JAVA_HOME_21_X64 \
+              2>&1 | tee /tmp/build.log
+            rc=${PIPESTATUS[0]}
+            set -e
+            # `[ ... ] && break` を書くと、rc≠0 のときに set -e で step ごと落ちる。
+            if [ "$rc" -eq 0 ]; then
+              break
+            fi
+            echo "::warning title=gradle::再試行します（$attempt 回目）。依存取得の一時失敗の可能性"
+            sleep 30
+          done
+          if [ "$rc" -eq 0 ]; then exit 0; fi
           n=0
           while IFS= read -r line; do
             echo "::error title=gradle::${line:0:900}"
@@ -515,12 +545,27 @@ jobs:
       - name: ビルド
         run: |
           set -o pipefail
-          ./gradlew \
-            :common:26.4.1:build :fabric:26.4.1:build \
-            --stacktrace --no-daemon \
-            -Dorg.gradle.internal.repository.max.tentatives=5 -Dorg.gradle.internal.repository.initial.backoff=3000 \
-            -Porg.gradle.java.installations.fromEnv=JAVA_HOME_25_X64 \
-            2>&1 | tee /tmp/build.log && exit 0
+          # 依存の取得（maven.neoforged.net / Maven Central）は時々失敗する（429 / 一時断）。
+          # ビルドが落ちると以降の GameTest も全部止まるので、ここで 3 回まで試す。
+          rc=1
+          for attempt in 1 2 3; do
+            set +e
+            ./gradlew \
+              :common:26.4.1:build :fabric:26.4.1:build \
+              --stacktrace --no-daemon \
+              -Dorg.gradle.internal.repository.max.tentatives=5 -Dorg.gradle.internal.repository.initial.backoff=3000 \
+              -Porg.gradle.java.installations.fromEnv=JAVA_HOME_25_X64 \
+              2>&1 | tee /tmp/build.log
+            rc=${PIPESTATUS[0]}
+            set -e
+            # `[ ... ] && break` を書くと、rc≠0 のときに set -e で step ごと落ちる。
+            if [ "$rc" -eq 0 ]; then
+              break
+            fi
+            echo "::warning title=gradle::再試行します（$attempt 回目）。依存取得の一時失敗の可能性"
+            sleep 30
+          done
+          if [ "$rc" -eq 0 ]; then exit 0; fi
           n=0
           while IFS= read -r line; do
             echo "::error title=gradle::${line:0:900}"
@@ -529,7 +574,6 @@ jobs:
           done < <(grep -nE "(^FAILURE|^> Task .*FAILED|error:|Could not (resolve|find|create|determine)|What went wrong|Caused by)" /tmp/build.log || true)
           echo "::error title=tail::$(tail -c 900 /tmp/build.log | tr '\n' '~')"
           exit 1
-
       - name: 生成物の確認
         run: |
           set -e
