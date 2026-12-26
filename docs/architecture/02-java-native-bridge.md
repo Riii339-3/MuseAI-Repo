@@ -315,8 +315,11 @@ U-17 / P2-5 で、IK（`bmc-anim`）を Java から呼ぶ最初の経路を入�
 | 1.21.1 Fabric | `BasisMCFabricClient` | `ClientTickEvents.END_CLIENT_TICK`（`fabric.mod.json` の `entrypoints.client`） |
 | 1.21.1 NeoForge | `BasisMCNeoForgeClient` | `ClientTickEvent.Post`（`EventBusSubscriber(Bus.GAME)` / `Dist.CLIENT`） |
 
+| 26.1.2 / 26.4.1 Fabric | `BasisMCFabricClient` | 1.21.1 と同じ（`entrypoints.client`） |
+
 NeoForge のクライアント側は Stonecutter の `//? if <26.1 {` で囲み、26.1 以降では外している
-（イベントの形が違うため、対応時に書き分ける）。残りは 26.1/26.4（横並びの機能差なし・D-08）。
+（イベントの形が違うため、対応時に書き分ける）。残りは 1.20.1 Fabric と 26.1.2 NeoForge。
+`core` の依存は 3 ツリーすべてで合成ビルド（`includeBuild`）に統一した。
 `ClientAnimLoop` は 1 ノード 1 インスタンス。
 
 - 配線先: Fabric は `ClientModInitializer` + `ClientTickEvents.END_CLIENT_TICK`、
