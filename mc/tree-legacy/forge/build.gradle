@@ -70,6 +70,11 @@ shadowJar {
 // ---------------------------------------------------------------------------
 loom {
     runs {
+        client {
+            // CI のクライアント起動試験（1.9 / Forge）用（Loom の既定は "run"）。
+            runDir "run-client"
+        }
+
         gameTestServer {
             server()
             name = "Game Test"

@@ -83,5 +83,10 @@ loom {
             // 空にすると全名前空間が対象になる。basismc だけに絞る。
             property 'neoforge.enabledGameTestNamespaces', 'basismc'
         }
+
+        client {
+            // CI のクライアント起動試験（1.9 / NeoForge）用（Loom の既定は "run"）。
+            runDir "run-client"
+        }
     }
 }

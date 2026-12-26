@@ -68,5 +68,11 @@ loom {
             vmArg "-Dfabric-api.gametest"
             vmArg "-Dfabric-api.gametest.report-file=${project.layout.buildDirectory.get().asFile}/gametest-report.xml"
         }
+
+        client {
+            // CI のクライアント起動試験（1.9）が作業ディレクトリを決め打ちで見るため明示する
+            // （Loom の既定は "run"）。
+            runDir "run-client"
+        }
     }
 }

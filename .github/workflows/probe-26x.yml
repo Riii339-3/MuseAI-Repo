@@ -1,7 +1,6 @@
 name: probe-26x
 
-# 一時的な調査用ワークフロー（26.x の GameTest API と、クライアント run のディレクトリを実物で確認）。
-# 分かったら削除する。
+# 一時的な調査用ワークフロー（26.x の GameTest API を実物の jar で確認）。分かったら削除する。
 
 on:
   push:
@@ -13,8 +12,8 @@ permissions:
   contents: read
 
 jobs:
-  tree-main-26:
-    name: tree-main 26.1.2 の GameTest API
+  api:
+    name: 26.1.2 の GameTest API
     runs-on: ubuntu-latest
     timeout-minutes: 60
     defaults:
@@ -36,65 +35,48 @@ jobs:
           set +e
           ./gradlew :neoforge:26.1.2:compileJava :fabric:26.1.2:compileJava --no-daemon \
             -Porg.gradle.java.installations.fromEnv=JAVA_HOME_21_X64,JAVA_HOME_25_X64 > /tmp/c.log 2>&1
-          echo "compile rc=$?"
-          echo "::notice title=tail::$(tail -c 400 /tmp/c.log | tr '\n' '~')"
+          echo "::notice title=compile::rc=$?"
           exit 0
-      - name: GameTest クラスを列挙
+      - name: Fabric API の中身（jars-in-jar）
         run: |
           set +e
-          # Fabric API のゲームテスト API
-          for j in $(find ~/.gradle -name "fabric-game-test-api-v1*.jar" | head -4); do
-            echo "::error title=fabric-jar::$(basename "$j" | cut -c1-60): $(unzip -l "$j" 2>/dev/null | grep -oE 'net/fabricmc/fabric/api/gametest/[A-Za-z0-9/_$]*\.class' | sort -u | tr '\n' ' ' | cut -c1-500)"
-          done
-          # NeoForge 本体の GameTest まわり
-          for j in $(find ~/.gradle -name "neoforge-26.1.2*.jar" -o -name "neoforge-26.1.2*.jar" 2>/dev/null | head -3); do
-            echo "::error title=neoforge-jar::$(basename "$j" | cut -c1-60): $(unzip -l "$j" 2>/dev/null | grep -oE 'net/neoforged/neoforge/gametest/[A-Za-z0-9/_$]*\.class' | sort -u | tr '\n' ' ' | cut -c1-500)"
-          done
-          # fabric-api 26.1.2 のバージョン
-          echo "::notice title=fabric-api::$(find ~/.gradle -name 'fabric-game-test-api-v1*.jar' | sed 's|.*/||' | sort -u | tr '\n' ' ' | cut -c1-300)"
-          exit 0
-      - name: 注釈の中身（template の有無）
-        run: |
-          set +e
-          mkdir -p /tmp/api && cd /tmp/api
-          for j in $(find ~/.gradle -name "fabric-game-test-api-v1*.jar" | head -2); do
-            unzip -o -q "$j" 'net/fabricmc/fabric/api/gametest/v1/*.class' 2>/dev/null
-          done
-          for c in $(find . -name "*.class" | head -8); do
-            echo "::error title=class::${c}: $(strings "$c" | grep -oE 'template[A-Za-z]*|GameTest[A-Za-z]*' | sort -u | tr '\n' ' ' | cut -c1-300)"
-          done
-          exit 0
+          python3 - <<'PY'
+          import glob, io, json, os, sys, zipfile
 
-  tree-2641-26:
-    name: tree-2641 26.4.1 の GameTest API
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    defaults:
-      run:
-        working-directory: mc/tree-2641
-    steps:
-      - uses: actions/checkout@v7
-      - name: Java 25
-        uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: |
-            21
-            25
-      - name: Gradle
-        uses: gradle/actions/setup-gradle@v6
-      - name: 依存を取得
-        run: |
-          set +e
-          ./gradlew :fabric:26.4.1:compileJava --no-daemon > /tmp/c.log 2>&1
-          echo "compile rc=$?"
-          echo "::notice title=tail::$(tail -c 400 /tmp/c.log | tr '\n' '~')"
+          def emit(kind, msg):
+              msg = msg.replace("\n", "~")[:700]
+              print(f"::error title={kind}::{msg}")
+
+          jars = sorted(set(glob.glob(os.path.expanduser("~/.gradle/**/fabric-api-*.jar"), recursive=True)))
+          emit("fabric-api-jars", " ".join(os.path.basename(j) for j in jars[:6]) or "(なし)")
+          for j in jars:
+              try:
+                  with zipfile.ZipFile(j) as z:
+                      nested = [n for n in z.namelist() if n.startswith("META-INF/jars/") and n.endswith(".jar")]
+                      emit("nested-" + os.path.basename(j)[:40], " ".join(sorted(n.split("/")[-1] for n in nested))[:700])
+                      # game-test 系の入れ子 jar の中のクラスを列挙
+                      for n in nested:
+                          if "game-test" in n or "gametest" in n:
+                              with zipfile.ZipFile(io.BytesIO(z.read(n))) as inner:
+                                  classes = [c for c in inner.namelist() if c.endswith(".class")]
+                                  emit("classes-" + n.split("/")[-1][:50], " ".join(sorted(classes))[:700])
+              except Exception as e:
+                  emit("err", f"{os.path.basename(j)}: {e}")
+          PY
           exit 0
-      - name: GameTest クラスを列挙
+      - name: NeoForge 26.1.2 の GameTest まわり（javap）
         run: |
           set +e
-          for j in $(find ~/.gradle -name "fabric-game-test-api-v1*.jar" | head -4); do
-            echo "::error title=fabric-jar::$(basename "$j" | cut -c1-60): $(unzip -l "$j" 2>/dev/null | grep -oE 'net/fabricmc/fabric/api/gametest/[A-Za-z0-9/_$]*\.class' | sort -u | tr '\n' ' ' | cut -c1-500)"
-          done
-          echo "::notice title=tree::$(ls -d */ | tr '\n' ' ')"
+          uni=$(find ~/.gradle -name "neoforge-26.1.2.*-universal.jar" | head -1)
+          echo "::notice title=universal::$(basename "$uni")"
+          # GameTestHooks の中身
+          echo "::error title=GameTestHooks::$(javap -classpath "$uni" net.neoforged.neoforge.gametest.GameTestHooks 2>&1 | head -25 | tr '\n' '~' | cut -c1-900)"
+          # RegisterGameTestsEvent があるか
+          mkdir -p /tmp/nf && cd /tmp/nf && unzip -o -q "$uni" 'net/neoforged/neoforge/event/*GameTest*' 2>/dev/null
+          echo "::error title=event-classes::$(find . -name '*GameTest*' | head -10 | tr '\n' ' ')"
+          # Minecraft 側の注釈
+          mc=$(find ~/.gradle -path "*minecraftMaven*" -name "*26.1.2*minecraft-merged*.jar" | head -1)
+          echo "::notice title=mc-jar::$(basename "$mc")"
+          echo "::error title=GameTest-annotation::$(javap -classpath "$mc" net.minecraft.gametest.framework.GameTest 2>&1 | head -20 | tr '\n' '~' | cut -c1-900)"
+          echo "::error title=GameTestHelper::$(javap -classpath "$mc" net.minecraft.gametest.framework.GameTestHelper 2>&1 | grep -E 'succeed|assert' | head -5 | tr '\n' '~' | cut -c1-500)"
           exit 0
