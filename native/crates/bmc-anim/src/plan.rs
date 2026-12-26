@@ -723,6 +723,7 @@ mod tests {
         let mut f = facts();
         f.left_leg_tracked = true;
         f.left_knee_tracked = true;
+        f.right_sim_foot_rotation = true;
         frame(&mut plan, &f);
         assert_eq!(plan.left_leg.target, LimbSource::Tracker);
         assert_eq!(plan.left_leg.weight, 1.0);
