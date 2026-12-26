@@ -605,26 +605,33 @@ public final class AnimBridge {
             NativeBridge.bmcAnimBufferSet(inputPointer, inputLength, index, value);
         }
 
-        private void putBone(int base, float x, float y, float z, float qx, float qy, float qz, float qw) {
-            put(base, x);
-            put(base + 1, y);
-            put(base + 2, z);
-            put(base + 3, qx);
-            put(base + 4, qy);
-            put(base + 5, qz);
-            put(base + 6, qw);
+        private void putBoneAt(int sectionOffset, int index, float x, float y, float z,
+                float qx, float qy, float qz, float qw) {
+            int position = sectionOffset + index * 3;
+            int rotation = sectionOffset + bones * 3 + index * 4;
+            put(position, x);
+            put(position + 1, y);
+            put(position + 2, z);
+            put(rotation, qx);
+            put(rotation + 1, qy);
+            put(rotation + 2, qz);
+            put(rotation + 3, qw);
         }
 
-        /** レスト姿勢を書く（{@link #bind()} の前に全ボーン分）。 */
+        /**
+         * レスト姿勢を書く（{@link #bind()} の前に全ボーン分）。
+         *
+         * <p>区画は {@code [位置 3N][回転 4N]}（ボーンごとの交互配置ではない）。
+         */
         public void setRest(int index, float x, float y, float z, float qx, float qy, float qz, float qw) {
             checkIndex(index, bones, "ボーン");
-            putBone(index * BONE_FLOATS, x, y, z, qx, qy, qz, qw);
+            putBoneAt(0, index, x, y, z, qx, qy, qz, qw);
         }
 
-        /** 現在の姿勢を書く（毎フレーム）。 */
+        /** 現在の姿勢を書く（毎フレーム）。区画はレストと同じく {@code [位置 3N][回転 4N]}。 */
         public void setPose(int index, float x, float y, float z, float qx, float qy, float qz, float qw) {
             checkIndex(index, bones, "ボーン");
-            putBone(bones * BONE_FLOATS + index * BONE_FLOATS, x, y, z, qx, qy, qz, qw);
+            putBoneAt(bones * BONE_FLOATS, index, x, y, z, qx, qy, qz, qw);
         }
 
         /** 目標を書く（毎フレーム）。位置と回転（4 要素）は {@code float[3]} / {@code float[4]}。 */
@@ -682,14 +689,17 @@ public final class AnimBridge {
             return NativeBridge.bmcAnimSpineSolve(handle);
         }
 
-        /** ボーンの出力（位置 3 + 回転 4）。 */
+        /** ボーンの出力（位置 3 + 回転 4）。区画は {@code [位置 3N][回転 4N]}。 */
         public float[] readBone(int index) {
             checkOpen();
             checkIndex(index, bones, "ボーン");
-            int base = index * BONE_FLOATS;
+            int length = bones * BONE_FLOATS;
             float[] out = new float[BONE_FLOATS];
-            for (int i = 0; i < BONE_FLOATS; i++) {
-                out[i] = NativeBridge.bmcAnimBufferGet(outputPointer, bones * BONE_FLOATS, base + i);
+            for (int i = 0; i < 3; i++) {
+                out[i] = NativeBridge.bmcAnimBufferGet(outputPointer, length, index * 3 + i);
+            }
+            for (int i = 0; i < 4; i++) {
+                out[3 + i] = NativeBridge.bmcAnimBufferGet(outputPointer, length, bones * 3 + index * 4 + i);
             }
             return out;
         }
