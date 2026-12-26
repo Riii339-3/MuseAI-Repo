@@ -53,6 +53,7 @@ jobs:
             :common:1.21.1:build :fabric:1.21.1:build :neoforge:1.21.1:build \
             :common:26.1.2:build :fabric:26.1.2:build :neoforge:26.1.2:build \
             --stacktrace --no-daemon \
+            -Dorg.gradle.internal.repository.max.tentatives=5 -Dorg.gradle.internal.repository.initial.backoff=3000 \
             -Porg.gradle.java.installations.fromEnv=JAVA_HOME_21_X64,JAVA_HOME_25_X64 \
             2>&1 | tee /tmp/build.log && exit 0
           # ランナーのログ取得ホストへ到達できない環境からでも原因を読めるようにする
@@ -77,6 +78,7 @@ jobs:
 
           set +e
           timeout 600 ./gradlew :fabric:1.21.1:runGameTest --stacktrace --no-daemon \
+            -Dorg.gradle.internal.repository.max.tentatives=5 -Dorg.gradle.internal.repository.initial.backoff=3000 \
             -Porg.gradle.java.installations.fromEnv=JAVA_HOME_21_X64,JAVA_HOME_25_X64 \
             > /tmp/gametest.log 2>&1
           rc=$?
@@ -144,6 +146,7 @@ jobs:
 
           set +e
           timeout 900 ./gradlew :neoforge:1.21.1:runGameTestServer --no-daemon --stacktrace \
+            -Dorg.gradle.internal.repository.max.tentatives=5 -Dorg.gradle.internal.repository.initial.backoff=3000 \
             -Porg.gradle.java.installations.fromEnv=JAVA_HOME_21_X64,JAVA_HOME_25_X64 \
             > /tmp/gametest-neoforge.log 2>&1
           rc=$?
@@ -186,6 +189,7 @@ jobs:
 
           set +e
           timeout 900 ./gradlew :fabric:26.1.2:runGameTest --no-daemon --stacktrace \
+            -Dorg.gradle.internal.repository.max.tentatives=5 -Dorg.gradle.internal.repository.initial.backoff=3000 \
             -Porg.gradle.java.installations.fromEnv=JAVA_HOME_21_X64,JAVA_HOME_25_X64 \
             > /tmp/gametest-26.1.2.log 2>&1
           rc=$?
@@ -288,6 +292,7 @@ jobs:
           ./gradlew \
             :common:1.20.1:build :fabric:1.20.1:build :forge:1.20.1:build \
             --stacktrace --no-daemon \
+            -Dorg.gradle.internal.repository.max.tentatives=5 -Dorg.gradle.internal.repository.initial.backoff=3000 \
             -Porg.gradle.java.installations.fromEnv=JAVA_HOME_17_X64,JAVA_HOME_21_X64 \
             2>&1 | tee /tmp/build.log && exit 0
           n=0
@@ -311,6 +316,7 @@ jobs:
 
           set +e
           timeout 900 ./gradlew :forge:1.20.1:runGameTestServer --no-daemon --stacktrace \
+            -Dorg.gradle.internal.repository.max.tentatives=5 -Dorg.gradle.internal.repository.initial.backoff=3000 \
             -Porg.gradle.java.installations.fromEnv=JAVA_HOME_17_X64,JAVA_HOME_21_X64 \
             > /tmp/gametest-forge.log 2>&1
           rc=$?
@@ -432,6 +438,7 @@ jobs:
           # 依存の取得が 429 で落ちるのを避けるため、リポジトリ取得の再試行を増やす。
           setsid xvfb-run -a -s "-screen 0 1280x720x24" \
             timeout 900 ./gradlew ${{ matrix.task }} --no-daemon --stacktrace \
+              -Dorg.gradle.internal.repository.max.tentatives=5 -Dorg.gradle.internal.repository.initial.backoff=3000 \
               -Porg.gradle.java.installations.fromEnv=${{ matrix.java_env }} \
               -Dorg.gradle.internal.repository.max.tentatives=5 \
               -Dorg.gradle.internal.repository.initial.backoff=3000 \
@@ -511,6 +518,7 @@ jobs:
           ./gradlew \
             :common:26.4.1:build :fabric:26.4.1:build \
             --stacktrace --no-daemon \
+            -Dorg.gradle.internal.repository.max.tentatives=5 -Dorg.gradle.internal.repository.initial.backoff=3000 \
             -Porg.gradle.java.installations.fromEnv=JAVA_HOME_25_X64 \
             2>&1 | tee /tmp/build.log && exit 0
           n=0
