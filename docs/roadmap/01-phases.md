@@ -87,6 +87,12 @@ Windows / macOS は「ビルドが通り jar に入る」ところまで。各 O
    （`uses this output of task ':bundleNative' without declaring an explicit or implicit dependency`）
    → ソース jar から `basismc/native/**` を除外し、`dependsOn 'bundleNative'` も明示。
    これが `core` ワークフロー単体が落ちていた原因（`native` は緑なので環境差に見えていた）。
+10. ワークフローの `run:` に `${{tests}}` と書いてしまい、GitHub が**式**として解釈して
+    **0 ジョブのまま即失敗**（原因が画面に出ないので厄介）。シェル変数は `$tests`。
+11. `set -e` の下で `[ ... ] && next` を最後の文に書くと、条件が偽のときに**無言で step が落ちる**。
+    `if` で書く（ビルドの再試行ループと、レポート件数の判定で 2 回踏んだ）。
+12. 並列ジョブで同じ依存を取りに行くと Maven Central / maven.neoforged.net が **429** を返す。
+    クライアント試験は `max-parallel: 1`、ビルドは 3 回まで再試行にして解決。
 5. NeoForge はテンプレート名を**クラス名で前置**する（`basismc:basismcneoforgegametest.basismc:empty`
    という不正な名前で `ResourceLocationException`）→ `@PrefixGameTestTemplate(false)` を追加。
 6. Forge 47.4.32 の `@GameTestHolder` に `namespace()` が**無い**（`cannot find symbol: method namespace()`）
@@ -141,7 +147,7 @@ NeoForge `passed=2`、tree-legacy は Forge `passed=2`。いずれも `2 GAME TE
 | 対象 | 結果 | 根拠 |
 |---|---|---|
 | Fabric 26.1.2（tree-main） | ✅ 2 件成功 | レポート 3 testcase（自前 2 + バニラ `always_pass`）、ログに `GameTest: BasisMC (26.1.2)` と `2 GAME TESTS COMPLETE` |
-| Fabric 26.4.1（tree-2641） | ❌ 登録されない | レポートが `minecraft:always_pass` のみ、ログ `All 1 required tests passed`。注釈方式では拾われない |
+| Fabric 26.4.1（tree-2641） | ❌ 登録されない（**取り下げた**） | レポートが `minecraft:always_pass` のみ、ログ `All 1 required tests passed`。26.1.2 と同じ注釈方式では拾われないため、tree-2641 の GameTest は追加しない判断にした |
 | NeoForge 26.1.2 | ❌ 未実装 | `net.neoforged.neoforge.gametest` に `GameTestHolder` が無い（`GameTestHooks` と `BlockPosValueConverter` のみ）。`@GameTest` 注釈自体が消え、`FunctionGameTestInstance` / `RegisterGameTestsEvent` / `TestEnvironmentDefinition` による**レジストリ方式**へ移行 |
 
 **次の一手（26.x の GameTest をやるなら）**: `RegisterGameTestsEvent` で
