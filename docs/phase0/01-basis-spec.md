@@ -109,31 +109,30 @@ Minecraft サーバーは TCP（Netty）で、UDP の Reliable-UDP を別途併�
 
 ## 5. IK・アニメーション・物理
 
-### 5.1 確認できた事実
+**2026-12-26 追記: U-17 で解決した**（E2）。詳細は [`06-u17-ik-physics.md`](06-u17-ik-physics.md)。
 
-- `[DOC]` には IK の仕様ページを特定できていない
-- `[SRC]` の IK/物理モジュールは**本調査で特定・精読できていない**
+### 5.1 確認できた事実 [V]
 
-### 5.2 未確認 [U] — 最重要の未解決事項
+- IK は **Basis 独自実装**（`Basis.IK`）。`[SRC] Basis/Packages/com.basis.shim/Shims/BasisIKShim.cs`
+  がリム（root/mid/tip）・腕（body/upper/lower/hand）・チェーンを Burst ジョブで解く。
+  脊椎は `[SRC] Basis/Packages/com.basis.eeriemovement/Spine/RalivIKSpine.cs`（反復 10 回など定数あり）
+- 物理は **`UnityJigglePhysics` のフォーク**を同梱している
+  （`[SRC] Basis/Packages/com.gator-dragon-games.jigglephysics/Scripts/JiggleJobSimulate.cs`）。
+  Verlet + カプセルコライダ + 空間グリッド + substeps + 風
+- **外部 IK ライブラリは使っていない**（`hvr-ik` / Animation Rigging / FinalIK の参照なし）
+- **VRM SpringBone は無い**（VRM 関連は MToon のシェーダのみ）
 
-- 全身 IK のアルゴリズム（Unity Animation Rigging 依存か、独自実装か）
-- 手指の扱い（コントローラ入力からの推定か、トラッキングデータか）
-- SpringBone / Jiggle の実装（VRM SpringBone 互換か）
-- トラッキング欠損時の補間方法
-- 姿勢推定のフォールバック
+### 5.2 未確認 [U]（Phase 2 で読む）
+
+- `BasisAvatarIKStageCalibration.cs`（78KB）のデバイス→ボーン割り当て規則
+- 指の扱い（コントローラ入力からの推定か、トラッキングデータか）
+- トラッキング欠損時の補間方法（IK の入力を作る層の話で、ソルバ本体とは別）
 
 ### 5.3 方針
 
-仕様書 §8.5「BasisVR の実際の IK 仕様を調査し、独自の簡易 IK だけで代用しない」に従い、
-**Phase 2 着手前にこの調査を完了させる**ことを必須条件とする（U-17）。
-現時点で IK/物理の設計を確定させない。
-
-参考として、公開仕様が存在する **VRM SpringBone**（`VRMC_springBone` 拡張）は、
-VRM コンソーシアムの公開仕様であり、Basis が VRM を取り込んでいる事実
-（`[SRC] BasisVrmAvatarLoader.cs`, `BasisVrmDocument.cs`, `BasisVrmMaterials.cs` が存在）を踏まえると、
-移植の基準として妥当性が高い。ただし**Basis が実際に何を使っているかは未確認**であり、断定しない。
-
----
+仕様書 §8.5 に従い、**Basis の式と定数をそのまま移植する**（`native/crates/bmc-anim`）。
+「独自の簡易 IK で代用する」ことはしない。証跡は E2 から始め、E4（実機との一致）は Phase 2 の
+完了条件に置く（`06-u17-ik-physics.md` §7）。
 
 ## 6. Basis が提供する「保護」機構（重要）
 

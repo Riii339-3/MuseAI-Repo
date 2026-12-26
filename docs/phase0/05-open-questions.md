@@ -24,7 +24,7 @@
 | U-14 | Super Resolution | [U] 未確認 | Phase 4 |
 | U-15 | Oculus(1.20.1 Forge) | [P] 非対応の事実は判明 | D-08 |
 | U-16 | VR API | [P] 構成方針は確定 | D-05 |
-| U-17 | Physics/IK | [U] 移植対象が未特定 | Phase 2 前に必須 |
+| U-17 | Physics/IK | ✅ **解決（E2）** 移植対象を特定 | [`06-u17-ik-physics.md`](06-u17-ik-physics.md) |
 | U-18 | Stonecutter | [P] 構成確定（7 ノード） | ✅ D-07 承認 |
 | U-19 | Native Build | [P] 方針確定 | D-03 |
 | U-20 | Security | [P] 方針作成済み | 継続課題 |
@@ -284,16 +284,18 @@
 
 ---
 
-# U-17 Physics（BasisVR の IK・物理挙動の移植）
+# U-17 Physics（BasisVR の IK・物理挙動の移植） — ✅ 解決
 
-- **調査対象**: Basis の IK / SpringBone / Jiggle の実装
-- **公式資料**: `[DOC]` なし（該当ページを特定できていない）
-- **ソースコード上の根拠**: **未精読**（`Basis/Packages/com.basis.*` のアバター/IK 系モジュールを特定できていない）
-- **確認できた事実**: なし
-- **推測・未確認事項** [U]: 実装が「Unity の Animation Rigging / FinalIK 依存」か「独自実装」かも未確認
-- **実装への影響**: **Phase 2 の最大の不確定要素。** ここが分からないと IK/物理の設計ができない
-- **推奨案**: Phase 2 着手前の必須タスクとして「Basis の IK/物理モジュールの特定と精読」を置く。並行して、VRM/Unity 標準の SpringBone 仕様（VRM SpringBone は公開仕様）を参照実装として確保
-- **残っている課題**: 移植対象の特定そのもの。**仕様書 §8.5「独自の簡易IKだけで代用しない」を守るには、この調査が先**
+**結論は [`06-u17-ik-physics.md`](06-u17-ik-physics.md) に分離した**（長いため）。要点だけ:
+
+- **IK は Basis 独自実装** `[SRC] Basis/Packages/com.basis.shim/Shims/BasisIKShim.cs`
+  （リム / 腕 / チェーン を Burst ジョブで解く）+ `[SRC] .../eeriemovement/Spine/RalivIKSpine.cs`（脊椎）
+- **物理は JigglePhysics のフォーク** `[SRC] Basis/Packages/com.gator-dragon-games.jigglephysics/Scripts/JiggleJobSimulate.cs`
+  （Verlet + カプセルコライダ + 空間グリッド + substeps + 風）
+- **`hvr-ik`（FullTiger）は Basis から参照されていない**（0 件）→ 移植不要
+- **VRM SpringBone ではない**（VRM は MToon シェーダのみ）。§5.3 の推測は否定された
+- 移植先は `native/crates/bmc-anim`（純 Rust）。`Cilbox` と `JiggleMemoryBus` は移植しない
+- 証跡レベル **E2**。実機一致（E4）は Phase 2 の完了条件に置く
 
 ---
 
