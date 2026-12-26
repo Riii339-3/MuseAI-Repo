@@ -164,4 +164,20 @@ public final class NativeBridge {
 
     /** Native 側の ABI バージョン。{@link #tryLoad()} 成功後にのみ呼ぶこと。 */
     public static native int bmcAbiVersion();
+
+    // ---- アニメーション（IK・揺れ）用のバッファ（U-17 / P2-5）----
+    //
+    // JNI のスカラー引数だけを使う。配列（jfloatArray）は JNI 関数テーブルが要るため、
+    // いまは「Native 側に確保した f32 バッファの実アドレス（long）」をやり取りする。
+    // 一括転送（ByteBuffer）は次の段階。詳細は NativeBridge の利用側（AnimBridge）を見ること。
+
+    static native long bmcAnimBufferNew(int floats);
+
+    static native void bmcAnimBufferFree(long pointer, int floats);
+
+    static native int bmcAnimBufferSet(long pointer, int floats, int index, float value);
+
+    static native float bmcAnimBufferGet(long pointer, int floats, int index);
+
+    static native int bmcAnimLegSolve(long input, int inputFloats, long output, int outputFloats);
 }

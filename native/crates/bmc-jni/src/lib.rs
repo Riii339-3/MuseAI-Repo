@@ -11,6 +11,8 @@
 
 #![allow(unsafe_code)]
 
+pub mod anim;
+
 use std::ffi::c_void;
 
 /// ABI バージョン。Java 側の `NativeBridge.EXPECTED_ABI_VERSION` と一致させる。
