@@ -1653,12 +1653,15 @@ pub struct ArmSession {
 }
 
 impl ArmSession {
-    /// 左右を指定して作る。
+    /// 左右を指定して作る（左右は入力の `is_left` が持つ。状態は腕ごとに 1 本ずつ持つ）。
     pub fn new(is_left: bool) -> Self {
         Self {
             input: vec![0.0; ARM_INPUT_FLOATS],
             output: vec![0.0; ARM_OUTPUT_FLOATS],
-            state: ArmState::defaults(is_left),
+            state: {
+                let _ = is_left;
+                ArmState::default()
+            },
         }
     }
 
