@@ -12,12 +12,13 @@ import net.minecraftforge.gametest.GameTestHolder;
  * {@code data/basismc/structure/empty.nbt}。
  *
  * <p>Forge 47.4.32（1.20.1）は {@code @GameTestHolder} に {@code namespace()} を持たず、
- * テンプレート名に {@code ':'} を書いても前置を止められない（CI で
- * {@code minecraft:basismcforgegametest.basismc:empty} という不正な名前になるのを確認）。
- * 前置はホルダーの {@code value()} が使われるので、{@code "basismc"} を指定し、
- * テンプレートは {@code "empty"}（→ {@code basismc:basismc.empty}）にする。
- * そのため構造物ファイルは {@code data/basismc/structure/basismc.empty.nbt}
- * （NeoForge は前置を切れるので {@code empty.nbt} を使っている）。
+ * テンプレート名を「クラス名（小文字）＋ '.'」で必ず前置する。実測（CI）で決まった名前は
+ * {@code basismc:basismcforgegametest.empty} なので、構造物ファイルは
+ * {@code data/basismc/structure/basismcforgegametest.empty.nbt}。
+ *
+ * <p>つまり <b>このクラス名を変えるとテンプレート名も変わる</b>。変えた場合はファイル名も
+ * 併せて直すこと（CI の GameTest が「structure file が見つからない」で落ちて気づける）。
+ * NeoForge 側は {@code @PrefixGameTestTemplate(false)} で前置を切っているので {@code empty.nbt}。
  */
 @GameTestHolder("basismc")
 public final class BasisMCForgeGameTest {
