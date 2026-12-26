@@ -5,7 +5,16 @@ name: BEE vectors
 on:
   push:
     branches: ["**"]
+    paths:
+      - "tests/vectors/**"
+      - "tools/bee-ref/**"
+      - ".github/workflows/vectors.yml"
   pull_request:
+    paths:
+      - "tests/vectors/**"
+      - "tools/bee-ref/**"
+      - ".github/workflows/vectors.yml"
+  workflow_dispatch:
 
 permissions:
   contents: read
