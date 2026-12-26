@@ -302,7 +302,7 @@ Java から叩く等）はまだ無い。JNI の往復コストやスレッド�
 分割の計算は `core/.../anim/PartSplit.java`、人の形の数値表は `HumanoidSplit` に置いた（MC 非依存）。
 毎フレームの駆動は `FrameClock`（`dt` の上限 0.25 秒）と `ClientAnimLoop`（例外でクライアントを落とさない）。
 `core` は合成ビルド（`includeBuild`）でノードから参照する。**1.20.1 Forge・1.21.1 Fabric/NeoForge・26.1.2/26.4.1 Fabric はクライアント tick まで配線済み**（クライアント起動試験で毎フレーム駆動を確認）。
-残りは 1.20.1 Fabric・26.1.2 NeoForge への展開と、描画の部位組み替え（Mixin + `HumanoidSplit`）。
+残りは **26.1.2 NeoForge**（新しいイベント API の調査待ち）と、描画の部位組み替え（Mixin + `HumanoidSplit`）。
 （[`architecture/02-java-native-bridge.md`](../architecture/02-java-native-bridge.md) §10）。
 **毎フレームの一括転送・脊椎/腕/揺れのアダプタ・クライアントの駆動は未接続**
 （[`architecture/02-java-native-bridge.md`](../architecture/02-java-native-bridge.md) §10）。
