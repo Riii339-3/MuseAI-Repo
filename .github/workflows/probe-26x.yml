@@ -37,46 +37,60 @@ jobs:
             -Porg.gradle.java.installations.fromEnv=JAVA_HOME_21_X64,JAVA_HOME_25_X64 > /tmp/c.log 2>&1
           echo "::notice title=compile::rc=$?"
           exit 0
-      - name: Fabric API の中身（jars-in-jar）
+      - name: jar の中身を列挙
         run: |
           set +e
           python3 - <<'PY'
-          import glob, io, json, os, sys, zipfile
+          import glob, io, os, zipfile
 
-          def emit(kind, msg):
-              msg = msg.replace("\n", "~")[:700]
-              print(f"::error title={kind}::{msg}")
+          def emit(title, text, limit=800):
+              text = " ".join(str(text).split())[:limit]
+              print(f"::error title={title}::{text}")
 
-          jars = sorted(set(glob.glob(os.path.expanduser("~/.gradle/**/fabric-api-*.jar"), recursive=True)))
-          emit("fabric-api-jars", " ".join(os.path.basename(j) for j in jars[:6]) or "(なし)")
-          for j in jars:
-              try:
-                  with zipfile.ZipFile(j) as z:
-                      nested = [n for n in z.namelist() if n.startswith("META-INF/jars/") and n.endswith(".jar")]
-                      emit("nested-" + os.path.basename(j)[:40], " ".join(sorted(n.split("/")[-1] for n in nested))[:700])
-                      # game-test 系の入れ子 jar の中のクラスを列挙
-                      for n in nested:
-                          if "game-test" in n or "gametest" in n:
-                              with zipfile.ZipFile(io.BytesIO(z.read(n))) as inner:
-                                  classes = [c for c in inner.namelist() if c.endswith(".class")]
-                                  emit("classes-" + n.split("/")[-1][:50], " ".join(sorted(classes))[:700])
-              except Exception as e:
-                  emit("err", f"{os.path.basename(j)}: {e}")
+          def find(pattern):
+              hits = sorted(glob.glob(os.path.expanduser(pattern), recursive=True))
+              return hits
+
+          # --- Minecraft 26.1.2（脱難読化済みのマージ jar）---
+          mcs = find("~/.gradle/**/*minecraft-merged*26.1.2*.jar")
+          emit("mc-jars", " ".join(os.path.basename(m) for m in mcs[:4]))
+          for m in mcs:
+              if "deobf" not in m:
+                  continue
+              with zipfile.ZipFile(m) as z:
+                  names = [n for n in z.namelist() if "gametest" in n.lower() and n.endswith(".class")]
+                  emit("mc-gametest-classes", len(names))
+                  emit("mc-gametest-list", " ".join(sorted(n.split("/")[-1] for n in names)))
+              break
+
+          # --- NeoForge 26.1.2 ---
+          for j in find("~/.gradle/**/neoforge-26.1.2*-universal.jar")[:1]:
+              with zipfile.ZipFile(j) as z:
+                  names = [n for n in z.namelist() if "gametest" in n.lower() and n.endswith(".class")]
+                  emit("nf-gametest-list", " ".join(sorted(names)))
+
+          # --- Fabric API 26.1.2 の入れ子 jar から game-test 系を探す ---
+          for j in find("~/.gradle/**/fabric-api-0.155*26.1.2.jar")[:1]:
+              emit("fabric-api", os.path.basename(j))
+              with zipfile.ZipFile(j) as z:
+                  nested = [n for n in z.namelist() if n.startswith("META-INF/jars/") and n.endswith(".jar")]
+                  tests = [n for n in nested if "test" in n.lower()]
+                  emit("nested-test-jars", " ".join(n.split("/")[-1] for n in tests))
+                  for n in tests:
+                      with zipfile.ZipFile(io.BytesIO(z.read(n))) as inner:
+                          cs = [c for c in inner.namelist() if c.endswith(".class")]
+                          emit("nested-classes-" + n.split("/")[-1][:40], " ".join(sorted(cs)))
           PY
           exit 0
-      - name: NeoForge 26.1.2 の GameTest まわり（javap）
+
+      - name: javap で型を確認
         run: |
           set +e
           uni=$(find ~/.gradle -name "neoforge-26.1.2.*-universal.jar" | head -1)
-          echo "::notice title=universal::$(basename "$uni")"
-          # GameTestHooks の中身
-          echo "::error title=GameTestHooks::$(javap -classpath "$uni" net.neoforged.neoforge.gametest.GameTestHooks 2>&1 | head -25 | tr '\n' '~' | cut -c1-900)"
-          # RegisterGameTestsEvent があるか
-          mkdir -p /tmp/nf && cd /tmp/nf && unzip -o -q "$uni" 'net/neoforged/neoforge/event/*GameTest*' 2>/dev/null
-          echo "::error title=event-classes::$(find . -name '*GameTest*' | head -10 | tr '\n' ' ')"
-          # Minecraft 側の注釈
-          mc=$(find ~/.gradle -path "*minecraftMaven*" -name "*26.1.2*minecraft-merged*.jar" | head -1)
-          echo "::notice title=mc-jar::$(basename "$mc")"
-          echo "::error title=GameTest-annotation::$(javap -classpath "$mc" net.minecraft.gametest.framework.GameTest 2>&1 | head -20 | tr '\n' '~' | cut -c1-900)"
-          echo "::error title=GameTestHelper::$(javap -classpath "$mc" net.minecraft.gametest.framework.GameTestHelper 2>&1 | grep -E 'succeed|assert' | head -5 | tr '\n' '~' | cut -c1-500)"
+          echo "::error title=RegisterGameTestsEvent::$(javap -classpath "$uni" net.neoforged.neoforge.event.RegisterGameTestsEvent 2>&1 | head -15 | tr '\n' '~' | cut -c1-800)"
+          mc=$(find ~/.gradle -path "*minecraftMaven*" -name "*26.1.2*minecraft-merged-deobf*.jar" | head -1)
+          echo "::error title=GameTestHelper::$(javap -classpath "$mc" net.minecraft.gametest.framework.GameTestHelper 2>&1 | grep -E 'public .*succeed|public .*assert' | head -4 | tr '\n' '~' | cut -c1-600)"
+          # 注釈らしきクラスを総当たりで探す（GameTest という名前の .class）
+          unzip -l "$mc" | grep -oE 'net/minecraft/[a-z/]*/[A-Za-z]*GameTest[A-Za-z]*\.class' | head -20
+          echo "::error title=mc-gametest-files::$(unzip -l "$mc" | grep -cE 'gametest/')"
           exit 0
