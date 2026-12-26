@@ -216,3 +216,34 @@ stonecutter parameters {
 - `[U]` 単一 Loom バージョンで 1.20.1 Fabric と 26.4.1 Fabric を両立できるか（Phase 1 で検証）
 - `[U]` ForgeGradle 5 を Java 17 以外のツールチェーンと共存させる必要が生じるか
 - `[U]` 26.x の依存（Fabric API / NeoForge）の Maven 座標が確定しているか
+
+---
+
+## 10. 実装状況（2026-12-24 時点）
+
+設計時の「2 ツリー案」を、実装では **3 ツリー** に分けた。理由は Stonecutter のブランチ
+（`common` / `fabric` / `forge` / `neoforge`）が **全バージョンに対して同じローダープロジェクトを
+作る**ためで、ローダーの集合が異なるバージョンを 1 ツリーに同居させると、
+「作らないノード」が出来てしまう（D-07 の「対応を宣言しない」と衝突する）。
+
+| ツリー | バージョン | ブランチ | Java | 理由 |
+|---|---|---|---|---|
+| `mc/tree-main` | 1.21.1, 26.1.2 | common / fabric / neoforge | 21 / 25 | 両ローダーが揃う 2 バージョン |
+| `mc/tree-legacy` | 1.20.1 | common / fabric / forge | 17 | Forge（ForgeGradle 世代）+ 難読化あり |
+| `mc/tree-2641` | 26.4.1 | common / fabric | 25 | NeoForge が beta のみのため fabric 専用 |
+
+### 10.1 実装で得られた知見（設計に反映すべき事項）
+
+- **Stonecutter 0.9.8 は Gradle 実行に Java 21 以上を要求する。** 1.20.1（Java 17）でも
+  Gradle 自体は 21 で動かし、コンパイルは toolchain で 17 にする必要がある。
+  CI では `setup-java` に 17 と 21 を入れ、`org.gradle.java.installations.fromEnv` で
+  ツールチェーンを解決している。
+- **`architectury {}` のプラットフォーム指定は `loom.platform=<loader>` を
+  `<loader>/versions/<ver>/gradle.properties` に置く**（バージョンごと、ローダーごと）。
+- 依存バージョンはメタデータから実測できる（`docs/reference/target-versions.md`）。
+
+### 10.2 未解決（設計の見直し候補）
+
+- 3 ツリーに **同じ `common` ソースを複製している**。Phase 1 では数ファイルなので許容したが、
+  実装が増える前に `core/`（Minecraft 非依存・1 回ビルド）へ寄せる必要がある。
+  本格的な共通コードを書き始める **Phase 2 着手前**に方針を確定させる。

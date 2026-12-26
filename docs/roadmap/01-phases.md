@@ -41,16 +41,26 @@ Phase 6  統合・最適化
 
 | # | 作業 | 完了条件 |
 |---|---|---|
-| 1.1 | 7 ノードのビルド骨組み | `./gradlew build` が 7 ノードすべて成功（26.4.1-neoforge は**作らない**） |
+| 1.1 | 7 ノードのビルド骨組み | ✅ **完了**（2026-12-24）。7 ノードすべて jar 生成まで CI で確認（26.4.1-neoforge は**作らない**）。<br>依存バージョンは実測（`docs/reference/target-versions.md`） |
 | 1.2 | `core` の骨組み | Java 17 でビルド、`jdeps` 検査が通る |
 | 1.3 | `native` の骨組み | 4 ターゲットで `cargo build --release` 成功 |
 | 1.4 | JNI 往復の最小実装 | `bmc_abi_version()` が Java から呼べる |
 | 1.5 | **BEE テストベクタの生成** | ✅ **完了**（`tests/vectors/` に 11 種、`verify_vectors.py` で 64 チェック通過）。<br>Rust 実装での再現が残 |
 | 1.6 | BEE 復号の Native 実装 | ✅ **完了**（2026-12-24）。`native/crates/bmc-bee` に Rust 実装。<br>`native` ワークフローで 14 テスト緑（ベクタ 11 種の適合試験を含む）。<br>⚠ ベクタは自作（E2）であり、実 BEE での一致は未確認 |
-| 1.7 | CI（pr-fast / pr-full） | PR で 7 ノード + テストが回る |
+| 1.7 | CI（pr-fast / pr-full） | 🚧 **一部**。`mod` ワークフローで 7 ノードのビルドが回る（3 ジョブ / 並列）。<br>**Java 側のテストは未実装**（1.8 の GameTest と合わせて追加する） |
 | 1.8 | GameTest の骨組み | 各ローダーで「初期化→終了」が通る |
 | 1.9 | Client Smoke Test | Xvfb で起動〜終了まで通る |
 | 1.10 | ネイティブの jar 同梱 | 4 種のライブラリが jar に入り、起動時にロードできる |
+
+### 1.1 / 1.7 の証跡
+
+- `mod` ワークフロー（`.github/workflows/mod.yml`）: `tree-main` / `tree-legacy` / `tree-2641` の 3 ジョブ。
+  - `tree-main`: 1.21.1 と 26.1.2 の × fabric + neoforge（Java 21 / 25）
+  - `tree-legacy`: 1.20.1 の × fabric + forge（Gradle 実行は Java 21、コンパイルは 17）
+  - `tree-2641`: 26.4.1 の fabric のみ
+- 各ジョブは **jar の生成物が揃っていること**を確認してから成功とする（ビルドだけでは通さない）。
+- **限界**: 現時点で確認できているのは「コンパイルと jar 生成」のみ。**起動試験（GameTest /
+  Client Smoke）は未実装**なので、「実際に Minecraft 上で動く」ことはまだ確認していない。
 
 **出口条件**: 上記 1.1〜1.10 が CI 上で緑。**VR・描画・ネットワークは未実装でよい。**
 

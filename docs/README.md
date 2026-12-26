@@ -51,6 +51,7 @@
 | 資料 | 内容 |
 |---|---|
 | [`reference/bee-format.md`](reference/bee-format.md) | **BEE バイナリ仕様（バイト単位・実装可能レベル）** |
+| [`reference/target-versions.md`](reference/target-versions.md) | 7 ノードの依存バージョン実測値と確認方法（E1） |
 
 ### アーキテクチャ設計案
 
