@@ -174,3 +174,27 @@ Java 側      → 毎 tick beeStatus() を確認（1 回の JNI）
 - `[A]` VR を Native に置くか（D-05）。Java 側（LWJGL openxr）に置く場合は本設計の §4 が変わる
 - `[U]` `GetPrimitiveArrayCritical` の利用が各 JVM（Temurin 17/21/25）で安全か（GC との相互作用）
 - `[U]` macOS でのネイティブ署名（jar 内 `.dylib` の notarization）
+
+---
+
+## 10. アニメーションのバッファ境界（実装済み・脚 IK）
+
+U-17 / P2-5 で、IK（`bmc-anim`）を Java から呼ぶ最初の経路を入れた。
+
+- Native 側に **`f32` バッファを確保**し、その実アドレスを `long` で持つ
+  （`bmc_anim_buffer_new` / `bmc_anim_buffer_free`）。
+- バッファの読み書きは **スカラーだけの JNI 署名**で行う
+  （`NativeBridge#bmcAnimBufferSet/Get(long, int, int, float)`）。
+  配列（`jfloatArray`）は JNI 関数テーブルが要るため、いまは使っていない。
+- 1 回の求解は `bmc_anim_leg_solve(inputPtr, inputLen, outputPtr, outputLen) -> i32`。
+  入出力は**固定長の `f32` 配列**（脚 IK は入力 59 / 出力 51）。
+- エラーは**コード**（`0` 成功 / `-1` null / `-2` 長さ不一致 / `-3` 非有限）。
+  文言は Java の `AnimBridge.statusMessage(int)` が持つ。
+- Java 側は `AnimBridge.Session`（`AutoCloseable`）がバッファを 1 回だけ確保して使い回す。
+
+### 既知の未達
+
+- **§7 の「JNI 呼び出し < 10 回/フレーム」を満たしていない。** いまは 1 要素ずつ
+  転送するので 1 回の求解で 110 回呼ぶ。一括転送（`ByteBuffer` + `GetDirectBufferAddress`、
+  または `GetFloatArrayElements`）を入れるまで**開発・試験用の経路**として扱う。
+- 繋いであるのは**脚 IK のみ**。脊椎・腕・フレーム計画・揺れの積分は同じ形で追加する。

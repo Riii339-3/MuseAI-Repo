@@ -288,6 +288,14 @@ Java から叩く等）はまだ無い。JNI の往復コストやスレッド�
 | 2.10 | 脊椎・腕・脚の IK 移植（P2-2/P2-3） | ✅ **完了**: `spine.rs` / `leg.rs` / `shoulder.rs` / `arm.rs`（計 51 テスト）。フレーム計画と体格フィットも完了（`plan.rs` / `fit.rs`、25 テスト） |
 | 2.11 | 揺れ物理の移植（P2-4） | ✅ **完了**: `jiggle/{params,collider,sim}.rs`（計 23 テスト）。Verlet・拘束・球/カプセル/平面衝突・substeps・風。掴みと広域マップは移植しない（線形走査で代替） |
 
+### P2-5（Java アダプタ + JNI バッファ）の現状
+
+脚 IK を Java から呼ぶ経路だけ通してある（`core/.../nativebridge/AnimBridge.java`、
+`native/crates/bmc-jni/src/anim.rs`）。バッファは Native 確保 + `long` ハンドル、
+エラーはコード、`AnimBridge.Session` がバッファを使い回す。
+**毎フレームの一括転送・脊椎/腕/揺れのアダプタ・クライアントの駆動は未接続**
+（[`architecture/02-java-native-bridge.md`](../architecture/02-java-native-bridge.md) §10）。
+
 **出口条件**: HMD + コントローラ + FBT で、アバターが自然に動く（VR 表示は不要）。
 **仕様書 §8.5 の「独自の簡易 IK で代用しない」を守るため、2.7 は U-17 の結果に厳密に従う。**
 移植の詳細（対象ファイル・定数・ライセンス・証跡の上げ方）は [`phase0/06-u17-ik-physics.md`](../phase0/06-u17-ik-physics.md)。
