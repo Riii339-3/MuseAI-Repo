@@ -80,7 +80,14 @@ tasks.register('bundleNative') {
     }
 }
 
-tasks.named('jar') {
+// 生成したディレクトリを main のリソースとして登録する（jar とテストの両方から見える）。
+// これにより processResources が jar に入れるので、jar の from を個別に足す必要がない。
+sourceSets {
+    main {
+        resources.srcDir(layout.buildDirectory.dir('native-bundle'))
+    }
+}
+
+tasks.named('processResources') {
     dependsOn 'bundleNative'
-    from(layout.buildDirectory.dir('native-bundle'))
 }
