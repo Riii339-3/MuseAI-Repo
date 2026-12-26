@@ -91,9 +91,11 @@ jobs:
         working-directory: .
         run: |
           if [ -f /tmp/test.log ]; then
-            grep -cE "^test .* \.\.\. ok$" /tmp/test.log || true
+            n=$(grep -cE "^test .* \.\.\. ok$" /tmp/test.log || true)
+            echo "成功したテスト: $n 件"
+            echo "::warning title=tests::成功 $n 件（0 件なら未実行として扱う）"
+            grep -qE "^test .* \.\.\. ok$" /tmp/test.log
           fi
-        continue-on-error: true
 
       - name: 依存の監査
         run: |

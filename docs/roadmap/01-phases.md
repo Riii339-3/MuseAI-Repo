@@ -46,7 +46,7 @@ Phase 6  統合・最適化
 | 1.3 | `native` の骨組み | 4 ターゲットで `cargo build --release` 成功 |
 | 1.4 | JNI 往復の最小実装 | `bmc_abi_version()` が Java から呼べる |
 | 1.5 | **BEE テストベクタの生成** | ✅ **完了**（`tests/vectors/` に 11 種、`verify_vectors.py` で 64 チェック通過）。<br>Rust 実装での再現が残 |
-| 1.6 | BEE 復号の Native 実装 | 🚧 **未着手**。Python リファレンス（`tools/bee-ref/`）を移植する。<br>ベクタ全件で復号結果が一致すること |
+| 1.6 | BEE 復号の Native 実装 | ✅ **完了**（2026-12-24）。`native/crates/bmc-bee` に Rust 実装。<br>`native` ワークフローで 14 テスト緑（ベクタ 11 種の適合試験を含む）。<br>⚠ ベクタは自作（E2）であり、実 BEE での一致は未確認 |
 | 1.7 | CI（pr-fast / pr-full） | PR で 7 ノード + テストが回る |
 | 1.8 | GameTest の骨組み | 各ローダーで「初期化→終了」が通る |
 | 1.9 | Client Smoke Test | Xvfb で起動〜終了まで通る |
@@ -58,6 +58,16 @@ Phase 6  統合・最適化
 将来追加する際の手順は `03-stonecutter.md` §8 に記録済み。
 
 > 1.5 と 1.6 が最重要。ここが通らなければ以降の全てが成立しない。
+
+### 1.6 の証跡と限界
+
+- 実行環境: GitHub Actions `native` ワークフロー（`cargo build` / `cargo test` / `cargo clippy` / `forbid(unsafe_code)` 検査）。
+  サンドボックスは crates.io へ到達できないため、ローカルビルドは行っていない。
+- 適合対象: `tests/vectors/` の 11 ベクタ（陽性 4・陰性 7）。エラー分類・公開文言の一様性・
+  分割復号の等価性・ディスクキャッシュ往復・`Generic` フォールバック・鍵グラント復号を検証。
+- **限界**: ベクタは `tools/bee-ref` で生成した自作データであり、Basis 本体での動作は確認していない（E2）。
+  実 BEE での確認は、秘匿要件（`docs/policy/secret-handling.md`）を満たす範囲で別途行う。
+  **暗号実装の外部監査は受けていない。**
 
 ---
 
