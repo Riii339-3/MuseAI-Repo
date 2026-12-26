@@ -294,7 +294,9 @@ Java から叩く等）はまだ無い。JNI の往復コストやスレッド�
 呼べる（`core/.../nativebridge/AnimBridge.java`、`native/crates/bmc-jni/src/anim.rs`）。
 脚 IK は Native 確保バッファ + `long` ハンドル、それ以外は**状態を Native に持つセッション**
 （`JiggleRig` / `SpineRig` / `ArmRig` / `PlanRig` / `FitRig`）。エラーはコード。
-残りは**一括転送**（呼び出し回数）と**クライアントの毎フレーム駆動**。
+毎フレーム駆動の骨格は `core/.../anim/AnimRuntime.java` に入れた（90 Hz 固定刻み・最大 4 ステップ、
+計画 → 左右の腕 → 脊椎 → 揺れの順）。残りは**一括転送**（呼び出し回数）と、
+**クライアント tick への配線 + `PlayerModel` の骨への割り当て**。
 **毎フレームの一括転送・脊椎/腕/揺れのアダプタ・クライアントの駆動は未接続**
 （[`architecture/02-java-native-bridge.md`](../architecture/02-java-native-bridge.md) §10）。
 
