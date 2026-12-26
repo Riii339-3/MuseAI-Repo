@@ -85,6 +85,19 @@ jobs:
           echo "::error title=tail::$(tail -c 900 /tmp/core.log | tr '\n' '~')"
           exit 1
 
+      # core は Minecraft にもローダーにも依存してはならない（設計の前提）。
+      - name: Minecraft 非依存の検査 (jdeps)
+        run: |
+          set -e
+          jar=$(ls core/build/libs/*.jar | grep -v sources | head -1)
+          echo "対象: $jar"
+          jdeps -verbose:class "$jar" > /tmp/jdeps.txt 2>&1 || true
+          if grep -E "net\.minecraft|net\.fabricmc|net\.minecraftforge|net\.neoforged" /tmp/jdeps.txt; then
+            echo "::error::core が Minecraft / ローダーのクラスを参照しています"
+            exit 1
+          fi
+          echo "::notice title=jdeps::core は Minecraft / ローダー非依存（参照なし）"
+
       # 未実行・スキップを成功とみなさない
       - name: テスト結果の検査
         run: |

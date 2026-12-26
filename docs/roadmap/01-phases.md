@@ -42,15 +42,29 @@ Phase 6  統合・最適化
 | # | 作業 | 完了条件 |
 |---|---|---|
 | 1.1 | 7 ノードのビルド骨組み | ✅ **完了**（2026-12-24）。7 ノードすべて jar 生成まで CI で確認（26.4.1-neoforge は**作らない**）。<br>依存バージョンは実測（`docs/reference/target-versions.md`） |
-| 1.2 | `core` の骨組み | Java 17 でビルド、`jdeps` 検査が通る |
-| 1.3 | `native` の骨組み | 4 ターゲットで `cargo build --release` 成功 |
-| 1.4 | JNI 往復の最小実装 | `bmc_abi_version()` が Java から呼べる |
+| 1.2 | `core` の骨組み | ✅ **完了**（2026-12-24）。`core/` を Java 17 でビルドし、`jdeps` で Minecraft / ローダーの参照が無いことを CI で検査 |
+| 1.3 | `native` の骨組み | 🚧 **一部**。Linux x86_64 で `cargo build --release` 成功（`bmc-core` / `bmc-bee` / `bmc-jni`）。<br>4 ターゲット（Windows / macOS を含む）は未対応 |
+| 1.4 | JNI 往復の最小実装 | ✅ **完了**（2026-12-24）。`libbmc_jni.so` をビルドし、Java から読み込んで ABI 1 を照合（CI で `tests=4 skipped=0`） |
 | 1.5 | **BEE テストベクタの生成** | ✅ **完了**（`tests/vectors/` に 11 種、`verify_vectors.py` で 64 チェック通過）。<br>Rust 実装での再現が残 |
 | 1.6 | BEE 復号の Native 実装 | ✅ **完了**（2026-12-24）。`native/crates/bmc-bee` に Rust 実装。<br>`native` ワークフローで 14 テスト緑（ベクタ 11 種の適合試験を含む）。<br>⚠ ベクタは自作（E2）であり、実 BEE での一致は未確認 |
 | 1.7 | CI（pr-fast / pr-full） | 🚧 **一部**。`mod` ワークフローで 7 ノードのビルドが回る（3 ジョブ / 並列）。<br>**Java 側のテストは未実装**（1.8 の GameTest と合わせて追加する） |
 | 1.8 | GameTest の骨組み | 🚧 **Fabric は完了**（1.21.1 で GameTest 2 件が CI で実行され成功）。<br>**NeoForge / Forge は未着手**（テスト用の起動タスクの調査から） |
 | 1.9 | Client Smoke Test | Xvfb で起動〜終了まで通る |
 | 1.10 | ネイティブの jar 同梱 | 4 種のライブラリが jar に入り、起動時にロードできる |
+
+### 1.2 / 1.4 の証跡
+
+- `core` ワークフロー（`.github/workflows/core.yml`）:
+  1. `cargo build --release -p bmc-jni` で `libbmc_jni.so` を作る
+  2. Java から `System.load` して **実際に JNI を呼ぶ**（`NativeBridge.bmcAbiVersion()`）
+  3. ABI バージョンが Java 側の期待値（1）と一致することを assert
+  4. `jdeps` で `core` の jar が Minecraft / ローダーのクラスを参照していないことを検査
+  5. Java と Rust の**公開文言が一致**していることを検査
+  6. テストは **4 件以上・スキップ 0 件**を要求（未実行・スキップを成功とみなさない）
+- 結果: `tests=4 skipped=0 failures/errors=0`
+
+**限界**: 確認したのは「ABI バージョンの往復」だけ。実データを跨ぐ呼び出し（BEE の復号を
+Java から叩く等）はまだ無い。JNI の往復コストやスレッド安全性の検証もこれから。
 
 ### 1.8 の証跡（Fabric 1.21.1）
 
