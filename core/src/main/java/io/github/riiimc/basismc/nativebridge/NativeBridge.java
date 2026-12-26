@@ -204,4 +204,10 @@ public final class NativeBridge {
     static native int bmcAnimSpineBind(long handle);
 
     static native int bmcAnimSpineSolve(long handle);
+
+    // ---- 腕（U-17 / P2-5）----
+
+    static native int bmcAnimArmNew(long handle, int isLeft);
+
+    static native int bmcAnimArmSolve(long handle);
 }

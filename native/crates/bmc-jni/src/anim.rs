@@ -801,6 +801,8 @@ pub struct AnimSession {
     pub jiggle: Option<JiggleSession>,
     /// 脊椎 1 本。
     pub spine: Option<SpineSession>,
+    /// 腕 1 本。
+    pub arm: Option<ArmSession>,
 }
 
 fn registry() -> &'static Mutex<HashMap<u64, AnimSession>> {
@@ -859,6 +861,8 @@ pub fn session_buffer(handle: u64, which: i32) -> Option<(*mut f32, usize)> {
     match which {
         BUFFER_SPINE_IN => session.spine.as_mut()?.buffer(SPINE_BUFFER_IN),
         BUFFER_SPINE_OUT => session.spine.as_mut()?.buffer(SPINE_BUFFER_OUT),
+        BUFFER_ARM_IN => session.arm.as_mut()?.buffer(ARM_BUFFER_IN),
+        BUFFER_ARM_OUT => session.arm.as_mut()?.buffer(ARM_BUFFER_OUT),
         _ => session.jiggle.as_mut()?.buffer(which),
     }
 }
@@ -1622,6 +1626,280 @@ mod spine_tests {
             block[offset + 1] = f32::NAN;
         }
         assert_eq!(spine_solve(handle), ERR_INPUT);
+        session_free(handle);
+    }
+}
+// ---------------------------------------------------------------- 腕（セッション）
+
+use bmc_anim::arm::{self as arm_solve, ArmSolveInput, ArmState};
+
+/// 腕の入力バッファ。
+pub const BUFFER_ARM_IN: i32 = 20;
+/// 腕の出力バッファ。
+pub const BUFFER_ARM_OUT: i32 = 21;
+const ARM_BUFFER_IN: i32 = 0;
+const ARM_BUFFER_OUT: i32 = 1;
+
+/// 腕の入力の要素数（`ArmSolveInput` 55 + レスト回転 8）。
+pub const ARM_INPUT_FLOATS: usize = 63;
+/// 腕の出力の要素数（`ArmSolveResult` 16 + ポーズ 9）。
+pub const ARM_OUTPUT_FLOATS: usize = 25;
+
+/// 腕 1 本分のセッション（平滑化の状態を持つ）。
+pub struct ArmSession {
+    input: Vec<f32>,
+    output: Vec<f32>,
+    state: ArmState,
+}
+
+impl ArmSession {
+    /// 左右を指定して作る。
+    pub fn new(is_left: bool) -> Self {
+        Self {
+            input: vec![0.0; ARM_INPUT_FLOATS],
+            output: vec![0.0; ARM_OUTPUT_FLOATS],
+            state: ArmState::defaults(is_left),
+        }
+    }
+
+    /// バッファへのポインタと長さ。
+    pub fn buffer(&mut self, which: i32) -> Option<(*mut f32, usize)> {
+        match which {
+            ARM_BUFFER_IN => Some((self.input.as_mut_ptr(), self.input.len())),
+            ARM_BUFFER_OUT => Some((self.output.as_mut_ptr(), self.output.len())),
+            _ => None,
+        }
+    }
+
+    /// 1 フレーム解く（`Solve` → `Pose`）。
+    pub fn solve(&mut self) -> i32 {
+        if self.input.iter().any(|v| !v.is_finite()) {
+            return ERR_INPUT;
+        }
+        let mut reader = Reader::new(&self.input);
+        let input = ArmSolveInput {
+            chest: reader.vec3(),
+            shoulder: reader.vec3(),
+            rest_elbow: reader.vec3(),
+            rest_hand: reader.vec3(),
+            target_position: reader.vec3(),
+            head_position: reader.vec3(),
+            hint_position: reader.vec3(),
+            torso_up: reader.vec3(),
+            torso_forward: reader.vec3(),
+            torso_out: reader.vec3(),
+            target_rotation: reader.quat(),
+            rest_hand_rotation: reader.quat(),
+            rest_mid_rotation: reader.quat(),
+            hint_rotation: reader.quat(),
+            has_head: reader.boolean(),
+            has_tracker_hint: reader.boolean(),
+            has_hint_rotation: reader.boolean(),
+            hint_rotation_only: reader.boolean(),
+            is_left: reader.boolean(),
+            dt: reader.scalar(),
+            smooth_time: reader.scalar(),
+            max_rate_deg: reader.scalar(),
+            reach_softness: reader.scalar(),
+        };
+        let rest_upper_rot = reader.quat();
+        let rest_lower_rot = reader.quat();
+
+        let result = arm_solve::solve(&input, &mut self.state);
+        let (upper_rot, lower_rot, forearm_roll_deg) =
+            arm_solve::pose(&input, &result, rest_upper_rot, rest_lower_rot, &mut self.state);
+
+        let mut cursor = Cursor::new(&mut self.output);
+        cursor.boolean(result.valid);
+        cursor.vec3(result.elbow);
+        cursor.vec3(result.hand);
+        cursor.vec3(result.hinge);
+        cursor.scalar(result.reach_ratio);
+        cursor.scalar(result.elbow_deg);
+        cursor.scalar(result.humeral_deg);
+        cursor.scalar(result.pronation_deg);
+        cursor.scalar(result.wrist_flex_deg);
+        cursor.scalar(result.wrist_dev_deg);
+        cursor.quat(upper_rot);
+        cursor.quat(lower_rot);
+        cursor.scalar(forearm_roll_deg);
+        OK
+    }
+}
+
+/// 腕のセッションを（再）作る。
+pub fn arm_new(handle: u64, is_left: bool) -> i32 {
+    let Ok(mut map) = registry().lock() else {
+        return ERR_HANDLE;
+    };
+    let Some(session) = map.get_mut(&handle) else {
+        return ERR_HANDLE;
+    };
+    session.arm = Some(ArmSession::new(is_left));
+    OK
+}
+
+/// 腕を 1 フレーム解く。
+pub fn arm_solve_step(handle: u64) -> i32 {
+    let Ok(mut map) = registry().lock() else {
+        return ERR_HANDLE;
+    };
+    let Some(session) = map.get_mut(&handle) else {
+        return ERR_HANDLE;
+    };
+    let Some(arm) = session.arm.as_mut() else {
+        return ERR_STATE;
+    };
+    arm.solve()
+}
+
+/// C ABI: 腕セッションの作成。
+#[no_mangle]
+pub extern "C" fn bmc_anim_arm_new(handle: u64, is_left: u32) -> i32 {
+    arm_new(handle, is_left != 0)
+}
+
+/// C ABI: 腕を 1 フレーム解く。
+#[no_mangle]
+pub extern "C" fn bmc_anim_arm_solve(handle: u64) -> i32 {
+    arm_solve_step(handle)
+}
+
+/// JNI: `NativeBridge#bmcAnimArmNew(long, int)`。
+#[no_mangle]
+pub extern "system" fn Java_io_github_riiimc_basismc_nativebridge_NativeBridge_bmcAnimArmNew(
+    _env: *mut std::ffi::c_void,
+    _class: *mut std::ffi::c_void,
+    handle: i64,
+    is_left: i32,
+) -> i32 {
+    if handle <= 0 {
+        return ERR_HANDLE;
+    }
+    arm_new(handle as u64, is_left != 0)
+}
+
+/// JNI: `NativeBridge#bmcAnimArmSolve(long)`。
+#[no_mangle]
+pub extern "system" fn Java_io_github_riiimc_basismc_nativebridge_NativeBridge_bmcAnimArmSolve(
+    _env: *mut std::ffi::c_void,
+    _class: *mut std::ffi::c_void,
+    handle: i64,
+) -> i32 {
+    if handle <= 0 {
+        return ERR_HANDLE;
+    }
+    arm_solve_step(handle as u64)
+}
+
+#[cfg(test)]
+mod arm_tests {
+    use super::*;
+
+    fn put_vec3(block: &mut [f32], offset: usize, value: [f32; 3]) {
+        block[offset] = value[0];
+        block[offset + 1] = value[1];
+        block[offset + 2] = value[2];
+    }
+
+    fn write_input(handle: u64, target_x: f32) {
+        let (ptr, len) = session_buffer(handle, BUFFER_ARM_IN).expect("arm in");
+        assert_eq!(len, ARM_INPUT_FLOATS);
+        // SAFETY: セッションが保持する Vec。
+        let block = unsafe { std::slice::from_raw_parts_mut(ptr, len) };
+        block.fill(0.0);
+        put_vec3(block, 0, [0.0, 1.4, 0.0]); // chest
+        put_vec3(block, 3, [0.2, 1.5, 0.0]); // shoulder
+        put_vec3(block, 6, [0.5, 1.2, 0.2]); // rest_elbow
+        put_vec3(block, 9, [0.8, 0.9, 0.3]); // rest_hand
+        put_vec3(block, 12, [0.2 + target_x, 0.9, 0.4]); // target
+        put_vec3(block, 15, [0.0, 1.7, 0.0]); // head
+        put_vec3(block, 18, [0.6, 1.0, 0.6]); // hint
+        put_vec3(block, 21, [0.0, 1.0, 0.0]); // up
+        put_vec3(block, 24, [0.0, 0.0, 1.0]); // forward
+        put_vec3(block, 27, [1.0, 0.0, 0.0]); // out
+        // 回転はすべて単位四元数。
+        for base in [30, 34, 38, 42, 55, 59] {
+            block[base + 3] = 1.0;
+        }
+        block[51] = 1.0 / 90.0; // dt
+        block[52] = 0.08; // smooth_time
+        block[53] = 720.0; // max_rate_deg
+        block[54] = 0.0; // reach_softness
+    }
+
+    fn read_output(handle: u64) -> Vec<f32> {
+        let (ptr, len) = session_buffer(handle, BUFFER_ARM_OUT).expect("arm out");
+        assert_eq!(len, ARM_OUTPUT_FLOATS);
+        unsafe { std::slice::from_raw_parts(ptr, len) }.to_vec()
+    }
+
+    #[test]
+    fn 作成前は状態エラー() {
+        let handle = session_new();
+        assert_eq!(arm_solve_step(handle), ERR_STATE);
+        assert!(session_buffer(handle, BUFFER_ARM_IN).is_none());
+        assert_eq!(arm_new(handle, false), OK);
+        assert!(session_buffer(handle, BUFFER_ARM_IN).is_some());
+        session_free(handle);
+    }
+
+    #[test]
+    fn 腕を解くと出力が埋まる() {
+        let handle = session_new();
+        assert_eq!(arm_new(handle, false), OK);
+        write_input(handle, 0.0);
+        for _ in 0..30 {
+            assert_eq!(arm_solve_step(handle), OK);
+        }
+        let out = read_output(handle);
+        assert!(out.iter().all(|v| v.is_finite()));
+        // valid
+        assert!(out[0] != 0.0);
+        let reach = out[10];
+        assert!(reach >= 0.0 && reach <= 1.5, "reach={reach}");
+        // 上腕と前腕の四元数は単位長
+        for base in [16, 20] {
+            let length = (out[base] * out[base]
+                + out[base + 1] * out[base + 1]
+                + out[base + 2] * out[base + 2]
+                + out[base + 3] * out[base + 3])
+                .sqrt();
+            assert!((length - 1.0).abs() < 1e-3, "|q|={length}");
+        }
+        session_free(handle);
+    }
+
+    #[test]
+    fn 同じ入力なら状態は落ち着く() {
+        let handle = session_new();
+        assert_eq!(arm_new(handle, true), OK);
+        write_input(handle, 0.0);
+        for _ in 0..60 {
+            assert_eq!(arm_solve_step(handle), OK);
+        }
+        let first = read_output(handle);
+        for _ in 0..60 {
+            assert_eq!(arm_solve_step(handle), OK);
+        }
+        let second = read_output(handle);
+        for (a, b) in first.iter().zip(second.iter()) {
+            assert!((a - b).abs() < 1e-2, "{a} vs {b}");
+        }
+        session_free(handle);
+    }
+
+    #[test]
+    fn 非有限の入力はエラーコード() {
+        let handle = session_new();
+        assert_eq!(arm_new(handle, false), OK);
+        write_input(handle, 0.0);
+        {
+            let (ptr, len) = session_buffer(handle, BUFFER_ARM_IN).expect("arm in");
+            let block = unsafe { std::slice::from_raw_parts_mut(ptr, len) };
+            block[0] = f32::INFINITY;
+        }
+        assert_eq!(arm_solve_step(handle), ERR_INPUT);
         session_free(handle);
     }
 }
