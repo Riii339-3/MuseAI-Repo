@@ -43,14 +43,44 @@ Phase 6  統合・最適化
 |---|---|---|
 | 1.1 | 7 ノードのビルド骨組み | ✅ **完了**（2026-12-24）。7 ノードすべて jar 生成まで CI で確認（26.4.1-neoforge は**作らない**）。<br>依存バージョンは実測（`docs/reference/target-versions.md`） |
 | 1.2 | `core` の骨組み | ✅ **完了**（2026-12-24）。`core/` を Java 17 でビルドし、`jdeps` で Minecraft / ローダーの参照が無いことを CI で検査 |
-| 1.3 | `native` の骨組み | ✅ **完了**（2026-12-24）。4 ターゲットで `cargo build --release -p bmc-jni` 成功:<br>linux x86_64 / linux aarch64（クロス）/ windows x86_64 / macOS aarch64 |
+| 1.3 | `native` の骨組み | ✅ **完了**。4 ターゲットで `cargo build --release -p bmc-jni` 成功:<br>linux x86_64 / linux aarch64（クロス）/ windows x86_64 / macOS aarch64（2026-12-26 に公開リポジトリで再確認） |
 | 1.4 | JNI 往復の最小実装 | ✅ **完了**（2026-12-24）。`libbmc_jni.so` をビルドし、Java から読み込んで ABI 1 を照合（CI で `tests=4 skipped=0`） |
 | 1.5 | **BEE テストベクタの生成** | ✅ **完了**（`tests/vectors/` に 11 種、`verify_vectors.py` で 64 チェック通過）。<br>Rust 実装での再現が残 |
 | 1.6 | BEE 復号の Native 実装 | ✅ **完了**（2026-12-24）。`native/crates/bmc-bee` に Rust 実装。<br>`native` ワークフローで 14 テスト緑（ベクタ 11 種の適合試験を含む）。<br>⚠ ベクタは自作（E2）であり、実 BEE での一致は未確認 |
 | 1.7 | CI（pr-fast / pr-full） | 🚧 **一部**。`mod` ワークフローで 7 ノードのビルドが回る（3 ジョブ / 並列）。<br>**Java 側のテストは未実装**（1.8 の GameTest と合わせて追加する） |
 | 1.8 | GameTest の骨組み | 🚧 **Fabric は完了**（1.21.1 で GameTest 2 件が CI で実行され成功）。<br>**NeoForge / Forge は未着手**（テスト用の起動タスクの調査から） |
 | 1.9 | Client Smoke Test | Xvfb で起動〜終了まで通る |
-| 1.10 | ネイティブの jar 同梱 | 4 種のライブラリが jar に入り、起動時にロードできる |
+| 1.10 | ネイティブの jar 同梱 | ✅ **完了**（2026-12-26）。jar 内 `basismc/native/<os>-<arch>/` に同梱し、**jar から取り出して実際にロード**（ABI=1）。手動実行時は 4 種、通常 push では Linux 2 種を検証 |
+
+### 1.10 の証跡（jar 同梱とロード）
+
+`native` ワークフローの `jar-bundle` ジョブ（4 ターゲットの matrix が artifact で集約）。
+
+1. `core` の `bundleNative` が `native/dist/<target>/` を `basismc/native/<os>-<arch>/` として生成
+2. `sourceSets.main.resources` に登録 → `processResources` 経由で jar に入る
+3. jar の中身を python3 の `zipfile` で検査（`unzip` の有無に依存しない）
+4. **jar を classpath にして `tests/jni/BundledNativeProbe.java` を実行**し、
+   `NativeBridge` が jar 内のライブラリを一時ファイルへ展開して `System.load`、ABI=1 を確認
+
+実測（2026-12-26）:
+
+| 実行 | jar 内のネイティブ | ロード結果 |
+|---|---|---|
+| push（Linux 2 ターゲット） | `linux-x86_64` / `linux-aarch64` | `platform: linux-x86_64 ABI=1` |
+| `workflow_dispatch`（4 ターゲット） | 上記 + `windows-x86_64` / `macos-aarch64` | 同上（Linux 側で実ロード） |
+
+**限界**: 実ロードを確認したのは Linux x86_64 のみ（ランナーの都合）。
+Windows / macOS は「ビルドが通り jar に入る」ところまで。各 OS での実ロードは
+1.9（Client Smoke）以降で確認する。
+
+### CI が捕まえた不具合（この期間に修正）
+
+1. `platformKey("Darwin", ...)` が `"Darwin"` に `"win"` を含むため **macOS を Windows と誤判定**
+   → macOS 判定を先に。テストが無ければ実行時に壊れていた。
+2. jar への同梱が `from(dir)` では `basismc/native/` の下に入らず **0 件**
+   → `sourceSets.main.resources` に登録する方式へ変更。
+3. 確認ステップの作業ディレクトリの取り違えで、検査スクリプトのパスが存在せず **常に 0 件判定**
+   → パスを修正（`../.github` → `.github`）。
 
 ### 1.3 の証跡
 
