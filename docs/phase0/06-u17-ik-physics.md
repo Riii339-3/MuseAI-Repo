@@ -110,6 +110,12 @@ Minecraft 側でも同じ構造（インデックス参照の骨格配列）で�
 | `chestHorizontalWeight` | 0.8f | 胸の水平成分の重み |
 | `chestBendFadeStart` / `End` | 20f / 60f | 胸の曲げのフェード範囲（度） |
 
+- 初期化の規則（`[SRC] Spine/BasisEerieMovement.Spine.cs` の `InitalizeRalivSpineIK`）:
+  `t[i]` は**股関節から最初の脊椎ボーンまでを含めない**累積長を、全長で割って `0.8` を掛けた値。
+  全長が `epsilon` 以下なら解かずに諦める（`SpineData = default`）
+- 閾値と既定値（`[SRC] Solver/BasisEerieMovement.cs`, `Core/BasisLimbSolveCores.cs`）:
+  `epsilon = 1e-5f` / `minMag = 1e-6f` / `sqrEpsilon = 1e-8f`、
+  `SharedLockHipFollow = 0.5f`、`SpineHeadFollow = 0.3f`（頭は固定・トラッカー無しのときの追随）
 - `SolveSpine` の処理順（`[V]` コードで確認）:
   1. `clampHipDistance` なら股関節-頭の距離をレスト距離に寄せる（lerp 0.5）
   2. `chestHintWeight > 0` なら胸ターゲットを到達範囲にクランプ
@@ -210,14 +216,17 @@ Unity を実行できないため、**上流の出力を直接は取れない**�
 
 ## 8. Phase 2 の作業分割（U-17 の出力）
 
-| ID | 作業 | 完了条件 |
-|---|---|---|
-| P2-1 | 骨格データモデル（index ベースのポーズ、固定タイムステップ） | 90Hz 固定刻みで pose を進められる。テストで 1000 フレームの決定性を確認 |
-| P2-2 | 2 ボーン IK（リム）＋腕・脚ソルバ | 上記の不変条件テストが通る。定数・重みが上流と一致 |
-| P2-3 | 脊椎ソルバ（`RalivIKSpine` 相当） | 定数 10 個を上流と同じ値で持ち、テストで収束する |
-| P2-3b | プランナ・体格フィット（`BasisEeriePlanner` / `BasisBodyFitCores`） | 順序と寸法合わせが上流と同じ入力で同じ結果 |
-| P2-4 | Jiggle 物理（Verlet + カプセル + グリッド + substeps + 風） | 静止・落下・カプセル衝突のテストが通る |
-| P2-5 | Java アダプタ + JNI バッファ | クライアント起動中に IK/物理を毎フレーム回して落ちない（CI のクライアント起動試験で確認） |
+| ID | 作業 | 状態 | 完了条件 |
+|---|---|---|---|
+| P2-1 | 骨格データモデル（index ベースのポーズ、固定タイムステップ） | ✅ **完了**（`pose.rs`、12 テスト） | 90Hz 固定刻みで pose を進められる。テストで 1000 フレームの決定性を確認 |
+| P2-3 | 脊椎ソルバ（`RalivIKSpine` 相当） | ✅ **完了**（`spine.rs`、11 テスト） | 定数 10 個を上流と同じ値で持ち、テストで収束する |
+| P2-2 | 2 ボーン IK（リム）＋腕・脚ソルバ | 未着手 | 上記の不変条件テストが通る。定数・重みが上流と一致 |
+| P2-3b | プランナ・体格フィット（`BasisEeriePlanner` / `BasisBodyFitCores`） | 未着手 | 順序と寸法合わせが上流と同じ入力で同じ結果 |
+| P2-4 | Jiggle 物理（Verlet + カプセル + グリッド + substeps + 風） | 未着手 | 静止・落下・カプセル衝突のテストが通る |
+| P2-5 | Java アダプタ + JNI バッファ | 未着手 | クライアント起動中に IK/物理を毎フレーム回して落ちない（CI のクライアント起動試験で確認） |
+
+移植済みのコードは `native/crates/bmc-anim/`（`cargo test --workspace` で検証。`native.yml` は
+**テスト 0 件と `bmc-anim` のテスト未実行を失敗**にする）。
 
 P2-1〜P2-4 は Minecraft に依存しないので、`core`/`native` の CI だけで検証できる（既存の構成の利点）。
 
@@ -227,6 +236,7 @@ P2-1〜P2-4 は Minecraft に依存しないので、`core`/`native` の CI だ�
 
 | リスク | 内容 | 対応 |
 |---|---|---|
+| 補助関数 1 つの実装が未確認 | `BasisQuaternionExt.FromToRotation` を定義しているファイルを特定できていない。Unity の `Quaternion.FromToRotation` と同義とみて実装した（この 1 点だけ **E1**） | 上流の該当ファイルを見つけたら差分を確認する |
 | 実機挙動が不明（E3 未満） | 上流の「見た目」は未確認。式は写せても、重みの付け方や評価順が違うと結果が変わる | 演算順序まで合わせる。E4 は後日 |
 | ステージ割り当ての仕様 | `BasisAvatarIKStageCalibration`（78KB）は未精読。デバイス→ボーンの解決規則が不明 | Phase 2 の P2-1 で読む（IK の数値部分とは独立） |
 | アバターのボーン供給元 | Basis は Unity の Transform 階層。Minecraft 側で同等の階層をどう持つかは未設計 | `core` のスケルトン表現を P2-5 で決める（描画側は Phase 4） |
