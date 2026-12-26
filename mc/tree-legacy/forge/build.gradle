@@ -75,7 +75,10 @@ loom {
             name = "Game Test"
             runDir "run-gametest"
             property 'forge.gameTestServer', 'true'
-            property 'forge.enabledGameTestNamespaces', 'basismc'
+            // 1.20.1 では forge.enabledGameTestNamespaces を設定すると
+            // 「テンプレートの名前空間」でフィルタされ、basismc:empty を指定していても
+            // 0 件になった（CI で "All 0 required tests passed" を確認）。
+            // 空にすると全名前空間が対象になる。登録されるのは自分の mod のテストだけ。
         }
     }
 }

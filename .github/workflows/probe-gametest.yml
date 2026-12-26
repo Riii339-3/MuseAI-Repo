@@ -50,6 +50,7 @@ jobs:
           echo "::notice title=namespaces::$(grep -m1 'Enabled Gametest Namespaces' /tmp/gt.log | head -c 200)"
           echo "::notice title=passed::$(grep -m3 -E 'required tests passed|All tests passed|test.*passed' /tmp/gt.log | tr '\n' '~' | head -c 400)"
           echo "::notice title=tests-found::$(grep -m8 -E 'basismc' /tmp/gt.log | tr '\n' '~' | head -c 600)"
+          echo "::notice title=register::$(grep -iE 'gametest' /tmp/gt.log | head -12 | tr '\n' '~' | head -c 700)"
           # コンパイルエラーは symbol 行まで出さないと原因が分からない
           n=0
           while IFS= read -r line; do
@@ -103,6 +104,7 @@ jobs:
           echo "::notice title=namespaces::$(grep -m1 'Enabled Gametest Namespaces' /tmp/gt.log | head -c 200)"
           echo "::notice title=passed::$(grep -m3 -E 'required tests passed|All tests passed|test.*passed' /tmp/gt.log | tr '\n' '~' | head -c 400)"
           echo "::notice title=tests-found::$(grep -m8 -E 'basismc' /tmp/gt.log | tr '\n' '~' | head -c 600)"
+          echo "::notice title=register::$(grep -iE 'gametest' /tmp/gt.log | head -12 | tr '\n' '~' | head -c 700)"
           # コンパイルエラーは symbol 行まで出さないと原因が分からない
           n=0
           while IFS= read -r line; do
