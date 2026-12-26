@@ -1,0 +1,28 @@
+version: 2
+
+# 公開リポジトリでは Dependabot alerts / security updates が無料で使える。
+# 依存の更新 PR は CI（7 ノード + ネイティブ）で検証される。
+updates:
+  - package-ecosystem: "cargo"
+    directory: "/native"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 3
+
+  - package-ecosystem: "gradle"
+    directory: "/core"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 3
+
+  - package-ecosystem: "gradle"
+    directory: "/mc/tree-main"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 3
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 3

@@ -92,7 +92,10 @@ Phase 1（開発基盤）:
 
 ## ライセンス
 
-**MIT**（[`LICENSE`](LICENSE)）。
+**MIT**（[`LICENSE`](LICENSE)）。第三者ソフトウェアの扱いは
+[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) を参照。
+
+脆弱性の報告方法は [`SECURITY.md`](SECURITY.md) を参照（**公開 Issue には書かない**）。
 
 jar のメタデータ（`fabric.mod.json` / `mods.toml` / `neoforge.mods.toml`）と
 Rust workspace（`native/Cargo.toml`）も同じライセンスを宣言している。

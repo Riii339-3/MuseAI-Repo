@@ -46,3 +46,9 @@ smoke.log
 # --- Python ---
 __pycache__/
 *.py[cod]
+
+# --- CI 生成物（ログを誤ってコミットしない） ---
+*.log
+.ci/
+run-gametest/
+native/dist/
