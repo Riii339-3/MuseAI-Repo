@@ -210,7 +210,7 @@ public final class AnimRuntime implements AutoCloseable {
         }
         try {
             resource.close();
-        } catch (RuntimeException ignored) {
+        } catch (Exception ignored) {
             // 後片付けで落ちても、他のリソースの解放は続ける。
         }
     }
