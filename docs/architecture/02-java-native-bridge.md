@@ -304,6 +304,15 @@ U-17 / P2-5 で、IK（`bmc-anim`）を Java から呼ぶ最初の経路を入�
 - テクスチャ: U/V 原点は親のまま。**下半分の側面だけ V を上側の高さだけずらす**（`sideVShift`）ので
   テクスチャが連続する。側面の V 原点は `sideUvV(part, sizeZ)`。
 
+分割する部位と数値の表は `core/.../anim/HumanoidSplit.java` に持たせた（Mojang マッピングでの
+{@code PlayerModel} の既定値。1.20.1 系で共通）。
+
+| 元の部位 | 上（役割） | 下（役割） | 関節の高さ |
+| --- | --- | --- | --- |
+| `body`（0,0,0 / 8×12×4） | 胸 `CHEST` | 骨盤 `HIPS` | 6 |
+| `right_arm` / `left_arm`（±5,2,0 / 4×12×4） | 上腕 `*_UPPER_ARM` | 前腕 `*_FOREARM` | 8 |
+| `right_leg` / `left_leg`（±1.9,12,0 / 4×12×4） | 腿 `*_UPPER_LEG` | すね `*_LOWER_LEG` | 18 |
+
 残る作業（各バージョンのクライアント層）: `PlayerModel` を組み替える（`body` → 骨盤+胸、
 腕 → 上腕+前腕、脚 → 腿+すね）、作った部位を `BoneSlot` に割り当て、tick で `SkeletonDriver` を回す。
 
