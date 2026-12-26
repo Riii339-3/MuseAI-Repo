@@ -91,3 +91,12 @@ sourceSets {
 tasks.named('processResources') {
     dependsOn 'bundleNative'
 }
+
+// withSourcesJar() の sourcesJar は main のリソースも入力に含むため、
+// 上の srcDir 追加だけだと「bundleNative の出力を依存宣言なしに使っている」と
+// Gradle 9 に弾かれる（実際に CI で sourcesJar FAILED になった）。
+// ソース jar にネイティブバイナリは不要なので除外し、依存も明示しておく。
+tasks.named('sourcesJar') {
+    exclude 'basismc/native/**'
+    dependsOn 'bundleNative'
+}
