@@ -48,9 +48,24 @@ Phase 6  統合・最適化
 | 1.5 | **BEE テストベクタの生成** | ✅ **完了**（`tests/vectors/` に 11 種、`verify_vectors.py` で 64 チェック通過）。<br>Rust 実装での再現が残 |
 | 1.6 | BEE 復号の Native 実装 | ✅ **完了**（2026-12-24）。`native/crates/bmc-bee` に Rust 実装。<br>`native` ワークフローで 14 テスト緑（ベクタ 11 種の適合試験を含む）。<br>⚠ ベクタは自作（E2）であり、実 BEE での一致は未確認 |
 | 1.7 | CI（pr-fast / pr-full） | 🚧 **一部**。`mod` ワークフローで 7 ノードのビルドが回る（3 ジョブ / 並列）。<br>**Java 側のテストは未実装**（1.8 の GameTest と合わせて追加する） |
-| 1.8 | GameTest の骨組み | 各ローダーで「初期化→終了」が通る |
+| 1.8 | GameTest の骨組み | 🚧 **Fabric は完了**（1.21.1 で GameTest 2 件が CI で実行され成功）。<br>**NeoForge / Forge は未着手**（テスト用の起動タスクの調査から） |
 | 1.9 | Client Smoke Test | Xvfb で起動〜終了まで通る |
 | 1.10 | ネイティブの jar 同梱 | 4 種のライブラリが jar に入り、起動時にロードできる |
+
+### 1.8 の証跡（Fabric 1.21.1）
+
+- CI は `:fabric:1.21.1:runGameTest` を実行し、`-Dfabric-api.gametest` でテストを走らせる。
+- 成功条件: レポート `build/gametest-report.xml` が存在し、**tests が 1 件以上**、`<failure>`/`<error>` が無い、
+  かつログに初期化の記録がある。**レポートが無い / 0 件なら失敗**として扱う。
+- 実際のログ（2026-12-24）:
+  ```
+  (basismc) BasisMC を初期化しました（loader=fabric, Minecraft 1.21.1）
+  (FabricGameTestHelper) Starting test server
+  (basismc) GameTest: BasisMC (1.21.1)
+  ```
+- **Fabric API のゲームテスト API は 26.1 で変わっている**（1.21.x は `FabricGameTest` を implements、
+  26.1〜 は `net.fabricmc.fabric.api.gametest.v1.GameTest` 注釈のみ）。Stonecutter の条件で吸収し、
+  検証内容は `GameTestChecks` に集約して**全バージョンで同一**にしてある。
 
 ### 1.1 / 1.7 の証跡
 

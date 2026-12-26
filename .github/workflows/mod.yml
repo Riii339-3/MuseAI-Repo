@@ -77,15 +77,22 @@ jobs:
           echo "GameTest の終了コード: $rc"
 
           report=fabric/versions/1.21.1/build/gametest-report.xml
-          if [ -f "$report" ]; then
-            echo "::notice title=gametest report::$(grep -oE 'tests="[0-9]+" skipped="[0-9]+" failures="[0-9]+" errors="[0-9]+"' "$report" | head -1)"
-            if grep -qE '<failure|<error' "$report"; then
-              grep -oE '<testcase name="[^"]+"' "$report" | tr '\n' ' ' | head -c 800 | sed 's/^/::error title=gametest cases::/'
-              echo "::error title=gametest::失敗したテストがあります"
-              exit 1
-            fi
-          else
-            echo "::warning title=gametest::レポートファイルがありません（テストが実行されていない可能性）"
+          if [ ! -f "$report" ]; then
+            echo "::error title=gametest::レポートファイルがありません（テストが実行されていない）"
+            tail -c 900 /tmp/gametest.log | tr '\n' '~' | sed 's/^/::error title=gametest-tail::/'
+            exit 1
+          fi
+          tests=$(grep -oE 'tests="[0-9]+"' "$report" | head -1 | grep -oE '[0-9]+' || true)
+          echo "::notice title=gametest report::tests=${tests:-unknown}"
+          if [ -z "${tests:-}" ] || [ "$tests" -lt 1 ]; then
+            echo "::error title=gametest::テスト件数が読めない、または 0 件です（未実行を成功とみなさない）"
+            head -c 600 "$report" | tr '\n' '~' | sed 's/^/::error title=report-head::/'
+            exit 1
+          fi
+          if grep -qE '<failure|<error' "$report"; then
+            echo "::error title=gametest::失敗したテストがあります"
+            grep -oE '<testcase name="[^"]+"' "$report" | tr '\n' ' ' | head -c 800 | sed 's/^/::error title=gametest cases::/'
+            exit 1
           fi
 
           if [ "$rc" -ne 0 ]; then
