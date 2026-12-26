@@ -295,8 +295,11 @@ Java から叩く等）はまだ無い。JNI の往復コストやスレッド�
 脚 IK は Native 確保バッファ + `long` ハンドル、それ以外は**状態を Native に持つセッション**
 （`JiggleRig` / `SpineRig` / `ArmRig` / `PlanRig` / `FitRig`）。エラーはコード。
 毎フレーム駆動の骨格は `core/.../anim/AnimRuntime.java` に入れた（90 Hz 固定刻み・最大 4 ステップ、
-計画 → 左右の腕 → 脊椎 → 揺れの順）。残りは**一括転送**（呼び出し回数）と、
-**クライアント tick への配線 + `PlayerModel` の骨への割り当て**。
+計画 → 左右の腕 → 脊椎 → 揺れの順）。骨格の受け皿（`BoneSlot` / `AnimSkeleton` / `SkeletonBinding`）も入れた。
+残りは**一括転送**（呼び出し回数）と**クライアント tick への配線**。
+配線には判断が要る: バニラの `PlayerModel` は 6 部位しか持たず前腕・すね・足が無いので、
+2 ボーン IK を動かすには**部位の分割**（Phase 2.7 の本題）が必要
+（[`architecture/02-java-native-bridge.md`](../architecture/02-java-native-bridge.md) §10）。
 **毎フレームの一括転送・脊椎/腕/揺れのアダプタ・クライアントの駆動は未接続**
 （[`architecture/02-java-native-bridge.md`](../architecture/02-java-native-bridge.md) §10）。
 

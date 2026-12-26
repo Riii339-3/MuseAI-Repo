@@ -264,11 +264,37 @@ U-17 / P2-5 で、IK（`bmc-anim`）を Java から呼ぶ最初の経路を入�
 - 入力の書き込みは呼び出し側が各 rig に直接行う（`AnimRuntime` は rig を公開するだけ）。
 - 使う段は `AnimRuntime.builder()` で選ぶ（`withPlan` / `withSpine` / `withArms` / `withJiggle` / `withFit`）。
 
+### 骨格の受け渡し（`BoneSlot` / `AnimSkeleton` / `SkeletonBinding`）
+
+`core/.../anim/` に MC 非依存の受け皿を置いた。
+
+- `AnimSkeleton`: 1 体分のワールド姿勢（位置 3・回転 4 の配列、最大 64 ボーン）。JNI の区画と同じ並び。
+- `BoneSlot`: 役割の抽象名（`HIPS` / `SPINE` / `CHEST` / `NECK` / `HEAD` / 左右の肩・上腕・前腕・手 /
+  腿・すね・足）。
+- `SkeletonBinding`: 役割 → 骨格の添字（未割り当ては `-1`）。**バージョン差はここだけに閉じ込める。**
+
+### クライアントへの配線（設計のみ・未実装）
+
+- 配線先: Fabric は `ClientModInitializer` + `ClientTickEvents.END_CLIENT_TICK`、
+  NeoForge/Forge はクライアント tick イベント（イベント名と登録先はバージョンで違うので実装時に実物で確認する）。
+- 毎フレーム: `AnimSkeleton` をモデルの部位から埋める → rig に書く → `AnimRuntime.tick(dt)` → 結果を部位へ戻す。
+
+**未解決（Phase 2.7 の判断待ち）**: バニラの `PlayerModel` は 6 部位（`head` / `body` / 左右の腕・脚）しか持たず、
+`BoneSlot` の前腕・手・すね・足に相当する部位が無い。そのため 2 ボーン IK（腕・脚）は
+`has_leg_frame` / 腕の `has` が立たず**そのままでは動かない**。選択肢は:
+
+1. **部位を分割する**（`body` を骨盤と胸に、腕を上腕と前腕に、脚を腿とすねに割る）。見た目は Basis に一番近いが、
+   モデルのメッシュ分割とレンダラ側の変更が要る（Phase 2.7 の本題）
+2. **6 部位だけで動かす**（脊椎と頭だけ。腕・脚の IK は無効）。実装は軽いが「自然な姿勢」の出口条件を満たさない
+3. **アバター（Phase 3 の BEE/スキン）にだけ適用する**。バニラのプレイヤーモデルは触らない
+
+推奨は 1（Phase 2.7 の出口条件に直結するため）。実装前に方針を決める。
+
 ### 既知の未達
 
 - **§7 の「JNI 呼び出し < 10 回/フレーム」を満たしていない。** いまは 1 要素ずつ
   転送するので 1 回の求解で 110 回呼ぶ。一括転送（`ByteBuffer` + `GetDirectBufferAddress`、
   または `GetFloatArrayElements`）を入れるまで**開発・試験用の経路**として扱う。
 - 繋いであるのは**脚 IK・揺れ・脊椎・腕・フレーム計画・体格フィット**（`bmc-anim` の公開 API は全て Java から呼べる）。
-- クライアント（Minecraft）のフックはまだ無い。`AnimRuntime` を tick に繋ぐ配線と、`PlayerModel` の骨への
-  割り当て（Phase 2.7）が残り。
+- クライアント（Minecraft）のフックはまだ無い。**バニラの `PlayerModel` に前腕・すね等が無い**ため、
+  2 ボーン IK を動かすには部位の分割（Phase 2.7）が先に要る。
