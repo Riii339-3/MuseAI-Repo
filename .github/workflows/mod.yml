@@ -374,9 +374,6 @@ jobs:
               17
               21
             java_env: JAVA_HOME_17_X64,JAVA_HOME_21_X64
-    defaults:
-      run:
-        working-directory: ${{ matrix.workdir }}
     steps:
       - uses: actions/checkout@v7
 
@@ -390,12 +387,14 @@ jobs:
         uses: gradle/actions/setup-gradle@v6
 
       - name: Xvfb とソフトウェア OpenGL
+        working-directory: ${{ matrix.workdir }}
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             xvfb libgl1 libglx-mesa0 libgl1-mesa-dri libxi6 libxcursor1 libxrandr2
 
       - name: クライアント起動試験
+        working-directory: ${{ matrix.workdir }}
         run: |
           run_dir="${{ matrix.run_dir }}"
           mkdir -p "$run_dir"
