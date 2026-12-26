@@ -26,6 +26,18 @@ pub fn saturate(value: f32) -> f32 {
     }
 }
 
+/// 上流 `BasisArmSolveCore.Smoothstep`（`a`→`b` の間をなめらかに 0→1）。
+pub fn smoothstep(a: f32, b: f32, value: f32) -> f32 {
+    let t = if b > a {
+        ((value - a) / (b - a)).clamp(0.0, 1.0)
+    } else if value >= b {
+        1.0
+    } else {
+        0.0
+    };
+    t * t * (3.0 - 2.0 * t)
+}
+
 /// 上流 `BasisIKMath.SoftCap`（上限の手前 `soft_span` からなめらかに頭打ちにする）。
 pub fn soft_cap(distance: f32, cap: f32, soft_span: f32) -> f32 {
     if !(soft_span > EPSILON) {
@@ -235,6 +247,16 @@ pub fn look_rotation(forward: Vec3, up: Vec3) -> Quat {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn smoothstep_covers_its_interval() {
+        assert!(smoothstep(0.0, 1.0, -1.0) == 0.0);
+        assert!(smoothstep(0.0, 1.0, 2.0) == 1.0);
+        assert!((smoothstep(0.0, 1.0, 0.5) - 0.5).abs() < 1e-6);
+        // `b <= a` のときは閾値としてだけ働く。
+        assert!(smoothstep(1.0, 1.0, 0.5) == 0.0);
+        assert!(smoothstep(1.0, 1.0, 1.0) == 1.0);
+    }
 
     #[test]
     fn soft_cap_is_identity_below_the_span() {
