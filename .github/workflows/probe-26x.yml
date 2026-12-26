@@ -87,10 +87,14 @@ jobs:
         run: |
           set +e
           uni=$(find ~/.gradle -name "neoforge-26.1.2.*-universal.jar" | head -1)
-          echo "::error title=RegisterGameTestsEvent::$(javap -classpath "$uni" net.neoforged.neoforge.event.RegisterGameTestsEvent 2>&1 | head -15 | tr '\n' '~' | cut -c1-800)"
+          echo "::error title=RegisterGameTestsEvent::$(javap -classpath "$uni" net.neoforged.neoforge.event.RegisterGameTestsEvent 2>&1 | head -20 | tr '\n' '~' | cut -c1-900)"
           mc=$(find ~/.gradle -path "*minecraftMaven*" -name "*26.1.2*minecraft-merged-deobf*.jar" | head -1)
-          echo "::error title=GameTestHelper::$(javap -classpath "$mc" net.minecraft.gametest.framework.GameTestHelper 2>&1 | grep -E 'public .*succeed|public .*assert' | head -4 | tr '\n' '~' | cut -c1-600)"
-          # 注釈らしきクラスを総当たりで探す（GameTest という名前の .class）
-          unzip -l "$mc" | grep -oE 'net/minecraft/[a-z/]*/[A-Za-z]*GameTest[A-Za-z]*\.class' | head -20
-          echo "::error title=mc-gametest-files::$(unzip -l "$mc" | grep -cE 'gametest/')"
+          for c in net.minecraft.gametest.framework.GameTestInstances \
+                   net.minecraft.gametest.framework.FunctionGameTestInstance \
+                   net.minecraft.gametest.framework.TestEnvironmentDefinition \
+                   net.minecraft.gametest.framework.GameTestEnvironments \
+                   net.minecraft.gametest.framework.BuiltinTestFunctions; do
+            echo "::error title=$(basename "$c")::$(javap -classpath "$mc" "$c" 2>&1 | head -14 | tr '\n' '~' | cut -c1-900)"
+          done
+          echo "::error title=helper-succeed::$(javap -classpath "$mc" net.minecraft.gametest.framework.GameTestHelper 2>&1 | grep -E 'succeed|fail' | head -4 | tr '\n' '~' | cut -c1-500)"
           exit 0
