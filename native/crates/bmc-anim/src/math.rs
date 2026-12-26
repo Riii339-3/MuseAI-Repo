@@ -238,11 +238,15 @@ mod tests {
 
     #[test]
     fn soft_cap_is_identity_below_the_span() {
+        // 上限の手前までは素通し。
         assert!((soft_cap(0.5, 1.0, 0.2) - 0.5).abs() < 1e-6);
+        // 柔らかさ 0 なら普通のクランプ。
         assert!((soft_cap(5.0, 1.0, 0.0) - 1.0).abs() < 1e-6);
-        // 上限を超えても上限をわずかに越えるだけ。
-        let capped = soft_cap(10.0, 1.0, 0.1);
-        assert!(capped > 1.0 && capped < 1.1, "{capped}");
+        // 柔らかい領域では上限に漸近する（上限は越えない）。
+        let near = soft_cap(0.95, 1.0, 0.1);
+        assert!(near > 0.9 && near < 1.0, "{near}");
+        let far = soft_cap(10.0, 1.0, 0.1);
+        assert!(far <= 1.0 && far > 0.999, "{far}");
     }
 
     #[test]
@@ -288,8 +292,9 @@ mod tests {
 
     #[test]
     fn twist_angle_reads_the_component_around_the_axis() {
+        // 軸まわり 0.5 ラジアンの回転は、同じ軸に対して 0.5 を返す。
         let q = Quat::from_axis_angle(Vec3::Y, 0.5);
-        assert!((twist_angle_rad(q, Vec3::Y) - 1.0).abs() < 1e-4);
+        assert!((twist_angle_rad(q, Vec3::Y) - 0.5).abs() < 1e-4);
         assert!(twist_angle_rad(q, Vec3::X).abs() < 1e-4);
     }
 
