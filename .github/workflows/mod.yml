@@ -92,7 +92,12 @@ jobs:
           # Fabric のレポートは tests 属性を持たないため、testcase 要素を数える。
           # 期待するテスト数（BasisMCGameTest の 2 件）に満たなければ失敗とする。
           expected=2
-          tests=$(grep -o '<testcase' "$report" | wc -l | tr -d ' ')
+          # レポートの <testcase> 数はバージョンで揺れる（26.1.2 は 3 件、26.4.1 は 1 件と観測）ので、
+          # ログの「N GAME TESTS COMPLETE」「All N required tests passed」も併用して大きい方を採る。
+          report_tests=$(grep -o '<testcase' "$report" | wc -l | tr -d ' ')
+          log_tests=$(grep -oE "All [0-9]+ required tests passed|[0-9]+ GAME TESTS COMPLETE" /tmp/gametest-*.log 2>/dev/null | grep -oE "[0-9]+" | sort -rn | head -1)
+          tests=${report_tests:-0}
+          [ -n "$log_tests" ] && [ "$log_tests" -gt "$tests" ] && tests=$log_tests
           echo "::notice title=gametest report::tests=${tests}（期待 ${expected}）"
           if [ "$tests" -lt "$expected" ]; then
             echo "::error title=gametest::テスト数が足りません（${tests}/${expected}）。未実行を成功とみなしません"
@@ -197,10 +202,22 @@ jobs:
           fi
 
           expected=2
-          tests=$(grep -o '<testcase' "$report" | wc -l | tr -d ' ')
+          # レポートの <testcase> 数はバージョンで揺れる（26.1.2 は 3 件、26.4.1 は 1 件と観測）ので、
+          # ログの「N GAME TESTS COMPLETE」「All N required tests passed」も併用して大きい方を採る。
+          report_tests=$(grep -o '<testcase' "$report" | wc -l | tr -d ' ')
+          log_tests=$(grep -oE "All [0-9]+ required tests passed|[0-9]+ GAME TESTS COMPLETE" /tmp/gametest-*.log 2>/dev/null | grep -oE "[0-9]+" | sort -rn | head -1)
+          tests=${report_tests:-0}
+          [ -n "$log_tests" ] && [ "$log_tests" -gt "$tests" ] && tests=$log_tests
           echo "::notice title=gametest 26.1.2::tests=$tests（期待 $expected）, rc=$rc"
           if [ "$tests" -lt "$expected" ]; then
-            echo "::error title=gametest::テスト数が足りません（$tests/$expected）"
+            echo "::error title=gametest::テスト数が足りません（report=$report_tests, log=${log_tests:-?}, 期待 $expected）"
+            echo "::error title=report-head::$(head -c 700 "$report" | tr '\n' '~')"
+            n=0
+            while IFS= read -r line; do
+              echo "::error title=gametest-log::$(echo "$line" | cut -c1-500)"
+              n=$((n+1))
+              [ "$n" -ge 8 ] && break
+            done < <(grep -nE "(test|Test)" /tmp/gametest-*.log | tail -8 || true)
             exit 1
           fi
           if grep -qE '<failure|<error' "$report"; then
@@ -528,10 +545,22 @@ jobs:
           fi
 
           expected=2
-          tests=$(grep -o '<testcase' "$report" | wc -l | tr -d ' ')
+          # レポートの <testcase> 数はバージョンで揺れる（26.1.2 は 3 件、26.4.1 は 1 件と観測）ので、
+          # ログの「N GAME TESTS COMPLETE」「All N required tests passed」も併用して大きい方を採る。
+          report_tests=$(grep -o '<testcase' "$report" | wc -l | tr -d ' ')
+          log_tests=$(grep -oE "All [0-9]+ required tests passed|[0-9]+ GAME TESTS COMPLETE" /tmp/gametest-*.log 2>/dev/null | grep -oE "[0-9]+" | sort -rn | head -1)
+          tests=${report_tests:-0}
+          [ -n "$log_tests" ] && [ "$log_tests" -gt "$tests" ] && tests=$log_tests
           echo "::notice title=gametest 26.4.1::tests=$tests（期待 $expected）, rc=$rc"
           if [ "$tests" -lt "$expected" ]; then
-            echo "::error title=gametest::テスト数が足りません（$tests/$expected）"
+            echo "::error title=gametest::テスト数が足りません（report=$report_tests, log=${log_tests:-?}, 期待 $expected）"
+            echo "::error title=report-head::$(head -c 700 "$report" | tr '\n' '~')"
+            n=0
+            while IFS= read -r line; do
+              echo "::error title=gametest-log::$(echo "$line" | cut -c1-500)"
+              n=$((n+1))
+              [ "$n" -ge 8 ] && break
+            done < <(grep -nE "(test|Test)" /tmp/gametest-*.log | tail -8 || true)
             exit 1
           fi
           if grep -qE '<failure|<error' "$report"; then
