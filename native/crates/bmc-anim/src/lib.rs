@@ -8,7 +8,7 @@
 //! | モジュール | 移植元 | ライセンス |
 //! |---|---|---|
 //! | [`pose`] | `com.basis.eeriemovement/Core/BasisPoseSkeleton.cs` の考え方 | MIT |
-//! | `spine`（未実装） | `com.basis.eeriemovement/Spine/RalivIKSpine.cs` | MIT (c) 2026 Raliv and Gator Dragon Games |
+//! | [`spine`] | `com.basis.eeriemovement/Spine/RalivIKSpine.cs` | MIT (c) 2026 Raliv and Gator Dragon Games |
 //! | `arm` / `leg`（未実装） | `com.basis.eeriemovement/Limbs/Basis*SolveCore.cs` | MIT |
 //! | `jiggle`（未実装） | `com.gator-dragon-games.jigglephysics/Scripts/JiggleJobSimulate.cs` | MIT (c) naelstrof |
 //!
@@ -26,5 +26,7 @@
 //!  シミュレーションに持ち込まない。並列化は性能測定の後（まず単一スレッド）。
 
 pub mod pose;
+pub mod spine;
 
 pub use pose::{Bone, FixedStep, LocalPose, Skeleton, SkeletonError, WorldPose, MAX_BONES};
+pub use spine::{SpineError, SpineState, SpineTargets, MAX_SPINE_BONES};
