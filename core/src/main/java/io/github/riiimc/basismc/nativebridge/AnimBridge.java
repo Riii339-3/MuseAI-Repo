@@ -1017,4 +1017,235 @@ public final class AnimBridge {
             return true;
         }
     }
+
+    /**
+     * フレーム計画（{@code bmc_anim::plan}）のセッション。
+     *
+     * <p>「このフレームで何を解くか」（脚をトラッカーにするかシミュレーションにするか、
+     * 肩を解くか、伏せているか…）を Native 側で決める。ハンドルの束縛は 1 回だけ渡し、
+     * 以後はフレーム事実だけを書いて {@link #frame()} を呼ぶ。
+     *
+     * <p>入力は {@code [ハンドル 33][事実 35]}、出力は 70 要素。
+     * 並びは Rust の {@code PlanSession} / {@code flatten_plan} が唯一の定義。
+     */
+    public static final class PlanRig implements AutoCloseable {
+
+        /** ハンドル束縛の要素数。 */
+        public static final int HANDLE_FLOATS = 33;
+        /** フレーム事実の要素数。 */
+        public static final int FACT_FLOATS = 35;
+        /** 出力の要素数。 */
+        public static final int OUTPUT_FLOATS = 70;
+
+        private static final int BUFFER_IN = 30;
+        private static final int BUFFER_OUT = 31;
+
+        private final long handle;
+        private final long inputPointer;
+        private final long outputPointer;
+        private boolean closed;
+
+        public PlanRig() {
+            long created = NativeBridge.bmcAnimSessionNew();
+            if (created == 0L) {
+                throw new IllegalStateException("セッションを作れませんでした。");
+            }
+            this.handle = created;
+            int code = NativeBridge.bmcAnimPlanNew(handle);
+            if (code != OK) {
+                NativeBridge.bmcAnimSessionFree(handle);
+                throw new IllegalStateException(statusMessage(code));
+            }
+            this.inputPointer = NativeBridge.bmcAnimSessionBuffer(handle, BUFFER_IN);
+            this.outputPointer = NativeBridge.bmcAnimSessionBuffer(handle, BUFFER_OUT);
+            if (inputPointer == 0L || outputPointer == 0L
+                    || NativeBridge.bmcAnimSessionBufferLength(handle, BUFFER_IN) != HANDLE_FLOATS + FACT_FLOATS
+                    || NativeBridge.bmcAnimSessionBufferLength(handle, BUFFER_OUT) != OUTPUT_FLOATS) {
+                NativeBridge.bmcAnimSessionFree(handle);
+                throw new IllegalStateException("バッファの長さが想定と違います。");
+            }
+        }
+
+        /** ハンドル束縛を書く（{@link #bind()} の前に 1 回）。 */
+        public PlanRig setHandles(float[] values) {
+            requireLength(values, HANDLE_FLOATS);
+            for (int i = 0; i < HANDLE_FLOATS; i++) {
+                NativeBridge.bmcAnimBufferSet(inputPointer, HANDLE_FLOATS + FACT_FLOATS, i, values[i]);
+            }
+            return this;
+        }
+
+        /** フレーム事実を書く（毎フレーム）。 */
+        public PlanRig setFacts(float[] values) {
+            requireLength(values, FACT_FLOATS);
+            for (int i = 0; i < FACT_FLOATS; i++) {
+                NativeBridge.bmcAnimBufferSet(inputPointer, HANDLE_FLOATS + FACT_FLOATS,
+                        HANDLE_FLOATS + i, values[i]);
+            }
+            return this;
+        }
+
+        /** ハンドル束縛を取り込む。 */
+        public int bind() {
+            checkOpen();
+            return NativeBridge.bmcAnimPlanBind(handle);
+        }
+
+        /** フレーム計画を更新する。 */
+        public int frame() {
+            checkOpen();
+            return NativeBridge.bmcAnimPlanFrame(handle);
+        }
+
+        /** 計画を読む。 */
+        public PlanView read() {
+            checkOpen();
+            float[] v = new float[OUTPUT_FLOATS];
+            for (int i = 0; i < OUTPUT_FLOATS; i++) {
+                v[i] = NativeBridge.bmcAnimBufferGet(outputPointer, OUTPUT_FLOATS, i);
+            }
+            return new PlanView(v);
+        }
+
+        public boolean isClosed() {
+            return closed;
+        }
+
+        @Override
+        public void close() {
+            if (closed) {
+                return;
+            }
+            closed = true;
+            NativeBridge.bmcAnimSessionFree(handle);
+        }
+
+        private void checkOpen() {
+            if (closed) {
+                throw new IllegalStateException("セッションは閉じています。");
+            }
+        }
+
+        private static void requireLength(float[] value, int length) {
+            if (value == null || value.length < length) {
+                throw new IllegalArgumentException(length + " 要素の配列が必要です。");
+            }
+        }
+    }
+
+    /** 計画の読み取りビュー。添字は Rust の {@code flatten_plan} と同じ。 */
+    public static final class PlanView {
+        private static final int BASE_LEFT_ARM = 18;
+        private static final int BASE_RIGHT_ARM = 27;
+        private static final int BASE_LEFT_LEG = 36;
+        private static final int BASE_RIGHT_LEG = 44;
+        private static final int BASE_FLAGS = 52;
+        private static final int OFF_LEFT_SHOULDER_WEIGHT = 60;
+        private static final int OFF_RIGHT_SHOULDER_WEIGHT = 61;
+        private static final int OFF_LEFT_SHOULDER_MODE = 62;
+        private static final int OFF_RIGHT_SHOULDER_MODE = 63;
+        private static final int OFF_TOES = 64;
+
+        private final float[] v;
+
+        PlanView(float[] v) {
+            this.v = v;
+        }
+
+        public boolean hasHips() {
+            return v[0] != 0f;
+        }
+
+        public boolean hasSpineChain() {
+            return v[6] != 0f;
+        }
+
+        public int chestIndex() {
+            return Math.round(v[7]);
+        }
+
+        public boolean hasLegFrame() {
+            return v[9] != 0f;
+        }
+
+        public int boundSlots() {
+            return Math.round(v[17]);
+        }
+
+        public float leftArmWeight() {
+            return v[BASE_LEFT_ARM + 3];
+        }
+
+        public boolean rightArmSolve() {
+            return v[BASE_RIGHT_ARM + 4] != 0f;
+        }
+
+        /** 脚の目標（0 = なし / 1 = トラッカー / 2 = シミュレーション）。 */
+        public int leftLegTarget() {
+            return Math.round(v[BASE_LEFT_LEG + 3]);
+        }
+
+        public int rightLegTarget() {
+            return Math.round(v[BASE_RIGHT_LEG + 3]);
+        }
+
+        public float leftLegWeight() {
+            return v[BASE_LEFT_LEG + 4];
+        }
+
+        public float rightLegWeight() {
+            return v[BASE_RIGHT_LEG + 4];
+        }
+
+        public boolean leftLegPreserveTip() {
+            return v[BASE_LEFT_LEG + 6] != 0f;
+        }
+
+        public boolean hipsTracked() {
+            return v[BASE_FLAGS] != 0f;
+        }
+
+        public boolean chestChain() {
+            return v[BASE_FLAGS + 3] != 0f;
+        }
+
+        public boolean crouchOffset() {
+            return v[BASE_FLAGS + 5] != 0f;
+        }
+
+        public boolean headPinnedHips() {
+            return v[BASE_FLAGS + 7] != 0f;
+        }
+
+        public float leftShoulderWeight() {
+            return v[OFF_LEFT_SHOULDER_WEIGHT];
+        }
+
+        /** 肩の解き方（0 = なし / 1 = トラッカー / 2 = ソルバ）。 */
+        public int leftShoulderMode() {
+            return Math.round(v[OFF_LEFT_SHOULDER_MODE]);
+        }
+
+        public int rightShoulderMode() {
+            return Math.round(v[OFF_RIGHT_SHOULDER_MODE]);
+        }
+
+        public boolean leftToeDriven() {
+            return v[OFF_TOES + 2] != 0f;
+        }
+
+        public boolean rightToeSurface() {
+            return v[OFF_TOES + 5] != 0f;
+        }
+
+        /** 全要素が有限か。 */
+        public boolean isFinite() {
+            for (float value : v) {
+                if (!Float.isFinite(value)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+    }
 }

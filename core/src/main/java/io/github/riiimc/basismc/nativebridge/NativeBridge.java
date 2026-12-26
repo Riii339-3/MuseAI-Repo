@@ -210,4 +210,12 @@ public final class NativeBridge {
     static native int bmcAnimArmNew(long handle, int isLeft);
 
     static native int bmcAnimArmSolve(long handle);
+
+    // ---- フレーム計画（U-17 / P2-5）----
+
+    static native int bmcAnimPlanNew(long handle);
+
+    static native int bmcAnimPlanBind(long handle);
+
+    static native int bmcAnimPlanFrame(long handle);
 }

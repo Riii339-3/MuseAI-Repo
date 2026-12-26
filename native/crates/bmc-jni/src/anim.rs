@@ -803,6 +803,8 @@ pub struct AnimSession {
     pub spine: Option<SpineSession>,
     /// 腕 1 本。
     pub arm: Option<ArmSession>,
+    /// フレーム計画。
+    pub plan: Option<PlanSession>,
 }
 
 fn registry() -> &'static Mutex<HashMap<u64, AnimSession>> {
@@ -863,6 +865,8 @@ pub fn session_buffer(handle: u64, which: i32) -> Option<(*mut f32, usize)> {
         BUFFER_SPINE_OUT => session.spine.as_mut()?.buffer(SPINE_BUFFER_OUT),
         BUFFER_ARM_IN => session.arm.as_mut()?.buffer(ARM_BUFFER_IN),
         BUFFER_ARM_OUT => session.arm.as_mut()?.buffer(ARM_BUFFER_OUT),
+        BUFFER_PLAN_IN => session.plan.as_mut()?.buffer(PLAN_BUFFER_IN),
+        BUFFER_PLAN_OUT => session.plan.as_mut()?.buffer(PLAN_BUFFER_OUT),
         _ => session.jiggle.as_mut()?.buffer(which),
     }
 }
@@ -1903,6 +1907,443 @@ mod arm_tests {
             block[0] = f32::INFINITY;
         }
         assert_eq!(arm_solve_step(handle), ERR_INPUT);
+        session_free(handle);
+    }
+}
+// ---------------------------------------------------------------- フレーム計画（セッション）
+
+use bmc_anim::plan::{self as plan_core, FrameFacts, Handles, LimbSource, Plan, ShoulderMode};
+
+/// フレーム計画の入力バッファ。
+pub const BUFFER_PLAN_IN: i32 = 30;
+/// フレーム計画の出力バッファ。
+pub const BUFFER_PLAN_OUT: i32 = 31;
+const PLAN_BUFFER_IN: i32 = 0;
+const PLAN_BUFFER_OUT: i32 = 1;
+
+/// ハンドル束縛の要素数。
+pub const PLAN_HANDLE_FLOATS: usize = 33;
+/// フレーム事実の要素数。
+pub const PLAN_FACT_FLOATS: usize = 35;
+/// 計画の出力要素数。
+pub const PLAN_OUTPUT_FLOATS: usize = 70;
+
+/// 腕の計画の出力要素数。
+const ARM_PLAN_FLOATS: usize = 9;
+/// 脚の計画の出力要素数。
+const LEG_PLAN_FLOATS: usize = 8;
+
+/// フレーム計画のセッション。
+pub struct PlanSession {
+    /// `[ハンドル 33][事実 35]`。
+    input: Vec<f32>,
+    /// 計画の平坦化。
+    output: Vec<f32>,
+    plan: Option<Plan>,
+}
+
+impl PlanSession {
+    /// 作る。
+    pub fn new() -> Self {
+        Self {
+            input: vec![0.0; PLAN_HANDLE_FLOATS + PLAN_FACT_FLOATS],
+            output: vec![0.0; PLAN_OUTPUT_FLOATS],
+            plan: None,
+        }
+    }
+
+    /// バッファへのポインタと長さ。
+    pub fn buffer(&mut self, which: i32) -> Option<(*mut f32, usize)> {
+        match which {
+            PLAN_BUFFER_IN => Some((self.input.as_mut_ptr(), self.input.len())),
+            PLAN_BUFFER_OUT => Some((self.output.as_mut_ptr(), self.output.len())),
+            _ => None,
+        }
+    }
+
+    /// ハンドル束縛から計画を作る。
+    pub fn bind(&mut self) -> i32 {
+        if self.input[..PLAN_HANDLE_FLOATS].iter().any(|v| !v.is_finite()) {
+            return ERR_INPUT;
+        }
+        let mut reader = Reader::new(&self.input[..PLAN_HANDLE_FLOATS]);
+        let handles = Handles {
+            hips: reader.boolean(),
+            spine: reader.boolean(),
+            chest: reader.boolean(),
+            upper_chest: reader.boolean(),
+            neck: reader.boolean(),
+            head: reader.boolean(),
+            spine_chain_len: reader.scalar().max(0.0) as usize,
+            spine_chain_bound: reader.boolean(),
+            chain_chest_index: reader.scalar() as i32,
+            left_upper_arm: reader.boolean(),
+            right_upper_arm: reader.boolean(),
+            left_shoulder: reader.boolean(),
+            right_shoulder: reader.boolean(),
+            left_toe: reader.boolean(),
+            right_toe: reader.boolean(),
+            left_upper_leg: reader.boolean(),
+            left_lower_leg: reader.boolean(),
+            left_foot: reader.boolean(),
+            right_upper_leg: reader.boolean(),
+            right_lower_leg: reader.boolean(),
+            right_foot: reader.boolean(),
+            left_lower_arm: reader.boolean(),
+            left_hand: reader.boolean(),
+            right_lower_arm: reader.boolean(),
+            right_hand: reader.boolean(),
+            left_upper_arm_twist: reader.boolean(),
+            left_lower_arm_twist: reader.boolean(),
+            right_upper_arm_twist: reader.boolean(),
+            right_lower_arm_twist: reader.boolean(),
+            arm_state: reader.boolean(),
+            leg_state: reader.boolean(),
+            leg_diagnostics: reader.boolean(),
+            bound_slots: reader.scalar() as u32,
+        };
+        self.plan = Some(plan_core::bind(&handles));
+        OK
+    }
+
+    /// フレーム事実から計画を更新し、平坦化して書く。
+    pub fn frame(&mut self) -> i32 {
+        let Some(plan) = self.plan.as_mut() else {
+            return ERR_STATE;
+        };
+        let facts_block = &self.input[PLAN_HANDLE_FLOATS..];
+        if facts_block.iter().any(|v| !v.is_finite()) {
+            return ERR_INPUT;
+        }
+        let mut reader = Reader::new(facts_block);
+        let facts = FrameFacts {
+            hips_tracked: reader.boolean(),
+            chest_tracked: reader.boolean(),
+            chest_follows_body: reader.boolean(),
+            prone: reader.boolean(),
+            seated: reader.boolean(),
+            foot_sim_ready: reader.boolean(),
+            foot_ik_setting: reader.boolean(),
+            upright: reader.boolean(),
+            moving: reader.boolean(),
+            delta_time: reader.scalar(),
+            left_leg_tracked: reader.boolean(),
+            right_leg_tracked: reader.boolean(),
+            left_knee_tracked: reader.boolean(),
+            right_knee_tracked: reader.boolean(),
+            left_knee_roll: reader.boolean(),
+            right_knee_roll: reader.boolean(),
+            left_sim_foot_rotation: reader.boolean(),
+            right_sim_foot_rotation: reader.boolean(),
+            left_foot_sim: reader.scalar(),
+            right_foot_sim: reader.scalar(),
+            left_shoulder_tracked: reader.boolean(),
+            right_shoulder_tracked: reader.boolean(),
+            left_shoulder_weight: reader.scalar(),
+            right_shoulder_weight: reader.scalar(),
+            left_toe_tracked: reader.boolean(),
+            right_toe_tracked: reader.boolean(),
+            left_toe_bend: reader.boolean(),
+            right_toe_bend: reader.boolean(),
+            left_hand_weight: reader.scalar(),
+            right_hand_weight: reader.scalar(),
+            left_elbow_tracked: reader.boolean(),
+            right_elbow_tracked: reader.boolean(),
+            left_elbow_roll: reader.boolean(),
+            right_elbow_roll: reader.boolean(),
+            shoulder_solve_enabled: reader.boolean(),
+        };
+
+        plan_core::frame(plan, &facts);
+        flatten_plan(plan, &mut self.output);
+        OK
+    }
+}
+
+fn flatten_arm_plan(cursor: &mut Cursor<'_>, arm: &bmc_anim::plan::ArmPlan) {
+    cursor.boolean(arm.has);
+    cursor.boolean(arm.has_upper_twist);
+    cursor.boolean(arm.has_lower_twist);
+    cursor.scalar(arm.weight);
+    cursor.boolean(arm.solve);
+    cursor.boolean(arm.tracker_hint);
+    cursor.boolean(arm.hint_roll);
+    cursor.boolean(arm.upper_twist);
+    cursor.boolean(arm.lower_twist);
+}
+
+fn flatten_leg_plan(cursor: &mut Cursor<'_>, leg: &bmc_anim::plan::LegPlan) {
+    cursor.boolean(leg.has);
+    cursor.boolean(leg.tracked);
+    cursor.boolean(leg.knee_tracked);
+    cursor.scalar(match leg.target {
+        LimbSource::None => 0.0,
+        LimbSource::Tracker => 1.0,
+        LimbSource::Sim => 2.0,
+    });
+    cursor.scalar(leg.weight);
+    cursor.boolean(leg.solve);
+    cursor.boolean(leg.preserve_tip);
+    cursor.boolean(leg.hint_roll);
+}
+
+fn flatten_plan(plan: &Plan, out: &mut [f32]) {
+    debug_assert_eq!(out.len(), PLAN_OUTPUT_FLOATS);
+    let mut c = Cursor::new(out);
+    c.boolean(plan.has_hips);
+    c.boolean(plan.has_spine);
+    c.boolean(plan.has_chest);
+    c.boolean(plan.has_upper_chest);
+    c.boolean(plan.has_neck);
+    c.boolean(plan.has_head);
+    c.boolean(plan.has_spine_chain);
+    c.scalar(plan.chest_idx as f32);
+    c.boolean(plan.has_body_right);
+    c.boolean(plan.has_leg_frame);
+    c.boolean(plan.has_left_shoulder);
+    c.boolean(plan.has_right_shoulder);
+    c.boolean(plan.has_left_toe);
+    c.boolean(plan.has_right_toe);
+    c.boolean(plan.has_arm_state);
+    c.boolean(plan.has_leg_state);
+    c.boolean(plan.has_leg_diagnostics);
+    c.scalar(plan.bound_slots as f32);
+    flatten_arm_plan(&mut c, &plan.left_arm);
+    flatten_arm_plan(&mut c, &plan.right_arm);
+    flatten_leg_plan(&mut c, &plan.left_leg);
+    flatten_leg_plan(&mut c, &plan.right_leg);
+    c.boolean(plan.hips_tracked);
+    c.boolean(plan.chest_tracked);
+    c.boolean(plan.prone);
+    c.boolean(plan.chest_chain);
+    c.boolean(plan.head_chain);
+    c.boolean(plan.crouch_offset);
+    c.boolean(plan.gait_pelvis);
+    c.boolean(plan.head_pinned_hips);
+    c.scalar(plan.left_shoulder_weight);
+    c.scalar(plan.right_shoulder_weight);
+    c.scalar(match plan.left_shoulder {
+        ShoulderMode::None => 0.0,
+        ShoulderMode::Tracker => 1.0,
+        ShoulderMode::Solve => 2.0,
+    });
+    c.scalar(match plan.right_shoulder {
+        ShoulderMode::None => 0.0,
+        ShoulderMode::Tracker => 1.0,
+        ShoulderMode::Solve => 2.0,
+    });
+    c.boolean(plan.left_toe_tracked);
+    c.boolean(plan.right_toe_tracked);
+    c.boolean(plan.left_toe_driven);
+    c.boolean(plan.right_toe_driven);
+    c.boolean(plan.left_toe_surface);
+    c.boolean(plan.right_toe_surface);
+}
+
+/// 計画のセッションを（再）作る。
+pub fn plan_new(handle: u64) -> i32 {
+    let Ok(mut map) = registry().lock() else {
+        return ERR_HANDLE;
+    };
+    let Some(session) = map.get_mut(&handle) else {
+        return ERR_HANDLE;
+    };
+    session.plan = Some(PlanSession::new());
+    OK
+}
+
+/// ハンドル束縛から計画を作る。
+pub fn plan_bind(handle: u64) -> i32 {
+    let Ok(mut map) = registry().lock() else {
+        return ERR_HANDLE;
+    };
+    let Some(session) = map.get_mut(&handle) else {
+        return ERR_HANDLE;
+    };
+    let Some(plan) = session.plan.as_mut() else {
+        return ERR_STATE;
+    };
+    plan.bind()
+}
+
+/// フレーム事実から計画を更新する。
+pub fn plan_frame(handle: u64) -> i32 {
+    let Ok(mut map) = registry().lock() else {
+        return ERR_HANDLE;
+    };
+    let Some(session) = map.get_mut(&handle) else {
+        return ERR_HANDLE;
+    };
+    let Some(plan) = session.plan.as_mut() else {
+        return ERR_STATE;
+    };
+    plan.frame()
+}
+
+/// C ABI: 計画セッションの作成。
+#[no_mangle]
+pub extern "C" fn bmc_anim_plan_new(handle: u64) -> i32 {
+    plan_new(handle)
+}
+
+/// C ABI: ハンドル束縛の取り込み。
+#[no_mangle]
+pub extern "C" fn bmc_anim_plan_bind(handle: u64) -> i32 {
+    plan_bind(handle)
+}
+
+/// C ABI: フレーム計画の更新。
+#[no_mangle]
+pub extern "C" fn bmc_anim_plan_frame(handle: u64) -> i32 {
+    plan_frame(handle)
+}
+
+/// JNI: `NativeBridge#bmcAnimPlanNew(long)`。
+#[no_mangle]
+pub extern "system" fn Java_io_github_riiimc_basismc_nativebridge_NativeBridge_bmcAnimPlanNew(
+    _env: *mut std::ffi::c_void,
+    _class: *mut std::ffi::c_void,
+    handle: i64,
+) -> i32 {
+    if handle <= 0 {
+        return ERR_HANDLE;
+    }
+    plan_new(handle as u64)
+}
+
+/// JNI: `NativeBridge#bmcAnimPlanBind(long)`。
+#[no_mangle]
+pub extern "system" fn Java_io_github_riiimc_basismc_nativebridge_NativeBridge_bmcAnimPlanBind(
+    _env: *mut std::ffi::c_void,
+    _class: *mut std::ffi::c_void,
+    handle: i64,
+) -> i32 {
+    if handle <= 0 {
+        return ERR_HANDLE;
+    }
+    plan_bind(handle as u64)
+}
+
+/// JNI: `NativeBridge#bmcAnimPlanFrame(long)`。
+#[no_mangle]
+pub extern "system" fn Java_io_github_riiimc_basismc_nativebridge_NativeBridge_bmcAnimPlanFrame(
+    _env: *mut std::ffi::c_void,
+    _class: *mut std::ffi::c_void,
+    handle: i64,
+) -> i32 {
+    if handle <= 0 {
+        return ERR_HANDLE;
+    }
+    plan_frame(handle as u64)
+}
+
+#[cfg(test)]
+mod plan_tests {
+    use super::*;
+
+    fn full_handles() -> Vec<f32> {
+        let mut values = vec![0.0; PLAN_HANDLE_FLOATS];
+        // 主要なハンドルを全部束縛する。
+        for index in [
+            0, 1, 2, 3, 4, 5, // hips..head
+            7, // spine_chain_bound
+            9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, // arms/shoulders/toes/legs
+            21, 22, 23, 24, // lower arms / hands
+            25, 26, 27, 28, // twists
+            29, 30, 31, // state
+        ] {
+            values[index] = 1.0;
+        }
+        values[6] = 4.0; // spine_chain_len
+        values[8] = 2.0; // chain_chest_index
+        values[32] = 3.0; // bound_slots
+        values
+    }
+
+    fn write_handles(handle: u64) {
+        let (ptr, len) = session_buffer(handle, BUFFER_PLAN_IN).expect("plan in");
+        let block = unsafe { std::slice::from_raw_parts_mut(ptr, len) };
+        block[..PLAN_HANDLE_FLOATS].copy_from_slice(&full_handles());
+    }
+
+    fn write_facts(handle: u64, hips_tracked: bool, left_leg_tracked: bool) {
+        let (ptr, len) = session_buffer(handle, BUFFER_PLAN_IN).expect("plan in");
+        let block = unsafe { std::slice::from_raw_parts_mut(ptr, len) };
+        let base = PLAN_HANDLE_FLOATS;
+        for slot in 0..PLAN_FACT_FLOATS {
+            block[base + slot] = 0.0;
+        }
+        block[base] = if hips_tracked { 1.0 } else { 0.0 };
+        block[base + 5] = 1.0; // foot_sim_ready
+        block[base + 6] = 1.0; // foot_ik_setting
+        block[base + 7] = 1.0; // upright
+        block[base + 9] = 1.0 / 90.0; // delta_time
+        block[base + 10] = if left_leg_tracked { 1.0 } else { 0.0 };
+        block[base + 16] = 1.0; // left_sim_foot_rotation
+        block[base + 17] = 1.0; // right_sim_foot_rotation
+        block[base + 18] = 1.0; // left_foot_sim
+        block[base + 19] = 1.0; // right_foot_sim
+        block[base + 20] = 1.0; // left_shoulder_tracked
+        block[base + 21] = 1.0; // right_shoulder_tracked
+        block[base + 22] = 0.5; // left weight
+        block[base + 23] = 0.25; // right weight
+        block[base + 28] = 1.0; // left_hand_weight
+        block[base + 30] = 1.0; // left_elbow_tracked
+        block[base + 32] = 1.0; // left_elbow_roll
+        block[base + 34] = 1.0; // shoulder_solve_enabled
+    }
+
+    fn read_plan(handle: u64) -> Vec<f32> {
+        let (ptr, len) = session_buffer(handle, BUFFER_PLAN_OUT).expect("plan out");
+        assert_eq!(len, PLAN_OUTPUT_FLOATS);
+        unsafe { std::slice::from_raw_parts(ptr, len) }.to_vec()
+    }
+
+    #[test]
+    fn 束縛前は状態エラー() {
+        let handle = session_new();
+        assert_eq!(plan_bind(handle), ERR_STATE);
+        assert_eq!(plan_new(handle), OK);
+        assert!(session_buffer(handle, BUFFER_PLAN_IN).is_some());
+        session_free(handle);
+    }
+
+    #[test]
+    fn 束縛とフレームで計画が埋まる() {
+        let handle = session_new();
+        assert_eq!(plan_new(handle), OK);
+        write_handles(handle);
+        assert_eq!(plan_bind(handle), OK);
+
+        write_facts(handle, true, true);
+        assert_eq!(plan_frame(handle), OK);
+        let plan = read_plan(handle);
+        assert_eq!(plan.len(), PLAN_OUTPUT_FLOATS);
+        assert!(plan.iter().all(|v| v.is_finite()));
+        assert_eq!(plan[0], 1.0); // has_hips
+        assert_eq!(plan[6], 1.0); // has_spine_chain
+        assert_eq!(plan[7], 2.0); // chest_idx
+        // 脚: 左はトラッカー（1）、右はシミュレーション（2）
+        assert_eq!(plan[18 + 9 + 9 + 3], 1.0);
+        assert_eq!(plan[18 + 9 + 9 + 8 + 3], 2.0);
+        // 肩: 追跡ありなので Tracker（1）
+        assert_eq!(plan[18 + 9 + 9 + 8 + 8 + 8 + 2], 1.0);
+        session_free(handle);
+    }
+
+    #[test]
+    fn 非有限の事実はエラーコード() {
+        let handle = session_new();
+        assert_eq!(plan_new(handle), OK);
+        write_handles(handle);
+        assert_eq!(plan_bind(handle), OK);
+        write_facts(handle, true, false);
+        {
+            let (ptr, len) = session_buffer(handle, BUFFER_PLAN_IN).expect("plan in");
+            let block = unsafe { std::slice::from_raw_parts_mut(ptr, len) };
+            block[PLAN_HANDLE_FLOATS + 9] = f32::NAN;
+        }
+        assert_eq!(plan_frame(handle), ERR_INPUT);
         session_free(handle);
     }
 }
