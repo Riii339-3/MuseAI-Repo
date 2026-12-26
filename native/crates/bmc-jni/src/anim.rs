@@ -569,3 +569,705 @@ mod tests {
         unsafe { buffer_free(ptr, 4) }
     }
 }
+
+// ---------------------------------------------------------------- セッション（揺れ）
+
+use bmc_anim::jiggle::collider::{CapsuleAxis, Collider, ColliderType};
+use bmc_anim::jiggle::params::PointParameters;
+use bmc_anim::jiggle::sim::{SimConfig, SimPoint, SimTree};
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Mutex, OnceLock};
+
+/// ハンドルが無い（未作成・解放済み）。
+pub const ERR_HANDLE: i32 = -5;
+/// 状態が揃っていない（`reserve` / `bind` 前）。
+pub const ERR_STATE: i32 = -6;
+
+/// 1 点あたりの入力要素数（位置 5 組 + 長さ・半径・距離・親・真偽 2 + 回転 4）。
+pub const JIGGLE_POINT_FLOATS: usize = 25;
+/// 1 点あたりのパラメータ要素数。
+pub const JIGGLE_PARAM_FLOATS: usize = 13;
+/// 1 コライダあたりの要素数。
+pub const JIGGLE_COLLIDER_FLOATS: usize = 21;
+/// 設定の要素数。
+pub const JIGGLE_CONFIG_FLOATS: usize = 10;
+/// 1 点あたりの出力要素数（位置 3 + 回転 4 + 仮想点 1）。
+pub const JIGGLE_OUTPUT_FLOATS: usize = 8;
+
+/// 点の入力バッファ。
+pub const BUFFER_POINTS: i32 = 0;
+/// パラメータの入力バッファ。
+pub const BUFFER_PARAMS: i32 = 1;
+/// コライダの入力バッファ。
+pub const BUFFER_COLLIDERS: i32 = 2;
+/// 設定の入力バッファ。
+pub const BUFFER_CONFIG: i32 = 3;
+/// 出力バッファ。
+pub const BUFFER_OUTPUT: i32 = 4;
+
+/// コライダの種類（Java 側の `JiggleRig.KIND_*` と一致させる）。
+pub const KIND_SPHERE: i32 = 0;
+/// カプセル。
+pub const KIND_CAPSULE: i32 = 1;
+/// 平面。
+pub const KIND_PLANE: i32 = 2;
+
+/// 揺れ 1 本分のセッション。
+pub struct JiggleSession {
+    point_count: usize,
+    collider_count: usize,
+    tree: Option<SimTree>,
+    points: Vec<f32>,
+    parameters: Vec<f32>,
+    colliders: Vec<f32>,
+    config: Vec<f32>,
+    output: Vec<f32>,
+}
+
+impl JiggleSession {
+    /// バッファを確保する。`points >= 2`、`colliders >= 0`。
+    pub fn reserve(point_count: usize, collider_count: usize) -> Result<Self, i32> {
+        if point_count < 2 || point_count > 4096 || collider_count > 1024 {
+            return Err(ERR_LENGTH);
+        }
+        Ok(Self {
+            point_count,
+            collider_count,
+            tree: None,
+            points: vec![0.0; point_count * JIGGLE_POINT_FLOATS],
+            parameters: vec![0.0; point_count * JIGGLE_PARAM_FLOATS],
+            colliders: vec![0.0; collider_count * JIGGLE_COLLIDER_FLOATS],
+            config: vec![0.0; JIGGLE_CONFIG_FLOATS],
+            output: vec![0.0; point_count * JIGGLE_OUTPUT_FLOATS],
+        })
+    }
+
+    /// 入力バッファへのポインタ。
+    pub fn buffer(&mut self, which: i32) -> Option<(*mut f32, usize)> {
+        match which {
+            BUFFER_POINTS => Some((self.points.as_mut_ptr(), self.points.len())),
+            BUFFER_PARAMS => Some((self.parameters.as_mut_ptr(), self.parameters.len())),
+            BUFFER_COLLIDERS => Some((self.colliders.as_mut_ptr(), self.colliders.len())),
+            BUFFER_CONFIG => Some((self.config.as_mut_ptr(), self.config.len())),
+            BUFFER_OUTPUT => Some((self.output.as_mut_ptr(), self.output.len())),
+            _ => None,
+        }
+    }
+
+    /// 点とパラメータの入力から木を作る。
+    pub fn bind(&mut self) -> i32 {
+        let mut points = Vec::with_capacity(self.point_count);
+        for index in 0..self.point_count {
+            let block = &self.points[index * JIGGLE_POINT_FLOATS..(index + 1) * JIGGLE_POINT_FLOATS];
+            let mut reader = Reader::new(block);
+            let point = SimPoint {
+                last_position: reader.vec3(),
+                position: reader.vec3(),
+                working_position: reader.vec3(),
+                pose: reader.vec3(),
+                parent_pose: reader.vec3(),
+                desired_length_to_parent: reader.scalar(),
+                world_radius: reader.scalar(),
+                distance_from_root: reader.scalar(),
+                parent_index: reader.scalar() as i32,
+                children: Vec::new(),
+                has_transform: reader.boolean(),
+                animated: reader.boolean(),
+            };
+            let _ = reader.quat();
+            points.push(point);
+        }
+        let mut parameters = Vec::with_capacity(self.point_count);
+        for index in 0..self.point_count {
+            let block =
+                &self.parameters[index * JIGGLE_PARAM_FLOATS..(index + 1) * JIGGLE_PARAM_FLOATS];
+            let mut reader = Reader::new(block);
+            parameters.push(PointParameters {
+                root_elasticity: reader.scalar(),
+                angle_elasticity: reader.scalar(),
+                angle_limited: reader.boolean(),
+                angle_limit: reader.scalar(),
+                angle_limit_soften: reader.scalar(),
+                length_elasticity: reader.scalar(),
+                elasticity_soften: reader.scalar(),
+                gravity_multiplier: reader.scalar(),
+                blend: reader.scalar(),
+                air_drag: reader.scalar(),
+                drag: reader.scalar(),
+                ignore_root_motion: reader.scalar(),
+                collision_radius: reader.scalar(),
+            });
+        }
+        let tree = SimTree::new(0, points, parameters);
+        self.tree = Some(tree);
+        OK
+    }
+
+    /// 1 フレーム進める。位置は `output` に書く。
+    pub fn step(&mut self) -> i32 {
+        let Some(tree) = self.tree.as_mut() else {
+            return ERR_STATE;
+        };
+        if self.points.iter().any(|v| !v.is_finite())
+            || self.config.iter().any(|v| !v.is_finite())
+            || self.colliders.iter().any(|v| !v.is_finite())
+        {
+            return ERR_INPUT;
+        }
+
+        // アニメーション位置と入力回転を取り込む。
+        let mut rotations = Vec::with_capacity(self.point_count);
+        for index in 0..self.point_count {
+            let block = &self.points[index * JIGGLE_POINT_FLOATS..(index + 1) * JIGGLE_POINT_FLOATS];
+            let mut reader = Reader::new(block);
+            // 前位置・現在位置・作業位置は Native 側の状態。bind 時の値をそのまま使う。
+            let _ = reader.vec3();
+            let _ = reader.vec3();
+            let _ = reader.vec3();
+            let pose = reader.vec3();
+            let parent_pose = reader.vec3();
+            rotations.push(reader.quat());
+            let Some(point) = tree.points.get_mut(index) else {
+                return ERR_LENGTH;
+            };
+            point.pose = pose;
+            point.parent_pose = parent_pose;
+        }
+
+        let mut colliders = Vec::with_capacity(self.collider_count);
+        for index in 0..self.collider_count {
+            let block = &self.colliders
+                [index * JIGGLE_COLLIDER_FLOATS..(index + 1) * JIGGLE_COLLIDER_FLOATS];
+            let mut reader = Reader::new(block);
+            let kind = match reader.scalar() as i32 {
+                KIND_SPHERE => ColliderType::Sphere,
+                KIND_CAPSULE => ColliderType::Capsule,
+                KIND_PLANE => ColliderType::Plane,
+                _ => return ERR_INPUT,
+            };
+            let radius = reader.scalar();
+            let height = reader.scalar();
+            let axis = match reader.scalar() as i32 {
+                0 => CapsuleAxis::X,
+                1 => CapsuleAxis::Y,
+                _ => CapsuleAxis::Z,
+            };
+            let mut matrix = [0.0f32; 16];
+            for value in &mut matrix {
+                *value = reader.scalar();
+            }
+            let enabled = reader.boolean();
+            let mut collider = Collider::new(kind, radius, height, axis);
+            collider.enabled = enabled;
+            collider.read(glam::Mat4::from_cols_array(&matrix));
+            colliders.push(collider);
+        }
+
+        let config = SimConfig {
+            gravity: Vec3::new(self.config[0], self.config[1], self.config[2]),
+            substeps: self.config[3].max(1.0) as u32,
+            fixed_delta: self.config[4].max(1e-5),
+            wind_velocity: Vec3::new(self.config[5], self.config[6], self.config[7]),
+            wind_gust: self.config[8],
+            time_stamp: self.config[9] as f64,
+        };
+
+        tree.step(&config, &colliders);
+        let poses = tree.apply_pose(&rotations);
+
+        for (index, pose) in poses.iter().enumerate() {
+            let base = index * JIGGLE_OUTPUT_FLOATS;
+            if base + JIGGLE_OUTPUT_FLOATS > self.output.len() {
+                break;
+            }
+            self.output[base] = pose.position.x;
+            self.output[base + 1] = pose.position.y;
+            self.output[base + 2] = pose.position.z;
+            self.output[base + 3] = pose.rotation.x;
+            self.output[base + 4] = pose.rotation.y;
+            self.output[base + 5] = pose.rotation.z;
+            self.output[base + 6] = pose.rotation.w;
+            self.output[base + 7] = if pose.is_virtual { 1.0 } else { 0.0 };
+        }
+        OK
+    }
+}
+
+/// セッションの種類（いまは揺れだけ）。
+pub enum SessionKind {
+    /// 揺れ 1 本。
+    Jiggle(JiggleSession),
+}
+
+fn registry() -> &'static Mutex<HashMap<u64, SessionKind>> {
+    static REGISTRY: OnceLock<Mutex<HashMap<u64, SessionKind>>> = OnceLock::new();
+    REGISTRY.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+static NEXT_SESSION: AtomicU64 = AtomicU64::new(1);
+
+/// 新しいセッションを作りハンドルを返す（`0` は失敗）。
+pub fn session_new() -> u64 {
+    let handle = NEXT_SESSION.fetch_add(1, Ordering::Relaxed);
+    if let Ok(mut map) = registry().lock() {
+        map.insert(handle, SessionKind::Jiggle(JiggleSession {
+            point_count: 0,
+            collider_count: 0,
+            tree: None,
+            points: Vec::new(),
+            parameters: Vec::new(),
+            colliders: Vec::new(),
+            config: vec![0.0; JIGGLE_CONFIG_FLOATS],
+            output: Vec::new(),
+        }));
+        handle
+    } else {
+        0
+    }
+}
+
+/// セッションを破棄する。
+pub fn session_free(handle: u64) -> i32 {
+    match registry().lock() {
+        Ok(mut map) => {
+            if map.remove(&handle).is_some() {
+                OK
+            } else {
+                ERR_HANDLE
+            }
+        }
+        Err(_) => ERR_HANDLE,
+    }
+}
+
+/// セッションの揺れバッファを確保し直す。
+pub fn jiggle_reserve(handle: u64, point_count: usize, collider_count: usize) -> i32 {
+    let Ok(mut map) = registry().lock() else {
+        return ERR_HANDLE;
+    };
+    let Some(SessionKind::Jiggle(session)) = map.get_mut(&handle) else {
+        return ERR_HANDLE;
+    };
+    match JiggleSession::reserve(point_count, collider_count) {
+        Ok(fresh) => {
+            *session = fresh;
+            OK
+        }
+        Err(code) => code,
+    }
+}
+
+/// バッファのポインタと長さ。
+pub fn session_buffer(handle: u64, which: i32) -> Option<(*mut f32, usize)> {
+    let mut map = registry().lock().ok()?;
+    let SessionKind::Jiggle(session) = map.get_mut(&handle)?;
+    session.buffer(which)
+}
+
+/// 木を組み直す。
+pub fn jiggle_bind(handle: u64) -> i32 {
+    let Ok(mut map) = registry().lock() else {
+        return ERR_HANDLE;
+    };
+    let Some(SessionKind::Jiggle(session)) = map.get_mut(&handle) else {
+        return ERR_HANDLE;
+    };
+    if session.points.is_empty() {
+        return ERR_STATE;
+    }
+    session.bind()
+}
+
+/// 揺れを 1 フレーム進める。
+pub fn jiggle_step(handle: u64) -> i32 {
+    let Ok(mut map) = registry().lock() else {
+        return ERR_HANDLE;
+    };
+    let Some(SessionKind::Jiggle(session)) = map.get_mut(&handle) else {
+        return ERR_HANDLE;
+    };
+    session.step()
+}
+
+// ---- C ABI（セッション）----
+
+/// C ABI: セッション作成。
+#[no_mangle]
+pub extern "C" fn bmc_anim_session_new() -> u64 {
+    session_new()
+}
+
+/// C ABI: セッション破棄。
+#[no_mangle]
+pub extern "C" fn bmc_anim_session_free(handle: u64) -> i32 {
+    session_free(handle)
+}
+
+/// C ABI: 揺れのバッファ確保。
+#[no_mangle]
+pub extern "C" fn bmc_anim_jiggle_reserve(
+    handle: u64,
+    point_count: u32,
+    collider_count: u32,
+) -> i32 {
+    jiggle_reserve(handle, point_count as usize, collider_count as usize)
+}
+
+/// C ABI: 木の組み直し。
+#[no_mangle]
+pub extern "C" fn bmc_anim_jiggle_bind(handle: u64) -> i32 {
+    jiggle_bind(handle)
+}
+
+/// C ABI: 1 フレーム進める。
+#[no_mangle]
+pub extern "C" fn bmc_anim_jiggle_step(handle: u64) -> i32 {
+    jiggle_step(handle)
+}
+
+/// C ABI: バッファのポインタ（`0` は無効）。
+#[no_mangle]
+pub extern "C" fn bmc_anim_session_buffer(handle: u64, which: i32) -> *mut f32 {
+    session_buffer(handle, which)
+        .map(|(ptr, _)| ptr)
+        .unwrap_or(std::ptr::null_mut())
+}
+
+/// C ABI: バッファの長さ（`0` は無効）。
+#[no_mangle]
+pub extern "C" fn bmc_anim_session_buffer_len(handle: u64, which: i32) -> u32 {
+    session_buffer(handle, which)
+        .map(|(_, len)| len as u32)
+        .unwrap_or(0)
+}
+
+// ---- JNI（セッション）----
+
+/// JNI: `NativeBridge#bmcAnimSessionNew()`。
+#[no_mangle]
+pub extern "system" fn Java_io_github_riiimc_basismc_nativebridge_NativeBridge_bmcAnimSessionNew(
+    _env: *mut std::ffi::c_void,
+    _class: *mut std::ffi::c_void,
+) -> i64 {
+    session_new() as i64
+}
+
+/// JNI: `NativeBridge#bmcAnimSessionFree(long)`。
+#[no_mangle]
+pub extern "system" fn Java_io_github_riiimc_basismc_nativebridge_NativeBridge_bmcAnimSessionFree(
+    _env: *mut std::ffi::c_void,
+    _class: *mut std::ffi::c_void,
+    handle: i64,
+) -> i32 {
+    if handle <= 0 {
+        return ERR_HANDLE;
+    }
+    session_free(handle as u64)
+}
+
+/// JNI: `NativeBridge#bmcAnimSessionBuffer(long, int)`。
+#[no_mangle]
+pub extern "system" fn Java_io_github_riiimc_basismc_nativebridge_NativeBridge_bmcAnimSessionBuffer(
+    _env: *mut std::ffi::c_void,
+    _class: *mut std::ffi::c_void,
+    handle: i64,
+    which: i32,
+) -> i64 {
+    if handle <= 0 {
+        return 0;
+    }
+    session_buffer(handle as u64, which)
+        .map(|(ptr, _)| ptr as i64)
+        .unwrap_or(0)
+}
+
+/// JNI: `NativeBridge#bmcAnimSessionBufferLength(long, int)`。
+#[no_mangle]
+pub extern "system" fn Java_io_github_riiimc_basismc_nativebridge_NativeBridge_bmcAnimSessionBufferLength(
+    _env: *mut std::ffi::c_void,
+    _class: *mut std::ffi::c_void,
+    handle: i64,
+    which: i32,
+) -> i32 {
+    if handle <= 0 {
+        return 0;
+    }
+    session_buffer(handle as u64, which)
+        .map(|(_, len)| len as i32)
+        .unwrap_or(0)
+}
+
+/// JNI: `NativeBridge#bmcAnimJiggleReserve(long, int, int)`。
+#[no_mangle]
+pub extern "system" fn Java_io_github_riiimc_basismc_nativebridge_NativeBridge_bmcAnimJiggleReserve(
+    _env: *mut std::ffi::c_void,
+    _class: *mut std::ffi::c_void,
+    handle: i64,
+    points: i32,
+    colliders: i32,
+) -> i32 {
+    if handle <= 0 {
+        return ERR_HANDLE;
+    }
+    if points <= 0 || colliders < 0 {
+        return ERR_LENGTH;
+    }
+    jiggle_reserve(handle as u64, points as usize, colliders as usize)
+}
+
+/// JNI: `NativeBridge#bmcAnimJiggleBind(long)`。
+#[no_mangle]
+pub extern "system" fn Java_io_github_riiimc_basismc_nativebridge_NativeBridge_bmcAnimJiggleBind(
+    _env: *mut std::ffi::c_void,
+    _class: *mut std::ffi::c_void,
+    handle: i64,
+) -> i32 {
+    if handle <= 0 {
+        return ERR_HANDLE;
+    }
+    jiggle_bind(handle as u64)
+}
+
+/// JNI: `NativeBridge#bmcAnimJiggleStep(long)`。
+#[no_mangle]
+pub extern "system" fn Java_io_github_riiimc_basismc_nativebridge_NativeBridge_bmcAnimJiggleStep(
+    _env: *mut std::ffi::c_void,
+    _class: *mut std::ffi::c_void,
+    handle: i64,
+) -> i32 {
+    if handle <= 0 {
+        return ERR_HANDLE;
+    }
+    jiggle_step(handle as u64)
+}
+
+#[cfg(test)]
+mod jiggle_tests {
+    use super::*;
+
+    /// テスト用の点（入力区画に書く値）。
+    #[derive(Clone, Copy)]
+    struct PointIn {
+        position: Vec3,
+        pose: Vec3,
+        parent_pose: Vec3,
+        length: f32,
+        radius: f32,
+        distance_from_root: f32,
+        parent_index: i32,
+    }
+
+    fn write_points(handle: u64, points: &[PointIn]) {
+        let (ptr, len) = session_buffer(handle, BUFFER_POINTS).expect("points");
+        assert_eq!(len, points.len() * JIGGLE_POINT_FLOATS);
+        // SAFETY: セッションが保持する Vec の先頭。他のスレッドは触らない。
+        let block = unsafe { std::slice::from_raw_parts_mut(ptr, len) };
+        for (index, point) in points.iter().enumerate() {
+            let base = index * JIGGLE_POINT_FLOATS;
+            for (slot, position) in [
+                point.position,
+                point.position,
+                point.position,
+                point.pose,
+                point.parent_pose,
+            ]
+            .iter()
+            .enumerate()
+            {
+                block[base + slot * 3] = position.x;
+                block[base + slot * 3 + 1] = position.y;
+                block[base + slot * 3 + 2] = position.z;
+            }
+            block[base + 15] = point.length;
+            block[base + 16] = point.radius;
+            block[base + 17] = point.distance_from_root;
+            block[base + 18] = point.parent_index as f32;
+            block[base + 19] = 1.0;
+            block[base + 20] = 1.0;
+            block[base + 21] = 0.0;
+            block[base + 22] = 0.0;
+            block[base + 23] = 0.0;
+            block[base + 24] = 1.0;
+        }
+    }
+
+    fn write_parameters(handle: u64, count: usize) {
+        let (ptr, len) = session_buffer(handle, BUFFER_PARAMS).expect("params");
+        assert_eq!(len, count * JIGGLE_PARAM_FLOATS);
+        let block = unsafe { std::slice::from_raw_parts_mut(ptr, len) };
+        for index in 0..count {
+            let base = index * JIGGLE_PARAM_FLOATS;
+            block[base] = 1.0;
+            block[base + 1] = 0.64;
+            block[base + 5] = 1.0;
+            block[base + 7] = 1.0;
+            block[base + 8] = 1.0;
+        }
+    }
+
+    fn write_config(handle: u64, gravity: Vec3, substeps: f32, dt: f32) {
+        let (ptr, len) = session_buffer(handle, BUFFER_CONFIG).expect("config");
+        assert_eq!(len, JIGGLE_CONFIG_FLOATS);
+        let block = unsafe { std::slice::from_raw_parts_mut(ptr, len) };
+        block[0] = gravity.x;
+        block[1] = gravity.y;
+        block[2] = gravity.z;
+        block[3] = substeps;
+        block[4] = dt;
+    }
+
+    fn read_output(handle: u64, count: usize) -> Vec<[f32; JIGGLE_OUTPUT_FLOATS]> {
+        let (ptr, len) = session_buffer(handle, BUFFER_OUTPUT).expect("output");
+        assert_eq!(len, count * JIGGLE_OUTPUT_FLOATS);
+        let block = unsafe { std::slice::from_raw_parts(ptr, len) };
+        block
+            .chunks_exact(JIGGLE_OUTPUT_FLOATS)
+            .map(|chunk| {
+                let mut out = [0.0; JIGGLE_OUTPUT_FLOATS];
+                out.copy_from_slice(chunk);
+                out
+            })
+            .collect()
+    }
+
+    fn chain() -> Vec<PointIn> {
+        (0..4)
+            .map(|index| {
+                let y = 2.0 - 0.5 * index as f32;
+                PointIn {
+                    position: Vec3::new(0.0, y, 0.0),
+                    pose: Vec3::new(0.0, y, 0.0),
+                    parent_pose: Vec3::new(0.0, y + 0.5, 0.0),
+                    length: if index == 0 { 0.0 } else { 0.5 },
+                    radius: if index == 0 { 0.0 } else { 0.05 },
+                    distance_from_root: 0.5 * index as f32,
+                    parent_index: index as i32 - 1,
+                }
+            })
+            .collect()
+    }
+
+    #[test]
+    fn セッションは確保して破棄できる() {
+        let handle = session_new();
+        assert!(handle > 0);
+        assert_eq!(session_free(handle), OK);
+        assert_eq!(session_free(handle), ERR_HANDLE);
+        assert_eq!(session_new(), handle + 1);
+    }
+
+    #[test]
+    fn 確保前は状態エラー() {
+        let handle = session_new();
+        assert_eq!(jiggle_step(handle), ERR_STATE);
+        assert_eq!(jiggle_bind(handle), ERR_STATE);
+        assert_eq!(session_buffer(handle, BUFFER_POINTS).map(|(_, len)| len), Some(0));
+        session_free(handle);
+    }
+
+    #[test]
+    fn 未知のハンドルは弾く() {
+        assert_eq!(jiggle_step(12345), ERR_HANDLE);
+        assert_eq!(jiggle_bind(12345), ERR_HANDLE);
+        assert!(session_buffer(12345, BUFFER_POINTS).is_none());
+        assert_eq!(jiggle_reserve(12345, 4, 0), ERR_HANDLE);
+    }
+
+    #[test]
+    fn 重力で垂れるが長さは保たれる() {
+        let handle = session_new();
+        assert_eq!(jiggle_reserve(handle, 4, 0), OK);
+        write_points(handle, &chain());
+        write_parameters(handle, 4);
+        write_config(handle, Vec3::new(0.0, -9.81, 0.0), 1.0, 1.0 / 90.0);
+        assert_eq!(jiggle_bind(handle), OK);
+
+        for frame in 0..90 {
+            write_config(handle, Vec3::new(0.0, -9.81, 0.0), 1.0, 1.0 / 90.0);
+            let (ptr, len) = session_buffer(handle, BUFFER_CONFIG).expect("config");
+            let config = unsafe { std::slice::from_raw_parts_mut(ptr, len) };
+            config[9] = frame as f32 / 90.0;
+            assert_eq!(jiggle_step(handle), OK);
+        }
+
+        let out = read_output(handle, 4);
+        for pose in &out {
+            for value in pose {
+                assert!(value.is_finite());
+            }
+        }
+        for index in 1..4 {
+            let a = Vec3::new(out[index][0], out[index][1], out[index][2]);
+            let b = Vec3::new(out[index - 1][0], out[index - 1][1], out[index - 1][2]);
+            let length = (a - b).length();
+            assert!((length - 0.5).abs() < 0.1, "index {index}: {length}");
+        }
+        session_free(handle);
+    }
+
+    #[test]
+    fn 非有限の入力はエラーコード() {
+        let handle = session_new();
+        assert_eq!(jiggle_reserve(handle, 4, 0), OK);
+        write_points(handle, &chain());
+        write_parameters(handle, 4);
+        write_config(handle, Vec3::ZERO, 1.0, 1.0 / 90.0);
+        assert_eq!(jiggle_bind(handle), OK);
+        {
+            let (ptr, len) = session_buffer(handle, BUFFER_POINTS).expect("points");
+            let block = unsafe { std::slice::from_raw_parts_mut(ptr, len) };
+            block[0] = f32::NAN;
+        }
+        assert_eq!(jiggle_step(handle), ERR_INPUT);
+        session_free(handle);
+    }
+
+    #[test]
+    fn 点が少なすぎる確保は弾く() {
+        let handle = session_new();
+        assert_eq!(jiggle_reserve(handle, 1, 0), ERR_LENGTH);
+        assert_eq!(jiggle_reserve(handle, 20000, 0), ERR_LENGTH);
+        session_free(handle);
+    }
+
+    #[test]
+    fn 球コライダで押し出される() {
+        let handle = session_new();
+        assert_eq!(jiggle_reserve(handle, 4, 1), OK);
+        write_points(handle, &chain());
+        write_parameters(handle, 4);
+        write_config(handle, Vec3::ZERO, 1.0, 1.0 / 90.0);
+        {
+            let (ptr, len) = session_buffer(handle, BUFFER_COLLIDERS).expect("colliders");
+            assert_eq!(len, JIGGLE_COLLIDER_FLOATS);
+            let block = unsafe { std::slice::from_raw_parts_mut(ptr, len) };
+            block[0] = KIND_SPHERE as f32;
+            block[1] = 0.3; // radius
+            block[2] = 0.0; // height
+            block[3] = 1.0; // axis Y
+            // 行列（列優先）: 平行移動 (0, 1.5, 0)
+            let matrix = glam::Mat4::from_translation(Vec3::new(0.0, 1.5, 0.0));
+            let columns = matrix.to_cols_array();
+            block[4..20].copy_from_slice(&columns[..]);
+            block[20] = 1.0; // enabled
+        }
+        assert_eq!(jiggle_bind(handle), OK);
+        for _ in 0..60 {
+            assert_eq!(jiggle_step(handle), OK);
+        }
+        let out = read_output(handle, 4);
+        for pose in &out {
+            assert!(pose.iter().all(|v| v.is_finite()));
+        }
+        // 球の中心に近すぎる点は無い（半径 0.3 の外）。
+        for (index, pose) in out.iter().enumerate() {
+            let position = Vec3::new(pose[0], pose[1], pose[2]);
+            if index >= 2 {
+                let distance = (position - Vec3::new(0.0, 1.5, 0.0)).length();
+                assert!(distance >= 0.25, "index {index}: {distance}");
+            }
+        }
+        session_free(handle);
+    }
+}

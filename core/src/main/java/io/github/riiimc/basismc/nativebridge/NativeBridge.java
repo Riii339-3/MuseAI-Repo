@@ -180,4 +180,20 @@ public final class NativeBridge {
     static native float bmcAnimBufferGet(long pointer, int floats, int index);
 
     static native int bmcAnimLegSolve(long input, int inputFloats, long output, int outputFloats);
+
+    // ---- 揺れ（U-17 / P2-5）: 状態を Native 側に持つセッション方式 ----
+
+    static native long bmcAnimSessionNew();
+
+    static native int bmcAnimSessionFree(long handle);
+
+    static native long bmcAnimSessionBuffer(long handle, int which);
+
+    static native int bmcAnimSessionBufferLength(long handle, int which);
+
+    static native int bmcAnimJiggleReserve(long handle, int points, int colliders);
+
+    static native int bmcAnimJiggleBind(long handle);
+
+    static native int bmcAnimJiggleStep(long handle);
 }

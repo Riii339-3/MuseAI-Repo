@@ -36,6 +36,12 @@ public final class AnimBridge {
     /** 脚 IK の出力の要素数。Rust 側の {@code LEG_OUTPUT_FLOATS} と一致させる。 */
     public static final int LEG_OUTPUT_FLOATS = 51;
 
+    /** 状態が揃っていない（{@code reserve} / {@code bind} 前）。 */
+    public static final int ERR_STATE = -6;
+
+    /** ハンドルが無効（未作成・解放済み）。 */
+    public static final int ERR_HANDLE = -5;
+
     private AnimBridge() {
     }
 
@@ -51,6 +57,8 @@ public final class AnimBridge {
             case ERR_NULL -> "バッファがありません。";
             case ERR_LENGTH -> "バッファの長さが合いません。";
             case ERR_INPUT -> "入力に数値でない値が含まれています。";
+            case ERR_HANDLE -> "セッションがありません。";
+            case ERR_STATE -> "セッションの準備ができていません。";
             default -> "ネイティブが不明なコードを返しました。";
         };
     }
@@ -323,6 +331,224 @@ public final class AnimBridge {
             closed = true;
             NativeBridge.bmcAnimBufferFree(inputPointer, LEG_INPUT_FLOATS);
             NativeBridge.bmcAnimBufferFree(outputPointer, LEG_OUTPUT_FLOATS);
+        }
+    }
+
+    /**
+     * 揺れ 1 本分（{@code bmc_anim::jiggle::sim::SimTree}）のセッション。
+     *
+     * <p>積分の状態（前フレーム位置・作業位置）は Native 側が持つ。Java は毎フレーム
+     * <b>アニメーション位置と目標</b>だけを書き、{@link #step()} を呼んで結果を読む。
+     *
+     * <p>点の区画は 1 点 25 要素、パラメータは 13、コライダは 21、設定は 10、出力は 8。
+     * 並びは Rust の {@code JiggleSession} が唯一の定義。
+     */
+    public static final class JiggleRig implements AutoCloseable {
+
+        /** 球。 */
+        public static final int KIND_SPHERE = 0;
+        /** カプセル。 */
+        public static final int KIND_CAPSULE = 1;
+        /** 平面。 */
+        public static final int KIND_PLANE = 2;
+
+        static final int POINT_FLOATS = 25;
+        static final int PARAM_FLOATS = 13;
+        static final int COLLIDER_FLOATS = 21;
+        static final int CONFIG_FLOATS = 10;
+        static final int OUTPUT_FLOATS = 8;
+
+        private static final int BUFFER_POINTS = 0;
+        private static final int BUFFER_PARAMS = 1;
+        private static final int BUFFER_COLLIDERS = 2;
+        private static final int BUFFER_CONFIG = 3;
+        private static final int BUFFER_OUTPUT = 4;
+
+        private final long handle;
+        private final int points;
+        private final int colliders;
+        private final long pointsPointer;
+        private final long paramsPointer;
+        private final long collidersPointer;
+        private final long configPointer;
+        private final long outputPointer;
+        private boolean closed;
+
+        public JiggleRig(int points, int colliders) {
+            if (points < 2) {
+                throw new IllegalArgumentException("点は 2 つ以上必要です。");
+            }
+            if (colliders < 0) {
+                throw new IllegalArgumentException("コライダ数が負です。");
+            }
+            long created = NativeBridge.bmcAnimSessionNew();
+            if (created == 0L) {
+                throw new IllegalStateException("セッションを作れませんでした。");
+            }
+            this.handle = created;
+            this.points = points;
+            this.colliders = colliders;
+            int code = NativeBridge.bmcAnimJiggleReserve(handle, points, colliders);
+            if (code != OK) {
+                NativeBridge.bmcAnimSessionFree(handle);
+                throw new IllegalStateException(statusMessage(code));
+            }
+            this.pointsPointer = buffer(BUFFER_POINTS, points * POINT_FLOATS);
+            this.paramsPointer = buffer(BUFFER_PARAMS, points * PARAM_FLOATS);
+            this.collidersPointer = buffer(BUFFER_COLLIDERS, colliders * COLLIDER_FLOATS);
+            this.configPointer = buffer(BUFFER_CONFIG, CONFIG_FLOATS);
+            this.outputPointer = buffer(BUFFER_OUTPUT, points * OUTPUT_FLOATS);
+        }
+
+        private long buffer(int which, int expected) {
+            long pointer = NativeBridge.bmcAnimSessionBuffer(handle, which);
+            int length = NativeBridge.bmcAnimSessionBufferLength(handle, which);
+            if (pointer == 0L || length != expected) {
+                NativeBridge.bmcAnimSessionFree(handle);
+                throw new IllegalStateException("バッファの長さが想定と違います。");
+            }
+            return pointer;
+        }
+
+        /** 点のアニメーション位置と親を書く（毎フレーム）。 */
+        public void setPoint(int index, float poseX, float poseY, float poseZ,
+                float parentPoseX, float parentPoseY, float parentPoseZ,
+                float lengthToParent, float radius, float distanceFromRoot, int parentIndex,
+                boolean hasTransform, float rotationX, float rotationY, float rotationZ, float rotationW) {
+            checkIndex(index, points, "点");
+            int base = index * POINT_FLOATS;
+            // 位置の 3 区画（前・現在・作業）は初回だけ意味を持つ。毎フレーム pose と同期させる。
+            for (int slot = 0; slot < 3; slot++) {
+                NativeBridge.bmcAnimBufferSet(pointsPointer, points * POINT_FLOATS, base + slot * 3, poseX);
+                NativeBridge.bmcAnimBufferSet(pointsPointer, points * POINT_FLOATS, base + slot * 3 + 1, poseY);
+                NativeBridge.bmcAnimBufferSet(pointsPointer, points * POINT_FLOATS, base + slot * 3 + 2, poseZ);
+            }
+            NativeBridge.bmcAnimBufferSet(pointsPointer, points * POINT_FLOATS, base + 9, poseX);
+            NativeBridge.bmcAnimBufferSet(pointsPointer, points * POINT_FLOATS, base + 10, poseY);
+            NativeBridge.bmcAnimBufferSet(pointsPointer, points * POINT_FLOATS, base + 11, poseZ);
+            NativeBridge.bmcAnimBufferSet(pointsPointer, points * POINT_FLOATS, base + 12, parentPoseX);
+            NativeBridge.bmcAnimBufferSet(pointsPointer, points * POINT_FLOATS, base + 13, parentPoseY);
+            NativeBridge.bmcAnimBufferSet(pointsPointer, points * POINT_FLOATS, base + 14, parentPoseZ);
+            NativeBridge.bmcAnimBufferSet(pointsPointer, points * POINT_FLOATS, base + 15, lengthToParent);
+            NativeBridge.bmcAnimBufferSet(pointsPointer, points * POINT_FLOATS, base + 16, radius);
+            NativeBridge.bmcAnimBufferSet(pointsPointer, points * POINT_FLOATS, base + 17, distanceFromRoot);
+            NativeBridge.bmcAnimBufferSet(pointsPointer, points * POINT_FLOATS, base + 18, parentIndex);
+            NativeBridge.bmcAnimBufferSet(pointsPointer, points * POINT_FLOATS, base + 19, hasTransform ? 1f : 0f);
+            NativeBridge.bmcAnimBufferSet(pointsPointer, points * POINT_FLOATS, base + 20, 1f);
+            NativeBridge.bmcAnimBufferSet(pointsPointer, points * POINT_FLOATS, base + 21, rotationX);
+            NativeBridge.bmcAnimBufferSet(pointsPointer, points * POINT_FLOATS, base + 22, rotationY);
+            NativeBridge.bmcAnimBufferSet(pointsPointer, points * POINT_FLOATS, base + 23, rotationZ);
+            NativeBridge.bmcAnimBufferSet(pointsPointer, points * POINT_FLOATS, base + 24, rotationW);
+        }
+
+        /** 点のパラメータを書く。 */
+        public void setParameters(int index, float rootElasticity, float angleElasticity,
+                boolean angleLimited, float angleLimit, float angleLimitSoften,
+                float lengthElasticity, float elasticitySoften, float gravityMultiplier,
+                float blend, float airDrag, float drag, float ignoreRootMotion, float collisionRadius) {
+            checkIndex(index, points, "点");
+            int base = index * PARAM_FLOATS;
+            int len = points * PARAM_FLOATS;
+            NativeBridge.bmcAnimBufferSet(paramsPointer, len, base, rootElasticity);
+            NativeBridge.bmcAnimBufferSet(paramsPointer, len, base + 1, angleElasticity);
+            NativeBridge.bmcAnimBufferSet(paramsPointer, len, base + 2, angleLimited ? 1f : 0f);
+            NativeBridge.bmcAnimBufferSet(paramsPointer, len, base + 3, angleLimit);
+            NativeBridge.bmcAnimBufferSet(paramsPointer, len, base + 4, angleLimitSoften);
+            NativeBridge.bmcAnimBufferSet(paramsPointer, len, base + 5, lengthElasticity);
+            NativeBridge.bmcAnimBufferSet(paramsPointer, len, base + 6, elasticitySoften);
+            NativeBridge.bmcAnimBufferSet(paramsPointer, len, base + 7, gravityMultiplier);
+            NativeBridge.bmcAnimBufferSet(paramsPointer, len, base + 8, blend);
+            NativeBridge.bmcAnimBufferSet(paramsPointer, len, base + 9, airDrag);
+            NativeBridge.bmcAnimBufferSet(paramsPointer, len, base + 10, drag);
+            NativeBridge.bmcAnimBufferSet(paramsPointer, len, base + 11, ignoreRootMotion);
+            NativeBridge.bmcAnimBufferSet(paramsPointer, len, base + 12, collisionRadius);
+        }
+
+        /**
+         * コライダを書く。{@code matrix} は列優先の 16 要素（glam の {@code Mat4} と同じ並び）。
+         */
+        public void setCollider(int index, int kind, float radius, float height, int axis,
+                float[] matrix, boolean enabled) {
+            checkIndex(index, colliders, "コライダ");
+            if (matrix == null || matrix.length != 16) {
+                throw new IllegalArgumentException("行列は 16 要素です。");
+            }
+            int base = index * COLLIDER_FLOATS;
+            int len = colliders * COLLIDER_FLOATS;
+            NativeBridge.bmcAnimBufferSet(collidersPointer, len, base, kind);
+            NativeBridge.bmcAnimBufferSet(collidersPointer, len, base + 1, radius);
+            NativeBridge.bmcAnimBufferSet(collidersPointer, len, base + 2, height);
+            NativeBridge.bmcAnimBufferSet(collidersPointer, len, base + 3, axis);
+            for (int i = 0; i < 16; i++) {
+                NativeBridge.bmcAnimBufferSet(collidersPointer, len, base + 4 + i, matrix[i]);
+            }
+            NativeBridge.bmcAnimBufferSet(collidersPointer, len, base + 20, enabled ? 1f : 0f);
+        }
+
+        /** 重力・substeps・刻み・風・時刻を書く（毎フレーム）。 */
+        public void setConfig(float gravityX, float gravityY, float gravityZ, int substeps,
+                float fixedDelta, float windX, float windY, float windZ, float windGust,
+                double timeStamp) {
+            NativeBridge.bmcAnimBufferSet(configPointer, CONFIG_FLOATS, 0, gravityX);
+            NativeBridge.bmcAnimBufferSet(configPointer, CONFIG_FLOATS, 1, gravityY);
+            NativeBridge.bmcAnimBufferSet(configPointer, CONFIG_FLOATS, 2, gravityZ);
+            NativeBridge.bmcAnimBufferSet(configPointer, CONFIG_FLOATS, 3, substeps);
+            NativeBridge.bmcAnimBufferSet(configPointer, CONFIG_FLOATS, 4, fixedDelta);
+            NativeBridge.bmcAnimBufferSet(configPointer, CONFIG_FLOATS, 5, windX);
+            NativeBridge.bmcAnimBufferSet(configPointer, CONFIG_FLOATS, 6, windY);
+            NativeBridge.bmcAnimBufferSet(configPointer, CONFIG_FLOATS, 7, windZ);
+            NativeBridge.bmcAnimBufferSet(configPointer, CONFIG_FLOATS, 8, windGust);
+            NativeBridge.bmcAnimBufferSet(configPointer, CONFIG_FLOATS, 9, (float) timeStamp);
+        }
+
+        /** 点とパラメータから木を組み直す（点・パラメータを書き終えたら 1 回）。 */
+        public int bind() {
+            checkOpen();
+            return NativeBridge.bmcAnimJiggleBind(handle);
+        }
+
+        /** 1 フレーム進める。 */
+        public int step() {
+            checkOpen();
+            return NativeBridge.bmcAnimJiggleStep(handle);
+        }
+
+        /** 点の出力（位置 3 + 回転 4 + 仮想点 1）。 */
+        public float[] readPose(int index) {
+            checkOpen();
+            checkIndex(index, points, "点");
+            int base = index * OUTPUT_FLOATS;
+            float[] out = new float[OUTPUT_FLOATS];
+            for (int i = 0; i < OUTPUT_FLOATS; i++) {
+                out[i] = NativeBridge.bmcAnimBufferGet(outputPointer, points * OUTPUT_FLOATS, base + i);
+            }
+            return out;
+        }
+
+        /** 開いているか。 */
+        public boolean isClosed() {
+            return closed;
+        }
+
+        @Override
+        public void close() {
+            if (closed) {
+                return;
+            }
+            closed = true;
+            NativeBridge.bmcAnimSessionFree(handle);
+        }
+
+        private void checkOpen() {
+            if (closed) {
+                throw new IllegalStateException("セッションは閉じています。");
+            }
+        }
+
+        private static void checkIndex(int index, int count, String what) {
+            if (index < 0 || index >= count) {
+                throw new IndexOutOfBoundsException(what + "の添字が範囲外です。");
+            }
         }
     }
 }
