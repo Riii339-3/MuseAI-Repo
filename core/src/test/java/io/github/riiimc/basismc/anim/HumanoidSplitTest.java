@@ -46,7 +46,7 @@ class HumanoidSplitTest {
         // 表は定数なので、間違った前提（本数）を検出できるように件数と役割を固定する。
         List<HumanoidSplit.Split> splits = HumanoidSplit.vanilla();
         assertEquals(BoneSlot.RIGHT_FOREARM, find(splits, "right_arm").lowerSlot());
-        assertEquals(BoneSlot.LEFT_THIGH, find(splits, "left_leg").upperSlot());
+        assertEquals(BoneSlot.LEFT_UPPER_LEG, find(splits, "left_leg").upperSlot());
         assertEquals(-1.9f, find(splits, "right_leg").upper().pivotX(), 1e-5f);
         assertEquals(1.9f, find(splits, "left_leg").upper().pivotX(), 1e-5f);
     }

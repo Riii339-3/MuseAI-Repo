@@ -44,8 +44,8 @@ public final class HumanoidSplit {
                 body(),
                 arm("right_arm", -5f, BoneSlot.RIGHT_UPPER_ARM, BoneSlot.RIGHT_FOREARM, 40f),
                 arm("left_arm", 5f, BoneSlot.LEFT_UPPER_ARM, BoneSlot.LEFT_FOREARM, 32f),
-                leg("right_leg", -1.9f, BoneSlot.RIGHT_THIGH, BoneSlot.RIGHT_SHIN, 0f, 16f),
-                leg("left_leg", 1.9f, BoneSlot.LEFT_THIGH, BoneSlot.LEFT_SHIN, 16f, 48f));
+                leg("right_leg", -1.9f, BoneSlot.RIGHT_UPPER_LEG, BoneSlot.RIGHT_LOWER_LEG, 0f, 16f),
+                leg("left_leg", 1.9f, BoneSlot.LEFT_UPPER_LEG, BoneSlot.LEFT_LOWER_LEG, 16f, 48f));
     }
 
     /** 胴（`body`: ピボット 0,0,0 / 箱 -4,0,-2 / 8×12×4）。 */
