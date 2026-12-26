@@ -1,0 +1,112 @@
+name: core
+
+# Minecraft 非依存のコア（Java 17）と、Native との ABI 往復。
+# ネイティブライブラリを実際にビルドして Java から読み込むところまでを CI で確認する。
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: core-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core:
+    name: core + ABI roundtrip
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Java 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: |
+            17
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: native
+
+      - name: Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: ネイティブライブラリをビルド
+        working-directory: native
+        run: |
+          set -o pipefail
+          cargo build --release -p bmc-jni 2>&1 | tee /tmp/cargo.log && exit 0
+          tail -c 900 /tmp/cargo.log | tr '\n' '~' | sed 's/^/::error title=cargo::/'
+          exit 1
+
+      - name: .so の確認
+        run: |
+          set -e
+          lib=native/target/release/libbmc_jni.so
+          ls -l "$lib"
+          echo "BASISMC_NATIVE_LIB=$PWD/$lib" >> "$GITHUB_ENV"
+
+      # 失敗の文言は Java と Native で同じでなければならない（片方だけ直す事故を防ぐ）
+      - name: 公開文言の一致検査
+        run: |
+          set -e
+          java_msg=$(grep -oP '(?<=PUBLIC_ERROR = ")[^"]+' core/src/main/java/io/github/riiimc/basismc/bee/BeeMessages.java)
+          rust_msg=$(grep -oP '(?<=PUBLIC_ERROR_MESSAGE: &str = ")[^"]+' native/crates/bmc-core/src/error.rs)
+          echo "java: $java_msg"
+          echo "rust: $rust_msg"
+          if [ "$java_msg" != "$rust_msg" ]; then
+            echo "::error::公開文言が Java と Rust で一致していません"
+            exit 1
+          fi
+
+      - name: core のビルドとテスト（ネイティブ必須）
+        working-directory: core
+        env:
+          BASISMC_NATIVE_REQUIRED: "1"
+        run: |
+          set -o pipefail
+          ./gradlew build --stacktrace --no-daemon \
+            -Porg.gradle.java.installations.fromEnv=JAVA_HOME_17_X64 \
+            2>&1 | tee /tmp/core.log && exit 0
+          n=0
+          while IFS= read -r line; do
+            echo "::error title=gradle::${line:0:900}"
+            n=$((n+1))
+            [ "$n" -ge 10 ] && break
+          done < <(grep -nE "(^FAILURE|error:|Could not (resolve|find|create|determine)|What went wrong|Caused by|FAILED)" /tmp/core.log || true)
+          echo "::error title=tail::$(tail -c 900 /tmp/core.log | tr '\n' '~')"
+          exit 1
+
+      # 未実行・スキップを成功とみなさない
+      - name: テスト結果の検査
+        run: |
+          set -e
+          total=0; skipped=0; bad=0
+          for f in core/build/test-results/test/TEST-*.xml; do
+            t=$(grep -oE 'tests="[0-9]+"' "$f" | head -1 | grep -oE '[0-9]+' || echo 0)
+            s=$(grep -oE 'skipped="[0-9]+"' "$f" | head -1 | grep -oE '[0-9]+' || echo 0)
+            f2=$(grep -oE 'failures="[0-9]+"' "$f" | head -1 | grep -oE '[0-9]+' || echo 0)
+            e=$(grep -oE 'errors="[0-9]+"' "$f" | head -1 | grep -oE '[0-9]+' || echo 0)
+            total=$((total + t)); skipped=$((skipped + s)); bad=$((bad + f2 + e))
+          done
+          echo "::notice title=core tests::tests=$total skipped=$skipped failures/errors=$bad"
+          if [ "$total" -lt 4 ]; then
+            echo "::error::テストが 4 件未満です（tests=$total）。未実行を成功とみなしません"
+            exit 1
+          fi
+          if [ "$skipped" -ne 0 ]; then
+            echo "::error::スキップされたテストがあります（skipped=$skipped）。ネイティブ必須の設定を確認してください"
+            exit 1
+          fi
+          if [ "$bad" -ne 0 ]; then
+            echo "::error::失敗したテストがあります（failures/errors=$bad）"
+            exit 1
+          fi

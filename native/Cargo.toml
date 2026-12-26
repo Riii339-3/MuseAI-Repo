@@ -3,6 +3,7 @@ resolver = "2"
 members = [
     "crates/bmc-core",
     "crates/bmc-bee",
+    "crates/bmc-jni",
 ]
 
 [workspace.package]

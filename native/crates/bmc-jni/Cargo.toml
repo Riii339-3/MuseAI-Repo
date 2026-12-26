@@ -1,0 +1,15 @@
+[package]
+name = "bmc-jni"
+description = "JNI/C ABI のエクスポート。境界以外では unsafe を使わない。"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+name = "bmc_jni"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+bmc-core.workspace = true
