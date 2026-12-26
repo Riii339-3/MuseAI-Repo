@@ -127,3 +127,48 @@ jobs:
             exit 1
           fi
           echo "jar を確認しました: $found 種"
+
+  tree-2641:
+    name: tree-2641 26.4.1 (fabric)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: mc/tree-2641
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Java 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: |
+            25
+
+      - name: Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: ビルド
+        run: |
+          set -o pipefail
+          ./gradlew \
+            :common:26.4.1:build :fabric:26.4.1:build \
+            --stacktrace --no-daemon \
+            -Porg.gradle.java.installations.fromEnv=JAVA_HOME_25_X64 \
+            2>&1 | tee /tmp/build.log && exit 0
+          n=0
+          while IFS= read -r line; do
+            echo "::error title=gradle::${line:0:900}"
+            n=$((n+1))
+            [ "$n" -ge 10 ] && break
+          done < <(grep -nE "(^FAILURE|^> Task .*FAILED|error:|Could not (resolve|find|create|determine)|What went wrong|Caused by)" /tmp/build.log || true)
+          echo "::error title=tail::$(tail -c 900 /tmp/build.log | tr '\n' '~')"
+          exit 1
+
+      - name: 生成物の確認
+        run: |
+          set -e
+          p=fabric/versions/26.4.1/build/libs
+          ls -l "$p" || true
+          ls "$p"/*.jar >/dev/null 2>&1 || { echo "::error::jar がありません"; exit 1; }
+          echo "jar を確認しました"

@@ -1,0 +1,39 @@
+pluginManagement {
+    repositories {
+        maven { url "https://maven.fabricmc.net/" }
+        maven { url "https://maven.architectury.dev/" }
+        maven { url "https://files.minecraftforge.net/maven/" }
+        maven { url "https://maven.kikugie.dev/releases" }
+        gradlePluginPortal()
+    }
+
+    plugins {
+        id 'dev.architectury.loom' version '1.17-SNAPSHOT'
+        id 'dev.architectury.loom-no-remap' version '1.17-SNAPSHOT'
+        id 'architectury-plugin' version '3.5-SNAPSHOT'
+        id 'com.gradleup.shadow' version '9.6.1'
+    }
+}
+
+plugins {
+    id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
+    id 'dev.kikugie.stonecutter' version '0.9.8'
+}
+
+rootProject.name = 'basismc-2641'
+
+// 26.4.1 は Fabric のみを対象とする（D-07: NeoForge の 26.4.1 は beta しか存在せず、
+// 対応を宣言しない）。Stonecutter のブランチは全バージョンに同じローダーを作るため、
+// fabric 専用のツリーに分ける。
+stonecutter {
+    kotlinController = false
+    centralScript = 'build.gradle'
+
+    create(getRootProject()) {
+        versions '26.4.1'
+        vcsVersion = '26.4.1'
+
+        branch 'common'
+        branch 'fabric'
+    }
+}
