@@ -87,3 +87,16 @@ Phase 1（開発基盤）:
 5. JNI 往復、CI（build / unit / GameTest / smoke）、ネイティブの jar 同梱
 
 並行して **U-17（Basis の IK・物理の実装の特定）** を進めます。これは Phase 2 の開始条件です。
+
+---
+
+## ライセンス
+
+**MIT**（[`LICENSE`](LICENSE)）。
+
+jar のメタデータ（`fabric.mod.json` / `mods.toml` / `neoforge.mods.toml`）と
+Rust workspace（`native/Cargo.toml`）も同じライセンスを宣言している。
+
+> このライセンスは **BasisMC 自身のソースコード**に対するもので、ロードしたアバター
+> （BEE の中身）の権利には影響しない。BEE 内のライセンス・クレジット情報は
+> 作者の指定に従って表示する（`docs/phase0/03-security-licensing.md` §6）。

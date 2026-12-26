@@ -7,7 +7,7 @@
   "authors": [
     "BasisMC contributors"
   ],
-  "license": "All-Rights-Reserved",
+  "license": "MIT",
   "environment": "*",
   "entrypoints": {
     "main": [

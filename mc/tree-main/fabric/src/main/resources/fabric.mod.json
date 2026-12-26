@@ -7,11 +7,14 @@
   "authors": [
     "BasisMC contributors"
   ],
-  "license": "All-Rights-Reserved",
+  "license": "MIT",
   "environment": "*",
   "entrypoints": {
     "main": [
       "io.github.riiimc.basismc.fabric.BasisMCFabric"
+    ],
+    "fabric-gametest": [
+      "io.github.riiimc.basismc.fabric.gametest.BasisMCGameTest"
     ]
   },
   "depends": {

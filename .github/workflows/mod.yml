@@ -58,6 +58,54 @@ jobs:
           echo "::error title=tail::$(tail -c 900 /tmp/build.log | tr '\n' '~')"
           exit 1
 
+      # GameTest: 1.21.1 fabric で「サーバーが起動し、mod が初期化され、テストが通る」ことを確認する。
+      # 実行できなかった場合は失敗とする（未実行を成功とみなさない）。
+      - name: GameTest (1.21.1 fabric)
+        run: |
+          set -o pipefail
+          run_dir=fabric/versions/1.21.1/run-gametest
+          mkdir -p "$run_dir"
+          echo "eula=true" > "$run_dir/eula.txt"
+          [ -f "$run_dir/server.properties" ] || printf 'online-mode=false\n' > "$run_dir/server.properties"
+
+          set +e
+          timeout 600 ./gradlew :fabric:1.21.1:runGameTest --stacktrace --no-daemon \
+            -Porg.gradle.java.installations.fromEnv=JAVA_HOME_21_X64,JAVA_HOME_25_X64 \
+            > /tmp/gametest.log 2>&1
+          rc=$?
+          set -e
+          echo "GameTest の終了コード: $rc"
+
+          report=fabric/versions/1.21.1/build/gametest-report.xml
+          if [ -f "$report" ]; then
+            echo "::notice title=gametest report::$(grep -oE 'tests="[0-9]+" skipped="[0-9]+" failures="[0-9]+" errors="[0-9]+"' "$report" | head -1)"
+            if grep -qE '<failure|<error' "$report"; then
+              grep -oE '<testcase name="[^"]+"' "$report" | tr '\n' ' ' | head -c 800 | sed 's/^/::error title=gametest cases::/'
+              echo "::error title=gametest::失敗したテストがあります"
+              exit 1
+            fi
+          else
+            echo "::warning title=gametest::レポートファイルがありません（テストが実行されていない可能性）"
+          fi
+
+          if [ "$rc" -ne 0 ]; then
+            n=0
+            while IFS= read -r line; do
+              echo "::error title=gametest-log::${line:0:900}"
+              n=$((n+1))
+              [ "$n" -ge 8 ] && break
+            done < <(grep -nE "(FAILURE|error:|Exception|Caused by|Could not|required tests)" /tmp/gametest.log || true)
+            echo "::error title=gametest-tail::$(tail -c 900 /tmp/gametest.log | tr '\n' '~')"
+            exit 1
+          fi
+
+          # 初期化ログが出ていること（mod がロードされ実際に走った証拠）
+          if ! grep -q "BasisMC" /tmp/gametest.log; then
+            echo "::error title=gametest::BasisMC の初期化ログが出ていません"
+            exit 1
+          fi
+          echo "::notice title=gametest::$(grep -E 'GameTest|BasisMC' /tmp/gametest.log | tail -5 | tr '\n' '~' | cut -c1-700)"
+
       - name: 生成物の確認
         run: |
           set -e
