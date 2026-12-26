@@ -221,10 +221,21 @@ U-17 / P2-5 で、IK（`bmc-anim`）を Java から呼ぶ最初の経路を入�
   `chest_hint_weight`・`chest_index`・`clamp_hip_distance`・`hip_position_follow`・
   `hip_rotation_follow`・`head_follow`・`even_curve`・`neck_look` の 8。
 
+### 腕（セッション + 固定区画）
+
+`bmc_anim_arm_new(handle, is_left)` → 毎フレーム入力バッファを書いて `bmc_anim_arm_solve(handle)`。
+平滑化（スワイブル・ポール・ねじれ）の状態は Native 側が持ち、**左右で 1 本ずつ**作る。
+
+- 入力 63 要素: `ArmSolveInput` の 55（胸・肩・レスト肘・レスト手・目標・頭・ヒント・上/前/外・
+  4 つの回転・真偽 5・時間 4）＋ レストの上腕回転 4 ＋ レスト前腕回転 4。
+- 出力 25 要素: `ArmSolveResult` 16（valid・肘・手・ヒンジ・到達比・角度 5）＋
+  上腕回転 4 ＋ 前腕回転 4 ＋ 前腕ロール角 1。
+
 ### 既知の未達
 
 - **§7 の「JNI 呼び出し < 10 回/フレーム」を満たしていない。** いまは 1 要素ずつ
   転送するので 1 回の求解で 110 回呼ぶ。一括転送（`ByteBuffer` + `GetDirectBufferAddress`、
   または `GetFloatArrayElements`）を入れるまで**開発・試験用の経路**として扱う。
-- 繋いであるのは**脚 IK・揺れ・脊椎**。腕・フレーム計画・体格フィットは同じ形で追加する。
+- 繋いであるのは**脚 IK・揺れ・脊椎・腕**。フレーム計画（`plan.rs`）と体格フィット（`fit.rs`）は
+  同じ形で追加する。
 - クライアント（Minecraft）の毎フレーム駆動はまだ無い。骨格の対応付け（Phase 2.7）と同時に入れる。
