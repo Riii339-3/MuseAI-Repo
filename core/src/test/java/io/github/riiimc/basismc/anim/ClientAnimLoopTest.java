@@ -27,8 +27,8 @@ class ClientAnimLoopTest {
     void clampsLongPause() {
         ClientAnimLoop loop = new ClientAnimLoop();
         loop.tick(0L);
-        loop.tick(1_000_000_000L);
-        assertEquals(1.0, loop.lastDeltaSeconds(), 1e-6);
+        loop.tick(1_000_000L);
+        assertEquals(0.001, loop.lastDeltaSeconds(), 1e-9);
         loop.tick(60_000_000_000L);
         assertEquals(FrameClock.MAX_DELTA_SECONDS, loop.lastDeltaSeconds(), 1e-9);
     }

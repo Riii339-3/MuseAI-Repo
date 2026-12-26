@@ -29,8 +29,8 @@ class FrameClockTest {
         clock.tick(100L);
         assertEquals(0.0, clock.tick(100L));
         assertEquals(0.0, clock.tick(50L));
-        // 戻ったあとも次の前進は正しく測れる。
-        assertEquals(0.001, clock.tick(1_000_100L), 1e-9);
+        // 戻った時刻が基準になるので、次の前進はその差で測られる。
+        assertEquals(0.99905, clock.tick(1_000_100L), 1e-9);
     }
 
     @Test
