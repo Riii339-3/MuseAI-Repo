@@ -4,6 +4,7 @@ plugins {
 
 // core は Minecraft にもローダーにも依存しない（Java 17 で 1 回だけビルドする）。
 // docs/architecture/09-directory-layout.md を参照。
+group = 'io.github.riiimc'
 version = '0.1.0'
 
 java {

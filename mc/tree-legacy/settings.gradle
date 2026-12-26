@@ -22,6 +22,14 @@ plugins {
 
 rootProject.name = 'basismc-legacy'
 
+// core（Minecraft 非依存の Java ライブラリ）を合成ビルドで取り込む。
+// 公開リポジトリを用意せずに `io.github.riiimc:basismc-core` を依存として使える。
+includeBuild('../../core') {
+    dependencySubstitution {
+        substitute module('io.github.riiimc:basismc-core') using project(':')
+    }
+}
+
 // 1.20.1 は Java 17・難読化あり・Forge が ForgeGradle 世代で、
 // 26.x（難読化なし）と同じツリーに置くと条件分岐が過剰になるため別ツリーにする。
 // （docs/architecture/03-stonecutter.md / 09-directory-layout.md の方針）

@@ -11,4 +11,7 @@ dependencies {
     add(project.modImplementation, "net.fabricmc:fabric-loader:$rootProject.fabric_loader_version")
 
     add(project.modImplementation, "dev.architectury:architectury:$project.architectury_api_version")
+
+    // 移植したアルゴリズム（IK・揺れ・脊椎・腕・計画・体格フィット）は core にある。
+    api 'io.github.riiimc:basismc-core:0.1.0'
 }
