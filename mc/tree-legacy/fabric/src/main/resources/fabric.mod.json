@@ -9,6 +9,9 @@
   ],
   "license": "MIT",
   "environment": "*",
+  "mixins": [
+    "basismc.mixins.json"
+  ],
   "entrypoints": {
     "main": [
       "io.github.riiimc.basismc.fabric.BasisMCFabric"
