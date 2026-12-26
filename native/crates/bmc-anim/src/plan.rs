@@ -32,9 +32,10 @@ pub const FOOT_ROTATION_FROM_SIM: bool = true;
 pub const ARM_COUNT: usize = 2;
 
 /// 姿勢の要素ごとの供給元。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum LimbSource {
     /// 何も無い。
+    #[default]
     None,
     /// トラッカー。
     Tracker,
@@ -124,17 +125,6 @@ pub struct LegPlan {
     pub hint_roll: bool,
 }
 
-const fn default_source() -> LimbSource {
-    LimbSource::None
-}
-
-impl LegPlan {
-    fn with_source(mut self) -> Self {
-        self.target = default_source();
-        self
-    }
-}
-
 /// フレームの計画（上流 `BasisEeriePlan`）。
 #[derive(Debug, Clone, PartialEq)]
 pub struct Plan {
@@ -206,8 +196,8 @@ impl Default for Plan {
             bound_slots: 0,
             left_arm: ArmPlan::default(),
             right_arm: ArmPlan::default(),
-            left_leg: LegPlan::default().with_source(),
-            right_leg: LegPlan::default().with_source(),
+            left_leg: LegPlan::default(),
+            right_leg: LegPlan::default(),
             hips_tracked: false,
             chest_tracked: false,
             prone: false,
