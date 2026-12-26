@@ -48,7 +48,7 @@ Phase 6  統合・最適化
 | 1.5 | **BEE テストベクタの生成** | ✅ **完了**（`tests/vectors/` に 11 種、`verify_vectors.py` で 64 チェック通過）。<br>Rust 実装での再現が残 |
 | 1.6 | BEE 復号の Native 実装 | ✅ **完了**（2026-12-24）。`native/crates/bmc-bee` に Rust 実装。<br>`native` ワークフローで 14 テスト緑（ベクタ 11 種の適合試験を含む）。<br>⚠ ベクタは自作（E2）であり、実 BEE での一致は未確認 |
 | 1.7 | CI（pr-fast / pr-full） | 🚧 **実質完了**。名前は `pr-fast`/`pr-full` ではなく、`mod`（7 ノード）・`native`（4 ターゲット + jar ロード）・`core`（JUnit 9 件 + jdeps）・`BEE vectors` の 4 ワークフローで回している。<br>残り: PR 用の軽量ジョブ分離（今は push で全部走る） |
-| 1.8 | GameTest の骨組み | 🚧 **Fabric は完了**（1.21.1 で GameTest 2 件が CI で実行され成功）。<br>**NeoForge / Forge は未着手**（テスト用の起動タスクの調査から） |
+| 1.8 | GameTest の骨組み | ✅ **完了**（2026-12-26）。Fabric 1.21.1 / NeoForge 1.21.1 / Forge 1.20.1 の 3 ローダーで、同じ検証内容の GameTest 2 件が CI で実行され成功（各 `All 2 required tests passed :)`）。<br>**残り**: 26.1.2 / 26.4.1 と Forge の 26.x 系は未検証（API が変わるため 1.21.x のみ有効化） |
 | 1.9 | Client Smoke Test | Xvfb で起動〜終了まで通る |
 | 1.10 | ネイティブの jar 同梱 | ✅ **完了**（2026-12-26）。jar 内 `basismc/native/<os>-<arch>/` に同梱し、**jar から取り出して実際にロード**（ABI=1）。手動実行時は 4 種、通常 push では Linux 2 種を検証 |
 
@@ -87,6 +87,16 @@ Windows / macOS は「ビルドが通り jar に入る」ところまで。各 O
    （`uses this output of task ':bundleNative' without declaring an explicit or implicit dependency`）
    → ソース jar から `basismc/native/**` を除外し、`dependsOn 'bundleNative'` も明示。
    これが `core` ワークフロー単体が落ちていた原因（`native` は緑なので環境差に見えていた）。
+5. NeoForge はテンプレート名を**クラス名で前置**する（`basismc:basismcneoforgegametest.basismc:empty`
+   という不正な名前で `ResourceLocationException`）→ `@PrefixGameTestTemplate(false)` を追加。
+6. Forge 47.4.32 の `@GameTestHolder` に `namespace()` が**無い**（`cannot find symbol: method namespace()`）
+   → そのバージョンで使える指定（`value()`）に変更。上流の最新ブランチのコードだけを見ると誤る。
+7. Forge 47.4.32 はテンプレート名を**必ず前置**し、`:` を含めても止まらない
+   → 実測した名前（`basismcforgegametest.empty`）にファイル名を合わせた。
+8. Forge 1.20.1 のデータパックは `data/<ns>/**structures**/`（複数形）。
+   1.21 以降は `structure`（単数）。1.20.1 用を単数で置いていて構造物が見つからなかった。
+9. Forge 1.20.1 は `pack.mcmeta` が無いと mod のデータパックが読まれない
+   （`Missing metadata in pack mod:basismc`）。1.21 以降は無くても動くため差が出る。
 
 ### CI 全緑の確認（2026-12-26, `15f527a`）
 
@@ -96,6 +106,35 @@ Windows / macOS は「ビルドが通り jar に入る」ところまで。各 O
 | `native` | ✅ success（5 ジョブ） | 4 ターゲットのビルド + `jar 同梱とロード試験`（Linux x86_64 で実ロード） |
 | `mod` | ✅ success（直近の実行） | 7 ノードのビルド（`mc/tree-*` は `core` を参照しないため今回の修正の影響なし） |
 | `BEE vectors` | ✅ success | 合成ベクタ 11 件 |
+
+### 1.8 の証跡（GameTest：3 ローダー）
+
+| ローダー | ノード | 実行タスク | 結果 |
+|---|---|---|---|
+| Fabric | 1.21.1 | `:fabric:1.21.1:runGameTest` | 2 件成功（Fabric API のレポート XML で件数まで確認） |
+| NeoForge | 1.21.1 | `:neoforge:1.21.1:runGameTestServer` | `All 2 required tests passed :)` |
+| Forge | 1.20.1 | `:forge:1.20.1:runGameTestServer` | `All 2 required tests passed :)` |
+
+検証内容は 3 ローダーで同一（`BasisMCMod.isInitialized()` と `MOD_ID` / `MINECRAFT_VERSION`）。
+`mod` ワークフローは `All N required tests passed` の N が 2 未満なら失敗にする
+（「実行されていない」を成功とみなさない）。
+
+**仕組み**: Architectury Loom には (Neo)Forge 用の `gameTestServer` run が無い
+（`:neoforge:1.21.1:tasks --all` で `runClient` / `runServer` / `runClientRenderDoc` のみと確認）。
+そこで通常の server run に `neoforge.gameTestServer` / `forge.gameTestServer` を渡す。
+これは `net.minecraft.server.Main` のローダーパッチが読むフラグで、GameTestServer として起動し
+終了コードで結果を返す（上流のパッチを実際に確認した）。
+
+**テンプレート**: 構造物は自前で同梱する（Fabric の `EMPTY_STRUCTURE` に相当するものが
+(Neo)Forge に無い）。`tools/nbt/gen_empty_structure.py` が 1x1x1 の空 NBT を作る（検算付き）。
+
+| ローダー | テンプレート名 | ファイル |
+|---|---|---|
+| NeoForge | `basismc:empty` | `data/basismc/structure/empty.nbt`（`@PrefixGameTestTemplate(false)` で前置を切る） |
+| Forge 1.20.1 | `basismc:basismcforgegametest.empty` | `data/basismc/structures/basismcforgegametest.empty.nbt`（クラス名前置を止められない） |
+
+**限界**: 26.x 系は GameTest の API が変わるため未対応。NeoForge / Forge の 26.x は
+ローダー側の対応が済んでから追加する。
 
 ### 1.3 の証跡
 
@@ -127,7 +166,7 @@ Windows / macOS は「ビルドが通り jar に入る」ところまで。各 O
 **限界**: 確認したのは「ABI バージョンの往復」だけ。実データを跨ぐ呼び出し（BEE の復号を
 Java から叩く等）はまだ無い。JNI の往復コストやスレッド安全性の検証もこれから。
 
-### 1.8 の証跡（Fabric 1.21.1）
+### 1.8 の証跡（Fabric 側の詳細）
 
 - CI は `:fabric:1.21.1:runGameTest` を実行し、`-Dfabric-api.gametest` でテストを走らせる。
 - 成功条件: レポート `build/gametest-report.xml` が存在し、**tests が 1 件以上**、`<failure>`/`<error>` が無い、
@@ -149,8 +188,8 @@ Java から叩く等）はまだ無い。JNI の往復コストやスレッド�
   - `tree-legacy`: 1.20.1 の × fabric + forge（Gradle 実行は Java 21、コンパイルは 17）
   - `tree-2641`: 26.4.1 の fabric のみ
 - 各ジョブは **jar の生成物が揃っていること**を確認してから成功とする（ビルドだけでは通さない）。
-- **限界**: 現時点で確認できているのは「コンパイルと jar 生成」のみ。**起動試験（GameTest /
-  Client Smoke）は未実装**なので、「実際に Minecraft 上で動く」ことはまだ確認していない。
+- **限界**: 起動試験は 1.8 の GameTest（3 ローダー）まで。**Client Smoke（1.9）は未実装**なので、
+  「クライアントが起動する」ことはまだ確認していない。26.x 系の GameTest も未対応。
 
 **出口条件**: 上記 1.1〜1.10 が CI 上で緑。**VR・描画・ネットワークは未実装でよい。**
 
