@@ -307,9 +307,15 @@ U-17 / P2-5 で、IK（`bmc-anim`）を Java から呼ぶ最初の経路を入�
   これを忘れるとコンパイルは通るが起動時に `NoClassDefFoundError` で落ちる（実際に踏んだ）。
   本番 jar へは `shadowBundle` で同梱する。
 
-**配線済み**: Forge 1.20.1 のクライアント tick（`BasisMCForgeClient` → `ClientAnimLoop`）。
-クライアント起動試験で「起動・毎フレーム継続・例外なし」を確認済み。
-他のノード（1.20.1 Fabric・1.21.1・26.x）は同じ 4 点を写せばよい。
+**配線済み（クライアント起動試験で確認）**
+
+| ノード | 入口 | フック |
+| --- | --- | --- |
+| 1.20.1 Forge | `BasisMCForgeClient` | `TickEvent.ClientTickEvent`（`END`・FORGE バス） |
+| 1.21.1 Fabric | `BasisMCFabricClient` | `ClientTickEvents.END_CLIENT_TICK`（`fabric.mod.json` の `entrypoints.client`） |
+
+残りは 26.1/26.4 Fabric と 1.21.1 NeoForge（横並びの機能差なし・D-08）。
+`ClientAnimLoop` は 1 ノード 1 インスタンス。
 
 - 配線先: Fabric は `ClientModInitializer` + `ClientTickEvents.END_CLIENT_TICK`、
   NeoForge/Forge はクライアント tick イベント（イベント名と登録先はバージョンで違うので実装時に実物で確認する）。
