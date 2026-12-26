@@ -717,7 +717,7 @@ mod tests {
     }
 
     #[test]
-    fn 偏差が 0 なら何もしない() {
+    fn 偏差が_0_なら何もしない() {
         let result = body_fit_solve(&measurements(), 0.0);
         assert_eq!(result, BodyFitResult::IDENTITY);
         assert!(result.is_identity());
@@ -791,7 +791,7 @@ mod tests {
     }
 
     #[test]
-    fn 証拠は 24 サンプルから信頼できる() {
+    fn 証拠は_24_サンプルから信頼できる() {
         let mut track = EvidenceTrack::default();
         for _ in 0..23 {
             fold_one(&mut track, 1.7, 1.0 / 90.0, MAX_EYE_SETTLE_SPEED, 1.0, 2.5);

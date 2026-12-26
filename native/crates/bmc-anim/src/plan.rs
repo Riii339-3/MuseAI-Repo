@@ -764,7 +764,7 @@ mod tests {
     }
 
     #[test]
-    fn 足 ik は静止で立ち上がり移動で落ちる() {
+    fn 足_ik_は静止で立ち上がり移動で落ちる() {
         let mut state = FootIkState::default();
         let mut f = facts();
         f.delta_time = 0.1;
@@ -789,7 +789,7 @@ mod tests {
     }
 
     #[test]
-    fn 追跡中の足は足 ik を使わない() {
+    fn 追跡中の足は足_ik_を使わない() {
         let mut state = FootIkState::default();
         let mut f = facts();
         f.left_leg_tracked = true;
