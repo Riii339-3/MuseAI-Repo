@@ -279,6 +279,105 @@ jobs:
           fi
           echo "jar を確認しました: $found 種"
 
+  # 1.9: クライアント起動試験。GUI の無いランナーで Xvfb + ソフトウェア OpenGL を使い、
+  # 「Minecraft のクライアントが実際に立ち上がって描画準備まで進む」ことを確認する。
+  # 画面が出たまま終わらないので、目印のログが出たらプロセスを止め、
+  # クラッシュレポートが出ていないことを以て成功とする。
+  client-smoke:
+    name: Client Smoke (1.21.1 fabric, Xvfb)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: mc/tree-main
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Java 21 + 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: |
+            21
+            25
+
+      - name: Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Xvfb とソフトウェア OpenGL
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            xvfb libgl1 libglx-mesa0 libgl1-mesa-dri libxi6 libxcursor1 libxrandr2
+
+      - name: クライアント起動試験
+        run: |
+          run_dir=fabric/versions/1.21.1/run-client
+          mkdir -p "$run_dir"
+          # 起動直後の設定（ナレーターと音を切って、余計な依存を避ける）
+          [ -f "$run_dir/options.txt" ] || printf 'narrator:0\nsoundCategory_master:0.0\n' > "$run_dir/options.txt"
+          rm -rf "$run_dir/crash-reports" "$run_dir/logs"
+
+          export LIBGL_ALWAYS_SOFTWARE=1
+          export MESA_GL_VERSION_OVERRIDE=3.3
+
+          # setsid でプロセスグループを作り、後でまとめて止められるようにする。
+          setsid xvfb-run -a -s "-screen 0 1280x720x24" \
+            timeout 600 ./gradlew :fabric:1.21.1:runClient --no-daemon --stacktrace \
+              -Porg.gradle.java.installations.fromEnv=JAVA_HOME_21_X64,JAVA_HOME_25_X64 \
+            > /tmp/client.log 2>&1 &
+          pid=$!
+
+          ready=0
+          for i in $(seq 1 110); do
+            if grep -qE "Sound engine started|Created: [0-9]+x[0-9]+x?[0-9]* minecraft:textures/atlas/blocks.png" /tmp/client.log; then
+              ready=1
+              echo "起動を確認しました（${i} 回目の確認、約 $((i * 5)) 秒）"
+              break
+            fi
+            if ! kill -0 "$pid" 2>/dev/null; then
+              echo "クライアントのプロセスが終了しました（起動前に落ちた可能性）"
+              break
+            fi
+            sleep 5
+          done
+
+          # 後片付け（プロセスグループごと止める）
+          kill -TERM -- "-$pid" 2>/dev/null || true
+          sleep 5
+          kill -KILL -- "-$pid" 2>/dev/null || true
+          pkill -f devlaunchinjector 2>/dev/null || true
+          wait "$pid" 2>/dev/null || true
+
+          echo "::notice title=client-ready::${ready}"
+          echo "::notice title=client-marker::$(grep -m3 -E 'Sound engine started|atlas/blocks.png|Backend library' /tmp/client.log | tr '\n' '~' | cut -c1-600)"
+
+          if [ "$ready" -ne 1 ]; then
+            echo "::error title=client-smoke::クライアントが起動の目印まで到達しませんでした"
+            n=0
+            while IFS= read -r line; do
+              echo "::error title=client-log::$(echo "$line" | cut -c1-600)"
+              n=$((n+1))
+              [ "$n" -ge 10 ] && break
+            done < <(grep -nE "(Exception|Error|error:|FAILED|Could not|GLFW|OpenGL|Caused by)" /tmp/client.log | head -10 || true)
+            echo "::error title=client-tail::$(tail -c 900 /tmp/client.log | tr '\n' '~')"
+            exit 1
+          fi
+
+          # クラッシュレポートが出ていたら失敗（目印の後に落ちた場合も拾う）
+          if compgen -G "$run_dir/crash-reports/*.txt" > /dev/null; then
+            echo "::error title=client-smoke::クラッシュレポートが出ています"
+            head -c 700 "$run_dir"/crash-reports/*.txt | tr '\n' '~' | sed 's/^/::error title=crash::/'
+            exit 1
+          fi
+
+          # mod が実際にロードされたことも確認する（描画だけ進んで mod が無い、を防ぐ）
+          if ! grep -q "BasisMC を初期化しました（loader=fabric" /tmp/client.log; then
+            echo "::error title=client-smoke::BasisMC がクライアントで初期化されていません"
+            exit 1
+          fi
+          echo "::notice title=client-smoke::クライアント起動 OK（目印到達・クラッシュ無し・mod ロード確認）"
+
   tree-2641:
     name: tree-2641 26.4.1 (fabric)
     runs-on: ubuntu-latest
