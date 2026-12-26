@@ -36,7 +36,12 @@ dependencies {
     add(project.modImplementation, "dev.architectury:architectury-neoforge:$project.architectury_api_version")
 
     common(commonNamed(commonNode)) { transitive false }
+    // common は transitive false で取るので、core は明示する。
+    implementation 'io.github.riiimc:basismc-core:0.1.0'
+    // 開発実行（runClient）の classpath にも載せる。
+    developmentNeoForge 'io.github.riiimc:basismc-core:0.1.0'
     shadowBundle project(path: commonNode, configuration: 'transformProductionNeoForge')
+    shadowBundle 'io.github.riiimc:basismc-core:0.1.0'
 }
 
 processResources {
