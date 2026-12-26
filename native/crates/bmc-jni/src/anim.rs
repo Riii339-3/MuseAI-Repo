@@ -1163,7 +1163,7 @@ mod jiggle_tests {
         let handle = session_new();
         assert_eq!(jiggle_step(handle), ERR_STATE);
         assert_eq!(jiggle_bind(handle), ERR_STATE);
-        assert_eq!(session_buffer(handle, BUFFER_POINTS).map(|(_, len)| len), Some(0));
+        assert!(session_buffer(handle, BUFFER_POINTS).is_none());
         session_free(handle);
     }
 
@@ -1615,9 +1615,11 @@ mod spine_tests {
         assert_eq!(spine_bind(handle), OK);
         write_targets(handle, 4, 0.0);
         {
+            // 現在姿勢の区画（レストの後ろ）に非有限値を入れる。
+            let offset = 4 * 7;
             let (ptr, len) = session_buffer(handle, BUFFER_SPINE_IN).expect("spine in");
             let block = unsafe { std::slice::from_raw_parts_mut(ptr, len) };
-            block[1] = f32::NAN;
+            block[offset + 1] = f32::NAN;
         }
         assert_eq!(spine_solve(handle), ERR_INPUT);
         session_free(handle);
