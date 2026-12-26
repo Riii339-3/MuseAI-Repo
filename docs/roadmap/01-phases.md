@@ -115,6 +115,9 @@ Windows / macOS は「ビルドが通り jar に入る」ところまで。各 O
 | NeoForge | 1.21.1 | `:neoforge:1.21.1:runGameTestServer` | `All 2 required tests passed :)` |
 | Forge | 1.20.1 | `:forge:1.20.1:runGameTestServer` | `All 2 required tests passed :)` |
 
+実測（`mod` ワークフロー run `51914031087`、2026-12-26）: tree-main は Fabric `tests=2` と
+NeoForge `passed=2`、tree-legacy は Forge `passed=2`。いずれも `2 GAME TESTS COMPLETE`。
+
 検証内容は 3 ローダーで同一（`BasisMCMod.isInitialized()` と `MOD_ID` / `MINECRAFT_VERSION`）。
 `mod` ワークフローは `All N required tests passed` の N が 2 未満なら失敗にする
 （「実行されていない」を成功とみなさない）。
