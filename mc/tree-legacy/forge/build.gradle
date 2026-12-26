@@ -36,6 +36,8 @@ dependencies {
     common(commonNamed(commonNode)) { transitive false }
     // common は transitive false で取るので、core はここでも明示する（実行時は shadow で同梱）。
     implementation 'io.github.riiimc:basismc-core:0.1.0'
+    // 開発実行（runClient）の classpath にも載せる。
+    developmentForge 'io.github.riiimc:basismc-core:0.1.0'
     shadowBundle project(path: commonNode, configuration: 'transformProductionForge')
     shadowBundle 'io.github.riiimc:basismc-core:0.1.0'
 }
