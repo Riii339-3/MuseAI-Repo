@@ -198,9 +198,9 @@ jobs:
 
           expected=2
           tests=$(grep -o '<testcase' "$report" | wc -l | tr -d ' ')
-          echo "::notice title=gametest 26.1.2::tests=${{tests}}（期待 ${{expected}}）, rc=${{rc}}"
+          echo "::notice title=gametest 26.1.2::tests=$tests（期待 $expected）, rc=$rc"
           if [ "$tests" -lt "$expected" ]; then
-            echo "::error title=gametest::テスト数が足りません（${{tests}}/${{expected}}）"
+            echo "::error title=gametest::テスト数が足りません（$tests/$expected）"
             exit 1
           fi
           if grep -qE '<failure|<error' "$report"; then
@@ -529,9 +529,9 @@ jobs:
 
           expected=2
           tests=$(grep -o '<testcase' "$report" | wc -l | tr -d ' ')
-          echo "::notice title=gametest 26.4.1::tests=${{tests}}（期待 ${{expected}}）, rc=${{rc}}"
+          echo "::notice title=gametest 26.4.1::tests=$tests（期待 $expected）, rc=$rc"
           if [ "$tests" -lt "$expected" ]; then
-            echo "::error title=gametest::テスト数が足りません（${{tests}}/${{expected}}）"
+            echo "::error title=gametest::テスト数が足りません（$tests/$expected）"
             exit 1
           fi
           if grep -qE '<failure|<error' "$report"; then
