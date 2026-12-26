@@ -296,8 +296,10 @@ jobs:
             exit 1
           fi
           echo "対象: $jar"
+          echo "::notice title=bundle-dir::$(find core/build/native-bundle -type f 2>/dev/null | head -5 | tr '\n' ' ')"
           # unzip の有無に依存しないよう python3 で一覧する
           python3 ../.github/scripts/jar_entries.py "$jar" > /tmp/entries.txt || true
+          echo "::notice title=jar-all::$(python3 ../.github/scripts/jar_entries.py "$jar" '' | head -12 | tr '\n' ' ' | cut -c1-700)"
           echo "::notice title=bundled::$(tr '\n' ' ' < /tmp/entries.txt | cut -c1-700)"
           count=$(grep -cE '(libbmc_jni\.so|bmc_jni\.dll|libbmc_jni\.dylib)$' /tmp/entries.txt || true)
           expected="${EXPECTED_NATIVE:-2}"
