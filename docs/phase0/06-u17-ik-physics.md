@@ -185,7 +185,7 @@ Minecraft 側でも同じ構造（インデックス参照の骨格配列）で�
 | `Plan/BasisEeriePlanner.cs` / `Fitting/BasisBodyFitCores.cs` | `bmc-anim/src/plan.rs` / `fit.rs` | そのまま移植（解く順序と体格合わせ） |
 | `BasisIKShim`（Cilbox アダプタ） | — | **移植しない**（API の意味だけ仕様として引き継ぐ） |
 | `Diagnostics/*`（ギズモ） | — | 移植しない（Minecraft 側の可視化は別途） |
-| `JiggleJobSimulate` | `bmc-anim/src/jiggle/`（`integrate` / `constraints` / `collide` / `grid`） | 数式（Verlet・減衰・弾性・カプセル）を保つ。`substeps` も同じ意味で持つ |
+| `JiggleJobSimulate` | `bmc-anim/src/jiggle/`（`integrate` / `constraints` / `collide` / `grid`） | 数式（Verlet・減衰・弾性・カプセル）を保つ。`substeps` も同じ意味で持つ（**積分は未着手**） |
 | `JigglePointParameters` / `JiggleCollider` | `bmc-anim/src/jiggle/params.rs` / `collider.rs` | フィールドと単位を保つ |
 | `Unity.Mathematics`（`float3` / `quaternion` / `math.lerp` 等） | `glam`（`Vec3` / `Quat`） | 置換。**演算順序を変えない**（一致検証のため） |
 | Unity Jobs / Burst（`IJobParallelFor`、`TransformAccessArray`） | 単一スレッド実装 → 必要なら `rayon` | まずは決定的な単一スレッド。性能要件を満たさない場合のみ並列化 |
@@ -222,14 +222,18 @@ Unity を実行できないため、**上流の出力を直接は取れない**�
 | P2-3 | 脊椎ソルバ（`RalivIKSpine` 相当） | ✅ **完了**（`spine.rs`、11 テスト） | 定数 10 個を上流と同じ値で持ち、テストで収束する |
 | P2-2a | 脚の 2 ボーン IK（`BasisLegSolveCore`） | ✅ **完了**（`leg.rs`、10 テスト） | 膝の内角上限・下限、ヒントの反映、後方曲げの丸め、ねじれ上限 |
 | P2-2b | 肩（`BasisShoulderSolveCore`） | ✅ **完了**（`shoulder.rs`、8 テスト） | 上げ・前出し・引き・すくみが上流の式どおり |
-| P2-2c | 腕の本体（`BasisArmSolveCore.Solve` / `Pose`） | **未着手**（次） | 状態（スワイブルの平滑化・テレポート判定）を含めて移植する |
+| P2-2c | 腕の本体（`BasisArmSolveCore.Solve` / `Pose`） | ✅ **完了**（`arm.rs`、10 テスト） | 状態（スワイブルの平滑化・テレポート判定・ねじれの連続性）を含めて移植 |
+| P2-4a | 揺れ物理のパラメータ・コライダ | ✅ **完了**（`jiggle/params.rs` 10 テスト / `jiggle/collider.rs` 6 テスト） | 曲線つき係数・検証・球/カプセル/平面のワールド変換 |
+| P2-4b | 揺れ物理の積分（`JiggleJobSimulate`） | **未着手**（次） | Verlet・拘束・カプセル衝突・空間グリッド・substeps・風 |
 | P2-3b | プランナ・体格フィット（`BasisEeriePlanner` / `BasisBodyFitCores`） | 未着手 | 順序と寸法合わせが上流と同じ入力で同じ結果 |
-| P2-4 | Jiggle 物理（Verlet + カプセル + グリッド + substeps + 風） | 未着手 | 静止・落下・カプセル衝突のテストが通る |
+| P2-4 | Jiggle 物理（Verlet + カプセル + グリッド + substeps + 風） | **入力側のみ完了**（P2-4a）。積分は未着手 | 静止・落下・カプセル衝突のテストが通る |
 | P2-5 | Java アダプタ + JNI バッファ | 未着手 | クライアント起動中に IK/物理を毎フレーム回して落ちない（CI のクライアント起動試験で確認） |
 
-移植済みのコードは `native/crates/bmc-anim/`（`pose.rs` / `spine.rs` / `leg.rs` / `shoulder.rs` / `math.rs`）。
-`cargo test --workspace` で検証し、`native.yml` は**テスト 0 件と `bmc-anim` のテスト未実行を失敗**にする。
-2026-12-26 時点で **50 テスト**（pose 12 / spine 11 / leg 10 / shoulder 8 / math 9）が CI で green。
+移植済みのコードは `native/crates/bmc-anim/`（`pose.rs` / `spine.rs` / `leg.rs` / `shoulder.rs` / `arm.rs` /
+`math.rs` / `jiggle/{params,collider}.rs`）。`cargo test --workspace` で検証し、`native.yml` は
+**テスト 0 件と `bmc-anim` のテスト未実行を失敗**にする。
+2026-12-26 時点で **76 テスト**（pose 12 / spine 11 / leg 10 / arm 10 / params 10 / math 9 / shoulder 8 /
+collider 6）が CI で green。
 
 P2-1〜P2-4 は Minecraft に依存しないので、`core`/`native` の CI だけで検証できる（既存の構成の利点）。
 
