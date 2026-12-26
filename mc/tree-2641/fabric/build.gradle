@@ -56,3 +56,16 @@ shadowJar {
     configurations = [project.configurations.shadowBundle]
     mergeServiceFiles()
 }
+
+// GameTest（1.8）。1.21.x と同じく `./gradlew :fabric:26.4.1:runGameTest` で走らせる。
+loom {
+    runs {
+        gameTest {
+            server()
+            name = "Game Test"
+            runDir "run-gametest"
+            vmArg "-Dfabric-api.gametest"
+            vmArg "-Dfabric-api.gametest.report-file=${project.layout.buildDirectory.get().asFile}/gametest-report.xml"
+        }
+    }
+}
