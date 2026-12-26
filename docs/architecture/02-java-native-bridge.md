@@ -286,7 +286,20 @@ U-17 / P2-5 で、IK（`bmc-anim`）を Java から呼ぶ最初の経路を入�
 - レストは `bindRest(rest)` で 1 回。腕のレストは毎フレームの入力から取る。
 - 揺れ・計画・体格フィットは骨格と対応しないので、呼び出し側が直接扱う。
 
+### クライアント tick の駆動（`FrameClock` / `ClientAnimLoop`）
+
+- `FrameClock`: `System.nanoTime()` の差を秒へ。**上限 `0.25` 秒**（ポーズ明け・ロードで刻みが爆発しない）、
+  初回とリセット直後は `0`、戻った時刻は基準を取り直す。
+- `ClientAnimLoop`: クライアント tick から `tick(nowNanos)` を呼ぶだけ。初回に一度だけネイティブを読み、
+  以後は `SkeletonDriver` を回す。**例外は投げず 1 度だけ停止**（状態 `NEW/RUNNING/NATIVE_UNAVAILABLE/FAILED`）。
+  ネイティブが無いクライアントでは `NATIVE_UNAVAILABLE` で静かに止まる（クライアントは落とさない）。
+
 ### クライアントへの配線（設計のみ・未実装）
+
+**前提が 1 つ足りない（2026-12-26 に CI で判明）**: Minecraft のノード（`mc/tree-*`）は
+`core` に依存していない（`io.github.riiimc.basismc.anim` がクラスパスに無い）。
+配線の前に `core` をノードから見えるようにする（合成ビルド `includeBuild` か、`core` を
+Maven ローカル/リポジトリへ公開して `implementation` する）必要がある。
 
 - 配線先: Fabric は `ClientModInitializer` + `ClientTickEvents.END_CLIENT_TICK`、
   NeoForge/Forge はクライアント tick イベント（イベント名と登録先はバージョンで違うので実装時に実物で確認する）。
