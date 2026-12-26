@@ -72,7 +72,7 @@ public final class SkeletonDriver {
      */
     public int bindRest(AnimSkeleton rest) {
         AnimBridge.SpineRig spine = runtime.spine();
-        if (spine == null) {
+        if (spine == null || spineChain.length == 0) {
             return AnimBridge.OK;
         }
         if (spineChain.length != spineBones()) {
