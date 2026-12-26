@@ -93,7 +93,14 @@ jobs:
             n=$((n+1))
             [ "$n" -ge 10 ] && break
           done < <(grep -nE "(^FAILURE|error:|Could not (resolve|find|create|determine)|What went wrong|Caused by|FAILED)" /tmp/core.log || true)
-          echo "::error title=tail::$(tail -c 900 /tmp/core.log | tr '\n' '~')"
+          # Gradle の失敗理由（What went wrong 以降）を出す
+          n=0
+          while IFS= read -r line; do
+            echo "::error title=why::${line:0:900}"
+            n=$((n+1))
+            [ "$n" -ge 8 ] && break
+          done < <(sed -n '/What went wrong/,+10p' /tmp/core.log || true)
+          echo "::error title=tail::$(tail -c 700 /tmp/core.log | tr '\n' '~')"
           # 失敗したテスト名とメッセージ（あれば）
           python3 ../.github/scripts/failing_tests.py core/build/test-results/test/TEST-*.xml || true
           exit 1
