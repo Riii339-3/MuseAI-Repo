@@ -293,7 +293,21 @@ U-17 / P2-5 で、IK（`bmc-anim`）を Java から呼ぶ最初の経路を入�
 - 毎フレーム: `AnimSkeleton` をモデルの部位から埋めて `SkeletonDriver.step(dt, input, output)` を呼び、
   出力を部位へ戻す（往復の面倒は `SkeletonDriver` が見る）。
 
-**未解決（Phase 2.7 の判断待ち）**: バニラの `PlayerModel` は 6 部位（`head` / `body` / 左右の腕・脚）しか持たず、
+**方針（2026-12-26 決定: A = 部位を分割する）**
+
+分割の計算は `core/.../anim/PartSplit.java` に置いた（MC 非依存・単体テストあり）。
+
+- `splitVertical(ピボット, 立方体オフセット, サイズ, テクスチャ原点, 上側の割合)` → `[上, 下]`
+- 上: ピボット・立方体はそのまま、高さだけ `sizeY * fraction`
+- 下: ピボットを関節（`pivotY + sizeY * fraction`）へ移し、立方体は新しいピボットからの相対、
+  高さ `sizeY * (1 - fraction)`
+- テクスチャ: U/V 原点は親のまま。**下半分の側面だけ V を上側の高さだけずらす**（`sideVShift`）ので
+  テクスチャが連続する。側面の V 原点は `sideUvV(part, sizeZ)`。
+
+残る作業（各バージョンのクライアント層）: `PlayerModel` を組み替える（`body` → 骨盤+胸、
+腕 → 上腕+前腕、脚 → 腿+すね）、作った部位を `BoneSlot` に割り当て、tick で `SkeletonDriver` を回す。
+
+**以前の整理（判断の記録）**: バニラの `PlayerModel` は 6 部位（`head` / `body` / 左右の腕・脚）しか持たず、
 `BoneSlot` の前腕・手・すね・足に相当する部位が無い。そのため 2 ボーン IK（腕・脚）は
 `has_leg_frame` / 腕の `has` が立たず**そのままでは動かない**。選択肢は:
 

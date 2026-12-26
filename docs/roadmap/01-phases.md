@@ -297,8 +297,9 @@ Java から叩く等）はまだ無い。JNI の往復コストやスレッド�
 毎フレーム駆動の骨格は `core/.../anim/AnimRuntime.java` に入れた（90 Hz 固定刻み・最大 4 ステップ、
 計画 → 左右の腕 → 脊椎 → 揺れの順）。骨格の受け皿（`BoneSlot` / `AnimSkeleton` / `SkeletonBinding`）も入れた。
 残りは**一括転送**（呼び出し回数）と**クライアント tick への配線**。
-配線には判断が要る: バニラの `PlayerModel` は 6 部位しか持たず前腕・すね・足が無いので、
-2 ボーン IK を動かすには**部位の分割**（Phase 2.7 の本題）が必要
+配線には判断が要り、**部位を分割する方針（A）で決定**（2026-12-26）。バニラの `PlayerModel` は
+6 部位しか持たず前腕・すね・足が無いので、`PlayerModel` を組み替える（Phase 2.7 の本題）。
+分割の計算は `core/.../anim/PartSplit.java` に置いた（MC 非依存）
 （[`architecture/02-java-native-bridge.md`](../architecture/02-java-native-bridge.md) §10）。
 **毎フレームの一括転送・脊椎/腕/揺れのアダプタ・クライアントの駆動は未接続**
 （[`architecture/02-java-native-bridge.md`](../architecture/02-java-native-bridge.md) §10）。
