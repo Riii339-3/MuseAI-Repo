@@ -551,4 +551,172 @@ public final class AnimBridge {
             }
         }
     }
+
+    /**
+     * 脊椎 1 本分のセッション（{@code bmc_anim::spine::SpineState}）。
+     *
+     * <p>入力バッファは {@code [レスト 7N][現在 7N][目標 32]}、出力は {@code [位置 3N][回転 4N]}。
+     * レストは {@link #bind()} の前に 1 回書き、以後は現在姿勢と目標を毎フレーム書いて
+     * {@link #solve()} を呼ぶ。
+     */
+    public static final class SpineRig implements AutoCloseable {
+
+        /** 1 ボーンあたりの入力要素数（位置 3 + 回転 4）。 */
+        static final int BONE_FLOATS = 7;
+        /** 目標ブロックの要素数。 */
+        static final int TARGET_FLOATS = 32;
+
+        private static final int BUFFER_IN = 10;
+        private static final int BUFFER_OUT = 11;
+
+        private final long handle;
+        private final int bones;
+        private final long inputPointer;
+        private final long outputPointer;
+        private final int inputLength;
+        private boolean closed;
+
+        public SpineRig(int bones) {
+            if (bones < 2) {
+                throw new IllegalArgumentException("ボーンは 2 本以上必要です。");
+            }
+            long created = NativeBridge.bmcAnimSessionNew();
+            if (created == 0L) {
+                throw new IllegalStateException("セッションを作れませんでした。");
+            }
+            this.handle = created;
+            this.bones = bones;
+            int code = NativeBridge.bmcAnimSpineReserve(handle, bones);
+            if (code != OK) {
+                NativeBridge.bmcAnimSessionFree(handle);
+                throw new IllegalStateException(statusMessage(code));
+            }
+            this.inputLength = NativeBridge.bmcAnimSessionBufferLength(handle, BUFFER_IN);
+            this.inputPointer = NativeBridge.bmcAnimSessionBuffer(handle, BUFFER_IN);
+            this.outputPointer = NativeBridge.bmcAnimSessionBuffer(handle, BUFFER_OUT);
+            if (inputPointer == 0L || outputPointer == 0L
+                    || inputLength != bones * BONE_FLOATS * 2 + TARGET_FLOATS) {
+                NativeBridge.bmcAnimSessionFree(handle);
+                throw new IllegalStateException("バッファの長さが想定と違います。");
+            }
+        }
+
+        private void put(int index, float value) {
+            NativeBridge.bmcAnimBufferSet(inputPointer, inputLength, index, value);
+        }
+
+        private void putBone(int base, float x, float y, float z, float qx, float qy, float qz, float qw) {
+            put(base, x);
+            put(base + 1, y);
+            put(base + 2, z);
+            put(base + 3, qx);
+            put(base + 4, qy);
+            put(base + 5, qz);
+            put(base + 6, qw);
+        }
+
+        /** レスト姿勢を書く（{@link #bind()} の前に全ボーン分）。 */
+        public void setRest(int index, float x, float y, float z, float qx, float qy, float qz, float qw) {
+            checkIndex(index, bones, "ボーン");
+            putBone(index * BONE_FLOATS, x, y, z, qx, qy, qz, qw);
+        }
+
+        /** 現在の姿勢を書く（毎フレーム）。 */
+        public void setPose(int index, float x, float y, float z, float qx, float qy, float qz, float qw) {
+            checkIndex(index, bones, "ボーン");
+            putBone(bones * BONE_FLOATS + index * BONE_FLOATS, x, y, z, qx, qy, qz, qw);
+        }
+
+        /** 目標を書く（毎フレーム）。位置と回転（4 要素）は {@code float[3]} / {@code float[4]}。 */
+        public void setTargets(float[] hipPosition, float[] hipRotation, float[] chestPosition,
+                float[] chestRotation, float[] headPosition, float[] headRotation,
+                float[] chestForward, float chestHintWeight, int chestIndex,
+                boolean clampHipDistance, float hipPositionFollow, float hipRotationFollow,
+                float headFollow, boolean evenCurve, float neckLook) {
+            int base = bones * BONE_FLOATS * 2;
+            putVec3(base, hipPosition);
+            putQuat(base + 3, hipRotation);
+            putVec3(base + 7, chestPosition);
+            putQuat(base + 10, chestRotation);
+            putVec3(base + 14, headPosition);
+            putQuat(base + 17, headRotation);
+            putVec3(base + 21, chestForward);
+            put(base + 24, chestHintWeight);
+            put(base + 25, chestIndex);
+            put(base + 26, clampHipDistance ? 1f : 0f);
+            put(base + 27, hipPositionFollow);
+            put(base + 28, hipRotationFollow);
+            put(base + 29, headFollow);
+            put(base + 30, evenCurve ? 1f : 0f);
+            put(base + 31, neckLook);
+        }
+
+        private void putVec3(int base, float[] value) {
+            if (value == null || value.length < 3) {
+                throw new IllegalArgumentException("3 要素のベクトルが必要です。");
+            }
+            put(base, value[0]);
+            put(base + 1, value[1]);
+            put(base + 2, value[2]);
+        }
+
+        private void putQuat(int base, float[] value) {
+            if (value == null || value.length < 4) {
+                throw new IllegalArgumentException("4 要素の四元数が必要です。");
+            }
+            put(base, value[0]);
+            put(base + 1, value[1]);
+            put(base + 2, value[2]);
+            put(base + 3, value[3]);
+        }
+
+        /** レスト姿勢を取り込む。 */
+        public int bind() {
+            checkOpen();
+            return NativeBridge.bmcAnimSpineBind(handle);
+        }
+
+        /** 1 フレーム解く。 */
+        public int solve() {
+            checkOpen();
+            return NativeBridge.bmcAnimSpineSolve(handle);
+        }
+
+        /** ボーンの出力（位置 3 + 回転 4）。 */
+        public float[] readBone(int index) {
+            checkOpen();
+            checkIndex(index, bones, "ボーン");
+            int base = index * BONE_FLOATS;
+            float[] out = new float[BONE_FLOATS];
+            for (int i = 0; i < BONE_FLOATS; i++) {
+                out[i] = NativeBridge.bmcAnimBufferGet(outputPointer, bones * BONE_FLOATS, base + i);
+            }
+            return out;
+        }
+
+        public boolean isClosed() {
+            return closed;
+        }
+
+        @Override
+        public void close() {
+            if (closed) {
+                return;
+            }
+            closed = true;
+            NativeBridge.bmcAnimSessionFree(handle);
+        }
+
+        private void checkOpen() {
+            if (closed) {
+                throw new IllegalStateException("セッションは閉じています。");
+            }
+        }
+
+        private static void checkIndex(int index, int count, String what) {
+            if (index < 0 || index >= count) {
+                throw new IndexOutOfBoundsException(what + "の添字が範囲外です。");
+            }
+        }
+    }
 }

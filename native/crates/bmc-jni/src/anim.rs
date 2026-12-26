@@ -794,14 +794,17 @@ impl JiggleSession {
     }
 }
 
-/// セッションの種類（いまは揺れだけ）。
-pub enum SessionKind {
+/// 1 つのセッションが持つサブシステムの束。
+#[derive(Default)]
+pub struct AnimSession {
     /// 揺れ 1 本。
-    Jiggle(JiggleSession),
+    pub jiggle: Option<JiggleSession>,
+    /// 脊椎 1 本。
+    pub spine: Option<SpineSession>,
 }
 
-fn registry() -> &'static Mutex<HashMap<u64, SessionKind>> {
-    static REGISTRY: OnceLock<Mutex<HashMap<u64, SessionKind>>> = OnceLock::new();
+fn registry() -> &'static Mutex<HashMap<u64, AnimSession>> {
+    static REGISTRY: OnceLock<Mutex<HashMap<u64, AnimSession>>> = OnceLock::new();
     REGISTRY.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
@@ -811,16 +814,7 @@ static NEXT_SESSION: AtomicU64 = AtomicU64::new(1);
 pub fn session_new() -> u64 {
     let handle = NEXT_SESSION.fetch_add(1, Ordering::Relaxed);
     if let Ok(mut map) = registry().lock() {
-        map.insert(handle, SessionKind::Jiggle(JiggleSession {
-            point_count: 0,
-            collider_count: 0,
-            tree: None,
-            points: Vec::new(),
-            parameters: Vec::new(),
-            colliders: Vec::new(),
-            config: vec![0.0; JIGGLE_CONFIG_FLOATS],
-            output: Vec::new(),
-        }));
+        map.insert(handle, AnimSession::default());
         handle
     } else {
         0
@@ -846,12 +840,12 @@ pub fn jiggle_reserve(handle: u64, point_count: usize, collider_count: usize) ->
     let Ok(mut map) = registry().lock() else {
         return ERR_HANDLE;
     };
-    let Some(SessionKind::Jiggle(session)) = map.get_mut(&handle) else {
+    let Some(session) = map.get_mut(&handle) else {
         return ERR_HANDLE;
     };
     match JiggleSession::reserve(point_count, collider_count) {
         Ok(fresh) => {
-            *session = fresh;
+            session.jiggle = Some(fresh);
             OK
         }
         Err(code) => code,
@@ -861,8 +855,12 @@ pub fn jiggle_reserve(handle: u64, point_count: usize, collider_count: usize) ->
 /// バッファのポインタと長さ。
 pub fn session_buffer(handle: u64, which: i32) -> Option<(*mut f32, usize)> {
     let mut map = registry().lock().ok()?;
-    let SessionKind::Jiggle(session) = map.get_mut(&handle)?;
-    session.buffer(which)
+    let session = map.get_mut(&handle)?;
+    match which {
+        BUFFER_SPINE_IN => session.spine.as_mut()?.buffer(SPINE_BUFFER_IN),
+        BUFFER_SPINE_OUT => session.spine.as_mut()?.buffer(SPINE_BUFFER_OUT),
+        _ => session.jiggle.as_mut()?.buffer(which),
+    }
 }
 
 /// 木を組み直す。
@@ -870,13 +868,13 @@ pub fn jiggle_bind(handle: u64) -> i32 {
     let Ok(mut map) = registry().lock() else {
         return ERR_HANDLE;
     };
-    let Some(SessionKind::Jiggle(session)) = map.get_mut(&handle) else {
+    let Some(session) = map.get_mut(&handle) else {
         return ERR_HANDLE;
     };
-    if session.points.is_empty() {
+    let Some(jiggle) = session.jiggle.as_mut() else {
         return ERR_STATE;
-    }
-    session.bind()
+    };
+    jiggle.bind()
 }
 
 /// 揺れを 1 フレーム進める。
@@ -884,10 +882,13 @@ pub fn jiggle_step(handle: u64) -> i32 {
     let Ok(mut map) = registry().lock() else {
         return ERR_HANDLE;
     };
-    let Some(SessionKind::Jiggle(session)) = map.get_mut(&handle) else {
+    let Some(session) = map.get_mut(&handle) else {
         return ERR_HANDLE;
     };
-    session.step()
+    let Some(jiggle) = session.jiggle.as_mut() else {
+        return ERR_STATE;
+    };
+    jiggle.step()
 }
 
 // ---- C ABI（セッション）----
@@ -1268,6 +1269,357 @@ mod jiggle_tests {
                 assert!(distance >= 0.25, "index {index}: {distance}");
             }
         }
+        session_free(handle);
+    }
+}
+// ---------------------------------------------------------------- 脊椎（セッション）
+
+use bmc_anim::spine::{SpineState, SpineTargets, MAX_SPINE_BONES};
+
+/// 脊椎の入力バッファ。
+pub const BUFFER_SPINE_IN: i32 = 10;
+/// 脊椎の出力バッファ。
+pub const BUFFER_SPINE_OUT: i32 = 11;
+/// セッション内部で使う識別子（入力）。
+const SPINE_BUFFER_IN: i32 = 0;
+/// セッション内部で使う識別子（出力）。
+const SPINE_BUFFER_OUT: i32 = 1;
+
+/// 脊椎の目標ブロックの要素数。
+pub const SPINE_TARGET_FLOATS: usize = 32;
+
+/// 脊椎 1 本分のセッション。
+pub struct SpineSession {
+    bones: usize,
+    state: Option<SpineState>,
+    /// `[レスト 7N][現在 7N][目標 32]`。
+    input: Vec<f32>,
+    /// `[位置 3N][回転 4N]`。
+    output: Vec<f32>,
+}
+
+impl SpineSession {
+    /// バッファを確保する。
+    pub fn reserve(bones: usize) -> Result<Self, i32> {
+        if bones < 2 || bones > MAX_SPINE_BONES {
+            return Err(ERR_LENGTH);
+        }
+        Ok(Self {
+            bones,
+            state: None,
+            input: vec![0.0; bones * 7 * 2 + SPINE_TARGET_FLOATS],
+            output: vec![0.0; bones * 7],
+        })
+    }
+
+    /// バッファへのポインタと長さ。
+    pub fn buffer(&mut self, which: i32) -> Option<(*mut f32, usize)> {
+        match which {
+            SPINE_BUFFER_IN => Some((self.input.as_mut_ptr(), self.input.len())),
+            SPINE_BUFFER_OUT => Some((self.output.as_mut_ptr(), self.output.len())),
+            _ => None,
+        }
+    }
+
+    /// レスト姿勢から状態を作る。
+    pub fn bind(&mut self) -> i32 {
+        let mut positions = Vec::with_capacity(self.bones);
+        let mut rotations = Vec::with_capacity(self.bones);
+        let mut reader = Reader::new(&self.input[..self.bones * 7]);
+        for _ in 0..self.bones {
+            positions.push(reader.vec3());
+        }
+        for _ in 0..self.bones {
+            rotations.push(reader.quat());
+        }
+        if self.input[..self.bones * 7].iter().any(|v| !v.is_finite()) {
+            return ERR_INPUT;
+        }
+        match SpineState::from_rest(positions, rotations) {
+            Ok(state) => {
+                self.state = Some(state);
+                OK
+            }
+            Err(error) => spine_error_code(&error),
+        }
+    }
+
+    /// 1 フレーム解く。
+    pub fn solve(&mut self) -> i32 {
+        let Some(state) = self.state.as_mut() else {
+            return ERR_STATE;
+        };
+        let offset = self.bones * 7;
+        let current = &self.input[offset..offset + self.bones * 7];
+        let targets_block = &self.input[offset + self.bones * 7..];
+        if current.iter().any(|v| !v.is_finite())
+            || targets_block[..24].iter().any(|v| !v.is_finite())
+        {
+            return ERR_INPUT;
+        }
+
+        let mut positions = Vec::with_capacity(self.bones);
+        let mut rotations = Vec::with_capacity(self.bones);
+        let mut reader = Reader::new(current);
+        for _ in 0..self.bones {
+            positions.push(reader.vec3());
+        }
+        for _ in 0..self.bones {
+            rotations.push(reader.quat());
+        }
+        if state.set_working_pose(&positions, &rotations).is_err() {
+            return ERR_LENGTH;
+        }
+
+        let mut reader = Reader::new(targets_block);
+        let targets = SpineTargets {
+            hip_target_position: reader.vec3(),
+            hip_target_rotation: reader.quat(),
+            chest_target_position: reader.vec3(),
+            chest_target_rotation: reader.quat(),
+            head_target_position: reader.vec3(),
+            head_target_rotation: reader.quat(),
+            chest_forward: reader.vec3(),
+            chest_hint_weight: reader.scalar(),
+            chest_index: reader.scalar().max(0.0) as usize,
+            clamp_hip_distance: reader.boolean(),
+            hip_position_follow: reader.scalar(),
+            hip_rotation_follow: reader.scalar(),
+            head_follow: reader.scalar(),
+            even_curve: reader.boolean(),
+            neck_look: reader.scalar(),
+        };
+
+        state.solve(&targets);
+
+        let mut cursor = Cursor::new(&mut self.output);
+        for position in &state.positions {
+            cursor.vec3(*position);
+        }
+        for rotation in &state.rotations {
+            cursor.quat(*rotation);
+        }
+        OK
+    }
+}
+
+fn spine_error_code(error: &bmc_anim::spine::SpineError) -> i32 {
+    use bmc_anim::spine::SpineError;
+    match error {
+        SpineError::TooFewBones { .. } | SpineError::TooManyBones { .. } => ERR_LENGTH,
+        SpineError::LengthMismatch => ERR_LENGTH,
+        SpineError::ZeroLength => ERR_INPUT,
+    }
+}
+
+/// セッションの脊椎バッファを確保し直す。
+pub fn spine_reserve(handle: u64, bones: usize) -> i32 {
+    let Ok(mut map) = registry().lock() else {
+        return ERR_HANDLE;
+    };
+    let Some(session) = map.get_mut(&handle) else {
+        return ERR_HANDLE;
+    };
+    match SpineSession::reserve(bones) {
+        Ok(fresh) => {
+            session.spine = Some(fresh);
+            OK
+        }
+        Err(code) => code,
+    }
+}
+
+/// レスト姿勢を取り込む。
+pub fn spine_bind(handle: u64) -> i32 {
+    let Ok(mut map) = registry().lock() else {
+        return ERR_HANDLE;
+    };
+    let Some(session) = map.get_mut(&handle) else {
+        return ERR_HANDLE;
+    };
+    let Some(spine) = session.spine.as_mut() else {
+        return ERR_STATE;
+    };
+    spine.bind()
+}
+
+/// 1 フレーム解く。
+pub fn spine_solve(handle: u64) -> i32 {
+    let Ok(mut map) = registry().lock() else {
+        return ERR_HANDLE;
+    };
+    let Some(session) = map.get_mut(&handle) else {
+        return ERR_HANDLE;
+    };
+    let Some(spine) = session.spine.as_mut() else {
+        return ERR_STATE;
+    };
+    spine.solve()
+}
+
+/// C ABI: 脊椎のバッファ確保。
+#[no_mangle]
+pub extern "C" fn bmc_anim_spine_reserve(handle: u64, bones: u32) -> i32 {
+    spine_reserve(handle, bones as usize)
+}
+
+/// C ABI: レスト姿勢の取り込み。
+#[no_mangle]
+pub extern "C" fn bmc_anim_spine_bind(handle: u64) -> i32 {
+    spine_bind(handle)
+}
+
+/// C ABI: 1 フレーム解く。
+#[no_mangle]
+pub extern "C" fn bmc_anim_spine_solve(handle: u64) -> i32 {
+    spine_solve(handle)
+}
+
+/// JNI: `NativeBridge#bmcAnimSpineReserve(long, int)`。
+#[no_mangle]
+pub extern "system" fn Java_io_github_riiimc_basismc_nativebridge_NativeBridge_bmcAnimSpineReserve(
+    _env: *mut std::ffi::c_void,
+    _class: *mut std::ffi::c_void,
+    handle: i64,
+    bones: i32,
+) -> i32 {
+    if handle <= 0 {
+        return ERR_HANDLE;
+    }
+    if bones <= 0 {
+        return ERR_LENGTH;
+    }
+    spine_reserve(handle as u64, bones as usize)
+}
+
+/// JNI: `NativeBridge#bmcAnimSpineBind(long)`。
+#[no_mangle]
+pub extern "system" fn Java_io_github_riiimc_basismc_nativebridge_NativeBridge_bmcAnimSpineBind(
+    _env: *mut std::ffi::c_void,
+    _class: *mut std::ffi::c_void,
+    handle: i64,
+) -> i32 {
+    if handle <= 0 {
+        return ERR_HANDLE;
+    }
+    spine_bind(handle as u64)
+}
+
+/// JNI: `NativeBridge#bmcAnimSpineSolve(long)`。
+#[no_mangle]
+pub extern "system" fn Java_io_github_riiimc_basismc_nativebridge_NativeBridge_bmcAnimSpineSolve(
+    _env: *mut std::ffi::c_void,
+    _class: *mut std::ffi::c_void,
+    handle: i64,
+) -> i32 {
+    if handle <= 0 {
+        return ERR_HANDLE;
+    }
+    spine_solve(handle as u64)
+}
+
+#[cfg(test)]
+mod spine_tests {
+    use super::*;
+
+    fn write_rest(handle: u64, bones: usize) {
+        let offset = bones * 7;
+        let (ptr, len) = session_buffer(handle, BUFFER_SPINE_IN).expect("spine in");
+        assert_eq!(len, offset * 2 + SPINE_TARGET_FLOATS);
+        // SAFETY: セッションが保持する Vec。
+        let block = unsafe { std::slice::from_raw_parts_mut(ptr, len) };
+        for index in 0..bones {
+            let y = 1.0 + 0.15 * index as f32;
+            block[index * 3] = 0.0;
+            block[index * 3 + 1] = y;
+            block[index * 3 + 2] = 0.0;
+            let base = bones * 3 + index * 4;
+            block[base] = 0.0;
+            block[base + 1] = 0.0;
+            block[base + 2] = 0.0;
+            block[base + 3] = 1.0;
+            // 現在姿勢はレストと同じ。
+            block[offset + index * 3] = 0.0;
+            block[offset + index * 3 + 1] = y;
+            block[offset + index * 3 + 2] = 0.0;
+            let cur_base = offset + bones * 3 + index * 4;
+            block[cur_base] = 0.0;
+            block[cur_base + 1] = 0.0;
+            block[cur_base + 2] = 0.0;
+            block[cur_base + 3] = 1.0;
+        }
+    }
+
+    fn write_targets(handle: u64, bones: usize, head_x: f32) {
+        let offset = bones * 7;
+        let (ptr, len) = session_buffer(handle, BUFFER_SPINE_IN).expect("spine in");
+        // SAFETY: セッションが保持する Vec。
+        let block = unsafe { std::slice::from_raw_parts_mut(ptr, len) };
+        let base = offset + bones * 7;
+        for slot in 0..SPINE_TARGET_FLOATS {
+            block[base + slot] = 0.0;
+        }
+        // 股関節
+        block[base + 1] = 1.0;
+        block[base + 6] = 1.0;
+        // 頭
+        block[base + 14] = head_x;
+        block[base + 15] = 1.0 + 0.15 * (bones - 1) as f32;
+        block[base + 20] = 1.0;
+        // 胸の前方向
+        block[base + 23] = 1.0;
+        // 追従の強さ
+        block[base + 27] = 1.0;
+        block[base + 28] = 1.0;
+        block[base + 29] = 1.0;
+        block[base + 30] = 1.0;
+    }
+
+    #[test]
+    fn 骨の数が範囲外なら弾く() {
+        let handle = session_new();
+        assert_eq!(spine_reserve(handle, 1), ERR_LENGTH);
+        assert_eq!(spine_reserve(handle, 64), ERR_LENGTH);
+        assert_eq!(spine_solve(handle), ERR_STATE);
+        session_free(handle);
+    }
+
+    #[test]
+    fn 解くと出力が書かれる() {
+        let handle = session_new();
+        assert_eq!(spine_reserve(handle, 4), OK);
+        write_rest(handle, 4);
+        assert_eq!(spine_bind(handle), OK);
+
+        for frame in 0..20 {
+            write_rest(handle, 4);
+            write_targets(handle, 4, 0.1 * frame as f32);
+            assert_eq!(spine_solve(handle), OK);
+        }
+
+        let (ptr, len) = session_buffer(handle, BUFFER_SPINE_OUT).expect("spine out");
+        assert_eq!(len, 4 * 7);
+        let out = unsafe { std::slice::from_raw_parts(ptr, len) };
+        assert!(out.iter().all(|v| v.is_finite()));
+        // 頭（最後のボーン）は目標側へ寄っている。
+        let head_x = out[3 * 3];
+        assert!(head_x > 0.0, "head_x={head_x}");
+        session_free(handle);
+    }
+
+    #[test]
+    fn 非有限の入力はエラーコード() {
+        let handle = session_new();
+        assert_eq!(spine_reserve(handle, 4), OK);
+        write_rest(handle, 4);
+        assert_eq!(spine_bind(handle), OK);
+        write_targets(handle, 4, 0.0);
+        {
+            let (ptr, len) = session_buffer(handle, BUFFER_SPINE_IN).expect("spine in");
+            let block = unsafe { std::slice::from_raw_parts_mut(ptr, len) };
+            block[1] = f32::NAN;
+        }
+        assert_eq!(spine_solve(handle), ERR_INPUT);
         session_free(handle);
     }
 }

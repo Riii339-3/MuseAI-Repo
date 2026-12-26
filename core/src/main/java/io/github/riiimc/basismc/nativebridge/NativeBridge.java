@@ -196,4 +196,12 @@ public final class NativeBridge {
     static native int bmcAnimJiggleBind(long handle);
 
     static native int bmcAnimJiggleStep(long handle);
+
+    // ---- 脊椎（U-17 / P2-5）----
+
+    static native int bmcAnimSpineReserve(long handle, int bones);
+
+    static native int bmcAnimSpineBind(long handle);
+
+    static native int bmcAnimSpineSolve(long handle);
 }
