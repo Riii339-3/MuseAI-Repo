@@ -20,7 +20,7 @@ class AnimSkeletonTest {
         assertArrayEquals(new float[] {0f, 0f, 0f}, skeleton.position(0));
         assertArrayEquals(new float[] {0f, 0f, 0f, 1f}, skeleton.rotation(2));
 
-        skeleton.setBone(1, 1f, 2f, 3f, 0f, 0f, 0f.5f > 0 ? 0.5f : 0f, 0.5f);
+        skeleton.setBone(1, 1f, 2f, 3f, 0f, 0f, 0.5f, 0.5f);
         assertArrayEquals(new float[] {1f, 2f, 3f}, skeleton.position(1));
         assertArrayEquals(new float[] {0f, 0f, 0.5f, 0.5f}, skeleton.rotation(1));
 
