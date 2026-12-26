@@ -45,6 +45,7 @@
 | 3 | [`phase0/03-security-licensing.md`](phase0/03-security-licensing.md) | セキュリティ・ライセンス保護方針 |
 | 4 | [`phase0/04-minecraft-platforms.md`](phase0/04-minecraft-platforms.md) | 対象 MC／ローダー／Java／Mod 互換の実測 |
 | 5 | [`phase0/05-open-questions.md`](phase0/05-open-questions.md) | **U-01〜U-20 の記録（最重要）** |
+| 6 | [`phase0/06-u17-ik-physics.md`](phase0/06-u17-ik-physics.md) | **U-17: IK・物理の移植対象（E2）** |
 
 ### リファレンス
 

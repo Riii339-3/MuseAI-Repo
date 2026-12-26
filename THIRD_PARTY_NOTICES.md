@@ -42,3 +42,19 @@ Gradle Wrapper は Gradle プロジェクトの標準配布物で、Apache Licen
 > 補足: ビルドスクリプトは機能的な記述であり著作物性が低いという主張もあり得るが、
 > 判断が分かれるため「書き直す」方を選ぶ。**公開してしまってからでは遅い**ため、
 > 公開直後・最初の CI で検証できるタイミングで実施する。
+
+## 4. 移植するアルゴリズム（MIT・出典表示）
+
+`native/crates/bmc-anim` は BasisVR の IK・物理の**アルゴリズムを Rust へ移植**する（U-17）。
+移植対象はすべて **MIT**。MIT は著作権表示と許諾表示の保持を条件に再配布を許すため、
+**移植したファイルの冒頭に由来と MIT の参照を明記**し、ここに出典を残す。
+
+| 上流 | ライセンス | 著作権表示 | 状態 |
+|---|---|---|---|
+| `BasisVR/Basis` の `Basis/Packages/com.basis.eeriemovement/`（脊椎・腕・脚・骨格・プランナ・体格フィットの IK） | MIT（`package.json` の `license`） | Copyright (c) 2026 Raliv and Gator Dragon Games / BasisVR | 移植予定・一部着手 |
+| `BasisVR/Basis` の `Basis/Packages/com.gator-dragon-games.jigglephysics/`（揺れ物理。同梱 `LICENSE` は Copyright (c) naelstrof） | MIT（同梱 `LICENSE`、上流 `BasisVR/UnityJigglePhysics` も MIT） | Copyright (c) naelstrof | 未着手 |
+| `BasisVR/Basis` の `Basis/Packages/com.basis.shim/Shims/BasisIKShim.cs` | MIT（`package.json` の `license`） | BasisVR | **移植しない**（API の意味のみ仕様として参照） |
+
+- MIT 全文: https://opensource.org/license/mit
+- ⚠ `BasisVR/Basis` のリポジトリ直下のライセンスは GitHub 上 `NOASSERTION`（"Other"）と判定される。
+  **「Basis 全体が MIT」とは書かない。** 上表のようにパッケージ単位の表示を根拠にする。

@@ -178,12 +178,20 @@ TrackingFrame
     └─ 5. 出力: アバターのボーン行列（毎フレーム、共有バッファで Java へ）
 ```
 
-**未確定（U-17）**: 3 と 4 のアルゴリズムを Basis の実装に合わせる必要がある。
-本資料では**境界（入出力の形）だけを確定**し、アルゴリズムは Phase 2 の調査後に決める。
+**確定（U-17, 2026-12-26 / E2）**: 3 と 4 は Basis の実装をそのまま移植する。
+詳細は [`../phase0/06-u17-ik-physics.md`](../phase0/06-u17-ik-physics.md)。
 
-Basis 側に VRM 関連の実装が存在する事実（`[SRC] BasisVrmAvatarLoader.cs`, `BasisVrmDocument.cs`,
-`BasisVrmMaterials.cs`, `VrmMToon/`）[V] は、**SpringBone の基準として VRM 仕様が妥当**であることを
-示唆するが、断定はしない。
+| 段 | 移植元 | 実装先 |
+|---|---|---|
+| 3. IK | `com.basis.eeriemovement`（全身 IK: 脊椎 `RalivIKSpine` / 腕 `BasisArmSolveCore` / 脚 `BasisLegSolveCore` / 骨格 / プランナ。いずれも MIT・フレームワーク非依存） | `native/crates/bmc-anim/src/{spine,arm,leg,two_bone,pose,plan,fit}.rs` |
+| 4. 物理 | `JiggleJobSimulate`（Verlet + カプセル + 空間グリッド + substeps + 風） | `native/crates/bmc-anim/src/jiggle/` |
+
+- 入力は「目標位置・回転 + ヒント（肘/膝）+ 曲げ軸 + 重み（`Weight` / `RotationWeight` / `Reach` /
+  `ReachSoftness` / `Smoothing` / `RootFollow` 等）」— Basis の `SetTarget` / `SetHint` / `SetBendAxis` /
+  `SetRoot` と同じ意味にする。
+- **VRM SpringBone ではない**（`hvr-ik` / Animation Rigging / VRM SpringBone はいずれも未使用と確認）。
+  前版の「VRM 仕様が基準かもしれない」という推測は否定された。
+- `Cilbox`（Basis 固有のサンドボックス Mod VM）と `JiggleMemoryBus` は移植しない。
 
 ---
 

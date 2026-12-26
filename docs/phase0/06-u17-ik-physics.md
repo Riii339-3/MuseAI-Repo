@@ -9,8 +9,10 @@ Phase 2 の開始条件だった「BasisVR の実際の IK 仕様を調査し、
 
 ## 1. 結論（要約）
 
-1. Basis の IK は **独自実装 `Basis.IK`**（Unity Burst ジョブ）。外部の IK ライブラリではない。
-   - リム（root/mid/tip）・腕（body/upper/lower/hand）・チェーン（任意ボーン列）・脊椎（hips→head）
+1. Basis の IK は **独自実装**。本体は同梱パッケージ **`com.basis.eeriemovement`**（MIT、
+   「framework-free な全身 IK」と明記）で、腕・脚・脊椎・骨格・プランナ・フィットを含む。
+   `BasisIKShim` はそれを Cilbox（ユーザースクリプト）から呼ぶための**アダプタ**。
+   - 腕（body/upper/lower/hand）・脚・リム（root/mid/tip）・チェーン・脊椎（hips→head）
 2. Basis の物理は **`UnityJigglePhysics` のフォーク**（Verlet + カプセルコライダ + 空間グリッド）を
    リポジトリ内に同梱したもの。**VRM SpringBone ではない**。
 3. したがって移植対象は次の 2 系統に絞られる。
@@ -42,27 +44,52 @@ Phase 2 の開始条件だった「BasisVR の実際の IK 仕様を調査し、
 
 ## 3. 事実: IK の実体
 
-### 3.1 `BasisIKShim` — 公開 API とジョブ
+### 3.1 本体は `com.basis.eeriemovement`（MIT・フレームワーク非依存）
 
-`[SRC] Basis/Packages/com.basis.shim/Shims/BasisIKShim.cs`（33,985 バイト）
+パッケージ説明（`package.json` より）: 「Full-body IK solver for the Basis framework: spine, arms, legs and
+the anatomical cores behind them. Framework-free by design — the runtime assembly depends only on Unity
+math/collections, so the solver can be tested and driven without the rest of Basis.」
 
-| 項目 | 内容 |
-|---|---|
-| 型 | `BasisIKShim` / `BasisIKBatch` / `BasisIKLimb` / `BasisIKArm` / `BasisIKChain` / `CilboxIKSolver` |
-| 追加 API | `AddLimb(root, mid, tip)` / `AddArm(body, upper, lower, hand, isLeft)` / `AddChain(bones)` |
-| 目標設定 | `SetTarget(position, rotation, withRotation)` / `SetHint(position, w)` / `SetBendAxis(axis)` / `SetRoot(position, rotation)` |
-| 実行 | `Schedule()`（ジョブ投入）/ `Complete()`（完了待ち） |
-| チューニング値 | `Weight` / `RotationWeight` / `Reach` / `ReachSoftness` / `Smoothing` / `RootFollow` / `RootRotationFollow` / `ShapeFollow` |
-| Burst ジョブ | `CilboxIKReadJob` / `CilboxIKWriteJob` / `CilboxIKLimbJob` / `CilboxIKArmJob` / `CilboxIKChainJob` |
-| バッファ | `NativeArray<CilboxIKLimbData>` / `CilboxIKArmData` / `CilboxIKChainData` / `RalivIKSpine.SpineData` |
+`[SRC] Basis/Packages/com.basis.eeriemovement/` の構成（`.cs` をサイズ順）:
 
-要点: **「目標位置・回転」と「ヒント（肘/膝の向き）」「曲げ軸」を与え、到達度（Reach/ReachSoftness）と
-回転の効き（RotationWeight）で重み付けする**方式。FABRIK のような汎用反復ではなく、
-**2 ボーン IK（リム/腕）＋ チェーン**という構成。
+| ファイル | バイト | 役割 |
+|---|---|---|
+| `Limbs/BasisArmSolveCore.cs` | 33,888 | **腕**のソルバ本体 |
+| `Limbs/BasisLegSolveCore.cs` | 17,395 | **脚**のソルバ本体 |
+| `Spine/RalivIKSpine.cs` | 20,701 | **脊椎**のソルバ本体（§3.3） |
+| `Spine/BasisSpineBendCore.cs` | 3,504 | 脊椎の曲げ補助 |
+| `Core/BasisPoseSkeleton.cs` | 14,837 | 骨格の表現（ポーズの入れ物） |
+| `Core/BasisPoseStream.cs` | 9,872 | ポーズのストリーム（バッファ受け渡し） |
+| `Core/BasisLimbSolveCores.cs` | 5,572 | リム（2 ボーン）のコア |
+| `Core/BasisNodPivotEstimatorCore.cs` | 5,505 | 首の支点推定 |
+| `Solver/BasisEerieMovement.cs` / `.Shared.cs` | 13,214 / 14,780 | 全体の駆動 |
+| `Limbs/BasisEerieMovement.{Arms,Legs}.cs` | 12,379 / 8,825 | 腕・脚の組み立て |
+| `Fitting/BasisBodyFitCores.cs` | 14,496 | 体格フィット（アバターの寸法合わせ） |
+| `Plan/BasisEeriePlanner.cs` | 10,009 | 解く順序の計画 |
+| `Limbs/BasisFootSimulateJob.cs` | 13,903 | 足の接地シミュレーション |
+| `Diagnostics/*` | 25KB / 23KB | ギズモ表示（**移植しない**） |
 
-### 3.2 `RalivIKSpine` — 脊椎
+→ **移植対象はこのパッケージ**。`Framework-free by design` なので、Unity の Transform 階層を持たない
+Minecraft 側でも同じ構造（インデックス参照の骨格配列）で動かせる。
 
-`[SRC] Basis/Packages/com.basis.eeriemovement/Spine/RalivIKSpine.cs`（20,701 バイト）
+### 3.2 `BasisIKShim` は Cilbox 向けアダプタ（移植しない）
+
+`[SRC] Basis/Packages/com.basis.shim/Shims/BasisIKShim.cs`（33,985 バイト、MIT）
+
+- 型: `BasisIKShim` / `BasisIKBatch` / `BasisIKLimb` / `BasisIKArm` / `BasisIKChain` / `CilboxIKSolver`
+- API: `AddLimb(root, mid, tip)` / `AddArm(body, upper, lower, hand, isLeft)` / `AddChain(bones)`、
+  目標は `SetTarget(position, rotation, withRotation)` / `SetHint(position, w)` / `SetBendAxis(axis)` / `SetRoot(position, rotation)`
+- 実行: `Schedule()` / `Complete()`、チューニング値は `Weight` / `RotationWeight` / `Reach` / `ReachSoftness` /
+  `Smoothing` / `RootFollow` / `RootRotationFollow` / `ShapeFollow`
+- ジョブ: `CilboxIKReadJob` / `WriteJob` / `LimbJob` / `ArmJob` / `ChainJob`
+- バッファ: `NativeArray<CilboxIKLimbData | CilboxIKArmData | CilboxIKChainData | RalivIKSpine.SpineData>`
+
+**入力の意味（目標位置・回転、ヒント、曲げ軸、重み）はこの API を仕様として引き継ぐ**が、Cilbox 自体は
+移植しないので、このファイルのコードは移植しない（A/B の比較対象として読むだけ）。
+
+### 3.3 `RalivIKSpine` — 脊椎
+
+`[SRC] .../Spine/RalivIKSpine.cs`（420 行、MIT / Copyright (c) 2026 Raliv and Gator Dragon Games）
 
 - 入力: `hipTargetPosition/Rotation`、`chestTargetPosition/Rotation`、`headTargetPosition/Rotation`
 - 状態: `positions` / `rotations` / `restPositions` / `restRotations` / `t`（いずれも `FixedList512Bytes`）、`length`
@@ -83,14 +110,18 @@ Phase 2 の開始条件だった「BasisVR の実際の IK 仕様を調査し、
 | `chestHorizontalWeight` | 0.8f | 胸の水平成分の重み |
 | `chestBendFadeStart` / `End` | 20f / 60f | 胸の曲げのフェード範囲（度） |
 
-- 挙動のコメント（上流の記述）: 股関節は「pinned（0）〜free（1）」で目標からどれだけ離れてよいかを決め、
-  ヘッドの回転した**レスト形状**を脊椎が取り込む。仮想脊椎が股関節を固定した場合はレスト距離のまま。
+- `SolveSpine` の処理順（`[V]` コードで確認）:
+  1. `clampHipDistance` なら股関節-頭の距離をレスト距離に寄せる（lerp 0.5）
+  2. `chestHintWeight > 0` なら胸ターゲットを到達範囲にクランプ
+  3. 股・頭の回転オフセット（目標回転 × レスト回転の逆）を求める
+  4. `evenCurve` なら均等カーブを構築（+ 胸の制限）、そうでなければブレンドしたターゲットを構築
+  5. ソフト FABRIK（`SolveSoftFabrik`）で位置を解き、回転を再構築。頭の回転は目標をそのまま
+  6. 胸のひねり（`chestFromTo` の角度）を求め、ボーン 1/2 に配分
 
-### 3.3 統合点
+### 3.4 統合点
 
 `[SRC] Basis/Packages/com.basis.framework/Avatar/BasisAvatarIKStageCalibration.cs`（77,906 バイト）が
 ステージ（トラッキング）とアバター骨格の対応付け・キャリブレーションを持つ。
-`Basis/Packages/com.basis.framework/Avatar/BasisAvatarIKStageCalibration.Persistence.cs` に保存処理。
 **どのデバイスをどのボーンに割り当てるかの解決**はここにある（詳細は Phase 2 で読む。今回は対象外）。
 
 ---
@@ -140,9 +171,14 @@ Phase 2 の開始条件だった「BasisVR の実際の IK 仕様を調査し、
 
 | 上流 | 移植先 | 方針 |
 |---|---|---|
-| `RalivIKSpine.SolveSpine`（+ 定数群） | `bmc-anim/src/spine.rs` | **アルゴリズムと定数をそのまま移植**。`FixedList512Bytes` → 固定長配列（上限 512、超過はエラー） |
-| `BasisIKLimb` / `BasisIKArm`（2 ボーン + ヒント + Reach） | `bmc-anim/src/two_bone.rs` | そのまま移植。`SetHint` / `SetBendAxis` / `ReachSoftness` の意味を保つ |
-| `BasisIKChain` | `bmc-anim/src/chain.rs` | そのまま移植 |
+| `Spine/RalivIKSpine.cs`（+ 定数群） | `bmc-anim/src/spine.rs` | **アルゴリズムと定数をそのまま移植**。`FixedList512Bytes` → 固定長配列（上限 512、超過はエラー） |
+| `Limbs/BasisArmSolveCore.cs` | `bmc-anim/src/arm.rs` | そのまま移植（ヒント・曲げ軸・Reach の意味を保つ） |
+| `Limbs/BasisLegSolveCore.cs` | `bmc-anim/src/leg.rs` | そのまま移植 |
+| `Core/BasisLimbSolveCores.cs`（2 ボーン） | `bmc-anim/src/two_bone.rs` | そのまま移植 |
+| `Core/BasisPoseSkeleton.cs` / `BasisPoseStream.cs` | `bmc-anim/src/pose.rs` | 「インデックス参照の骨格」として再実装（Unity の Transform を持たないため） |
+| `Plan/BasisEeriePlanner.cs` / `Fitting/BasisBodyFitCores.cs` | `bmc-anim/src/plan.rs` / `fit.rs` | そのまま移植（解く順序と体格合わせ） |
+| `BasisIKShim`（Cilbox アダプタ） | — | **移植しない**（API の意味だけ仕様として引き継ぐ） |
+| `Diagnostics/*`（ギズモ） | — | 移植しない（Minecraft 側の可視化は別途） |
 | `JiggleJobSimulate` | `bmc-anim/src/jiggle/`（`integrate` / `constraints` / `collide` / `grid`） | 数式（Verlet・減衰・弾性・カプセル）を保つ。`substeps` も同じ意味で持つ |
 | `JigglePointParameters` / `JiggleCollider` | `bmc-anim/src/jiggle/params.rs` / `collider.rs` | フィールドと単位を保つ |
 | `Unity.Mathematics`（`float3` / `quaternion` / `math.lerp` 等） | `glam`（`Vec3` / `Quat`） | 置換。**演算順序を変えない**（一致検証のため） |
@@ -177,8 +213,9 @@ Unity を実行できないため、**上流の出力を直接は取れない**�
 | ID | 作業 | 完了条件 |
 |---|---|---|
 | P2-1 | 骨格データモデル（index ベースのポーズ、固定タイムステップ） | 90Hz 固定刻みで pose を進められる。テストで 1000 フレームの決定性を確認 |
-| P2-2 | 2 ボーン IK（リム/腕）+ チェーン | 上記の不変条件テストが通る。定数・重みが上流と一致 |
+| P2-2 | 2 ボーン IK（リム）＋腕・脚ソルバ | 上記の不変条件テストが通る。定数・重みが上流と一致 |
 | P2-3 | 脊椎ソルバ（`RalivIKSpine` 相当） | 定数 10 個を上流と同じ値で持ち、テストで収束する |
+| P2-3b | プランナ・体格フィット（`BasisEeriePlanner` / `BasisBodyFitCores`） | 順序と寸法合わせが上流と同じ入力で同じ結果 |
 | P2-4 | Jiggle 物理（Verlet + カプセル + グリッド + substeps + 風） | 静止・落下・カプセル衝突のテストが通る |
 | P2-5 | Java アダプタ + JNI バッファ | クライアント起動中に IK/物理を毎フレーム回して落ちない（CI のクライアント起動試験で確認） |
 
@@ -199,7 +236,22 @@ P2-1〜P2-4 は Minecraft に依存しないので、`core`/`native` の CI だ�
 
 ---
 
-## 10. 参照したファイル（すべて `BasisVR/Basis` @ `881ebff4e6dd`）
+## 10. ライセンス（移植の前提）
+
+**移植対象はすべて MIT**。表記義務を満たすため、移植したファイルの冒頭に由来と MIT 全文の参照を書く
+（`THIRD_PARTY_NOTICES.md` にも追記済み）。
+
+| 上流 | ライセンス | 根拠 |
+|---|---|---|
+| `com.basis.eeriemovement`（IK 本体） | **MIT** | `package.json` の `"license": "MIT"`、`RalivIKSpine.cs` の MIT ヘッダ（Copyright (c) 2026 Raliv and Gator Dragon Games） |
+| `com.basis.shim`（`BasisIKShim.cs`） | **MIT** | `package.json` の `"license": "MIT"`（ファイル単体のヘッダは無い） |
+| `com.gator-dragon-games.jigglephysics`（物理） | **MIT** | 同梱 `LICENSE` が MIT（Copyright (c) naelstrof）。上流 `BasisVR/UnityJigglePhysics` も MIT |
+| `BasisVR/Basis` リポジトリ全体 | ⚠ `NOASSERTION`（"Other"） | リポジトリ直下の LICENSE は GitHub が判定できない。**パッケージ単位の MIT を根拠にする** |
+
+⚠ 注意: `Basis` リポジトリ全体のライセンスは GitHub 上 `NOASSERTION` なので、
+「Basis は MIT」と一般化して書かない。**移植したファイルのパッケージ license を個別に示す**。
+
+## 11. 参照したファイル（すべて `BasisVR/Basis` @ `881ebff4e6dd`）
 
 - `Basis/Packages/com.basis.shim/Shims/BasisIKShim.cs`
 - `Basis/Packages/com.basis.eeriemovement/Spine/RalivIKSpine.cs`
