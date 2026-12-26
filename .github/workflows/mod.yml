@@ -80,7 +80,7 @@ jobs:
           timeout 600 ./gradlew :fabric:1.21.1:runGameTest --stacktrace --no-daemon \
             -Dorg.gradle.internal.repository.max.tentatives=5 -Dorg.gradle.internal.repository.initial.backoff=3000 \
             -Porg.gradle.java.installations.fromEnv=JAVA_HOME_21_X64,JAVA_HOME_25_X64 \
-            > /tmp/gametest.log 2>&1
+            > /tmp/gametest-1.21.1.log 2>&1
           rc=$?
           set -e
           echo "GameTest の終了コード: $rc"
@@ -88,7 +88,7 @@ jobs:
           report=fabric/versions/1.21.1/build/gametest-report.xml
           if [ ! -f "$report" ]; then
             echo "::error title=gametest::レポートファイルがありません（テストが実行されていない）"
-            tail -c 900 /tmp/gametest.log | tr '\n' '~' | sed 's/^/::error title=gametest-tail::/'
+            tail -c 900 /tmp/gametest-1.21.1.log | tr '\n' '~' | sed 's/^/::error title=gametest-tail::/'
             exit 1
           fi
           # Fabric のレポートは tests 属性を持たないため、testcase 要素を数える。
@@ -97,7 +97,7 @@ jobs:
           # レポートの <testcase> 数はバージョンで揺れる（26.1.2 は 3 件、26.4.1 は 1 件と観測）ので、
           # ログの「N GAME TESTS COMPLETE」「All N required tests passed」も併用して大きい方を採る。
           report_tests=$(grep -o '<testcase' "$report" | wc -l | tr -d ' ')
-          log_tests=$(grep -oE "All [0-9]+ required tests passed|[0-9]+ GAME TESTS COMPLETE" /tmp/gametest-1.21.1.log | grep -oE "[0-9]+" | sort -rn | head -1)
+          log_tests=$(grep -oE "All [0-9]+ required tests passed|[0-9]+ GAME TESTS COMPLETE" /tmp/gametest-1.21.1.log | grep -oE "[0-9]+" | sort -rn | head -1 || true)
           tests=${report_tests:-0}
           # 注意: `[ ... ] && [ ... ] && x=y` を最後のコマンドにすると、条件が偽のとき
           # set -e で step ごと落ちる（実際に踏んだ）。if で書く。
@@ -122,17 +122,17 @@ jobs:
               echo "::error title=gametest-log::${line:0:900}"
               n=$((n+1))
               [ "$n" -ge 8 ] && break
-            done < <(grep -nE "(FAILURE|error:|Exception|Caused by|Could not|required tests)" /tmp/gametest.log || true)
-            echo "::error title=gametest-tail::$(tail -c 900 /tmp/gametest.log | tr '\n' '~')"
+            done < <(grep -nE "(FAILURE|error:|Exception|Caused by|Could not|required tests)" /tmp/gametest-1.21.1.log || true)
+            echo "::error title=gametest-tail::$(tail -c 900 /tmp/gametest-1.21.1.log | tr '\n' '~')"
             exit 1
           fi
 
           # 初期化ログが出ていること（mod がロードされ実際に走った証拠）
-          if ! grep -q "BasisMC" /tmp/gametest.log; then
+          if ! grep -q "BasisMC" /tmp/gametest-1.21.1.log; then
             echo "::error title=gametest::BasisMC の初期化ログが出ていません"
             exit 1
           fi
-          echo "::notice title=gametest::$(grep -E 'GameTest|BasisMC' /tmp/gametest.log | tail -5 | tr '\n' '~' | cut -c1-700)"
+          echo "::notice title=gametest::$(grep -E 'GameTest|BasisMC' /tmp/gametest-1.21.1.log | tail -5 | tr '\n' '~' | cut -c1-700)"
 
       # 1.21.1 neoforge（1.8）。Loom には (Neo)Forge 用の gameTestServer が無いので、server run に
       # `*Loader*.gameTestServer` を渡して GameTestServer として起動する（build.gradle 参照）。
@@ -213,7 +213,7 @@ jobs:
           # レポートの <testcase> 数はバージョンで揺れる（26.1.2 は 3 件、26.4.1 は 1 件と観測）ので、
           # ログの「N GAME TESTS COMPLETE」「All N required tests passed」も併用して大きい方を採る。
           report_tests=$(grep -o '<testcase' "$report" | wc -l | tr -d ' ')
-          log_tests=$(grep -oE "All [0-9]+ required tests passed|[0-9]+ GAME TESTS COMPLETE" /tmp/gametest-26.1.2.log | grep -oE "[0-9]+" | sort -rn | head -1)
+          log_tests=$(grep -oE "All [0-9]+ required tests passed|[0-9]+ GAME TESTS COMPLETE" /tmp/gametest-26.1.2.log | grep -oE "[0-9]+" | sort -rn | head -1 || true)
           tests=${report_tests:-0}
           # 注意: `[ ... ] && [ ... ] && x=y` を最後のコマンドにすると、条件が偽のとき
           # set -e で step ごと落ちる（実際に踏んだ）。if で書く。
