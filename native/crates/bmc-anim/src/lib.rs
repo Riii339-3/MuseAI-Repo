@@ -1,0 +1,30 @@
+#![forbid(unsafe_code)]
+//! `bmc-anim` — 骨格・IK・揺れ物理。
+//!
+//! Basis の IK と物理を Rust へ移植する（`docs/phase0/06-u17-ik-physics.md` / U-17）。
+//!
+//! # 移植元とライセンス
+//!
+//! | モジュール | 移植元 | ライセンス |
+//! |---|---|---|
+//! | [`pose`] | `com.basis.eeriemovement/Core/BasisPoseSkeleton.cs` の考え方 | MIT |
+//! | `spine`（未実装） | `com.basis.eeriemovement/Spine/RalivIKSpine.cs` | MIT (c) 2026 Raliv and Gator Dragon Games |
+//! | `arm` / `leg`（未実装） | `com.basis.eeriemovement/Limbs/Basis*SolveCore.cs` | MIT |
+//! | `jiggle`（未実装） | `com.gator-dragon-games.jigglephysics/Scripts/JiggleJobSimulate.cs` | MIT (c) naelstrof |
+//!
+//! MIT の条件により、移植したファイルには出典と許諾表示の参照を残す
+//! （全文は `THIRD_PARTY_NOTICES.md` と https://opensource.org/license/mit）。
+//!
+//! # 設計方針
+//!
+//! * **`unsafe` を禁止する**（`docs/architecture/01-native.md`）。IK・物理は入力次第で
+//!   配列外参照を起こしやすいので、`Vec`/`slice` の境界検査に任せる。
+//! * **Unity の `Transform` を持たない。** 骨格は「親インデックス + レスト姿勢」の配列で表し、
+//!   ポーズは `Vec`（ローカル）と [`pose::WorldPose`]（ワールド）で持つ。Basis の
+//!   `TransformAccessArray` を配列に置き換えた形。
+//! * **決定性を優先する。** 固定刻み（[`pose::FixedStep`]）で進め、フレーム時間の揺れを
+//!  シミュレーションに持ち込まない。並列化は性能測定の後（まず単一スレッド）。
+
+pub mod pose;
+
+pub use pose::{Bone, FixedStep, LocalPose, Skeleton, SkeletonError, WorldPose, MAX_BONES};

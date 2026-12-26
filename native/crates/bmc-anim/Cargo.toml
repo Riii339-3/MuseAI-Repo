@@ -1,0 +1,11 @@
+[package]
+name = "bmc-anim"
+description = "IK・骨格・揺れ物理。Basis の com.basis.eeriemovement / jigglephysics を Rust へ移植する（U-17）。"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+glam.workspace = true

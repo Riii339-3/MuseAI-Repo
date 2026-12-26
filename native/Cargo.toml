@@ -3,6 +3,7 @@ resolver = "2"
 members = [
     "crates/bmc-core",
     "crates/bmc-bee",
+    "crates/bmc-anim",
     "crates/bmc-jni",
 ]
 
@@ -20,6 +21,7 @@ aes = "0.8"
 base64 = "0.22"
 cbc = { version = "0.1", features = ["alloc"] }
 crc32fast = "1"
+glam = "0.29"
 pbkdf2 = "0.12"
 serde_json = "1"
 sha1 = "0.10"
