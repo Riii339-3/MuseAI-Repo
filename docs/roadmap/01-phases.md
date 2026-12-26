@@ -47,7 +47,7 @@ Phase 6  統合・最適化
 | 1.4 | JNI 往復の最小実装 | ✅ **完了**（2026-12-24）。`libbmc_jni.so` をビルドし、Java から読み込んで ABI 1 を照合（CI で `tests=4 skipped=0`） |
 | 1.5 | **BEE テストベクタの生成** | ✅ **完了**（`tests/vectors/` に 11 種、`verify_vectors.py` で 64 チェック通過）。<br>Rust 実装での再現が残 |
 | 1.6 | BEE 復号の Native 実装 | ✅ **完了**（2026-12-24）。`native/crates/bmc-bee` に Rust 実装。<br>`native` ワークフローで 14 テスト緑（ベクタ 11 種の適合試験を含む）。<br>⚠ ベクタは自作（E2）であり、実 BEE での一致は未確認 |
-| 1.7 | CI（pr-fast / pr-full） | 🚧 **一部**。`mod` ワークフローで 7 ノードのビルドが回る（3 ジョブ / 並列）。<br>**Java 側のテストは未実装**（1.8 の GameTest と合わせて追加する） |
+| 1.7 | CI（pr-fast / pr-full） | 🚧 **実質完了**。名前は `pr-fast`/`pr-full` ではなく、`mod`（7 ノード）・`native`（4 ターゲット + jar ロード）・`core`（JUnit 9 件 + jdeps）・`BEE vectors` の 4 ワークフローで回している。<br>残り: PR 用の軽量ジョブ分離（今は push で全部走る） |
 | 1.8 | GameTest の骨組み | 🚧 **Fabric は完了**（1.21.1 で GameTest 2 件が CI で実行され成功）。<br>**NeoForge / Forge は未着手**（テスト用の起動タスクの調査から） |
 | 1.9 | Client Smoke Test | Xvfb で起動〜終了まで通る |
 | 1.10 | ネイティブの jar 同梱 | ✅ **完了**（2026-12-26）。jar 内 `basismc/native/<os>-<arch>/` に同梱し、**jar から取り出して実際にロード**（ABI=1）。手動実行時は 4 種、通常 push では Linux 2 種を検証 |
@@ -81,6 +81,21 @@ Windows / macOS は「ビルドが通り jar に入る」ところまで。各 O
    → `sourceSets.main.resources` に登録する方式へ変更。
 3. 確認ステップの作業ディレクトリの取り違えで、検査スクリプトのパスが存在せず **常に 0 件判定**
    → パスを修正（`../.github` → `.github`）。
+4. `withSourcesJar()` の `sourcesJar` は main のリソースも入力に含むため、
+   `sourceSets.main.resources` に足しただけでは **`bundleNative` の出力を依存宣言なしに使っている**
+   と Gradle 9 に弾かれ `sourcesJar FAILED`
+   （`uses this output of task ':bundleNative' without declaring an explicit or implicit dependency`）
+   → ソース jar から `basismc/native/**` を除外し、`dependsOn 'bundleNative'` も明示。
+   これが `core` ワークフロー単体が落ちていた原因（`native` は緑なので環境差に見えていた）。
+
+### CI 全緑の確認（2026-12-26, `15f527a`）
+
+| ワークフロー | 結果 | 主な中身 |
+|---|---|---|
+| `core` | ✅ success | `tests=9 skipped=0 failures/errors=0`、jdeps「Minecraft / ローダー非依存」 |
+| `native` | ✅ success（5 ジョブ） | 4 ターゲットのビルド + `jar 同梱とロード試験`（Linux x86_64 で実ロード） |
+| `mod` | ✅ success（直近の実行） | 7 ノードのビルド（`mc/tree-*` は `core` を参照しないため今回の修正の影響なし） |
+| `BEE vectors` | ✅ success | 合成ベクタ 11 件 |
 
 ### 1.3 の証跡
 
