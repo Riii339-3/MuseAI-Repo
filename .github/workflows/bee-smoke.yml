@@ -1,0 +1,98 @@
+name: BEE smoke (real file)
+
+# 実在する BEE に対する疎通確認。
+#
+# 設計上の制約（すべて意図的）:
+#   * 手動実行のみ（workflow_dispatch）。push / PR では絶対に走らせない。
+#     → fork からの PR や悪意あるコミットが秘密情報に触れる経路を作らない。
+#   * 秘密情報は GitHub Secrets からのみ与える。ログにもファイルにも出さない。
+#   * Section（アセット本体）は取得も復号もしない。メタデータまでに留める。
+#   * 秘密が未設定なら「スキップ」し、**成功扱いにしない**（仕様書 §14.7）。
+#   * **公開リポジトリでは Actions ログも公開される。** そのため:
+#       - 出力は URL を紅葉し、アセット内容は出さない
+#       - ステップサマリには成否のみを書き、メタデータを残さない
+#       - level=connector は「メタデータをログに出してよい」場合のみ使う
+#
+# 必要な Secrets 名:
+#   BASISMC_BEE_TEST_URL       対象 BEE の URL
+#   BASISMC_BEE_TEST_PASSWORD  そのパスワード
+
+on:
+  workflow_dispatch:
+    inputs:
+      level:
+        description: "検証レベル（header = 8 バイトのみ / connector = メタデータまで）"
+        type: choice
+        options: [header, connector]
+        default: header
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bee-smoke
+  cancel-in-progress: false
+
+jobs:
+  smoke:
+    name: 疎通確認
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 依存をインストール
+        run: pip install -r tools/bee-ref/requirements.txt
+
+      # 秘密の有無だけを判定する。値は出力しない。
+      - name: 秘密情報の有無を判定
+        id: probe
+        env:
+          U: ${{ secrets.BASISMC_BEE_TEST_URL }}
+          P: ${{ secrets.BASISMC_BEE_TEST_PASSWORD }}
+        run: |
+          if [ -n "$U" ] && [ -n "$P" ]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: 未設定のためスキップ（未実行であり成功ではない）
+        if: steps.probe.outputs.available != 'true'
+        run: |
+          echo "::warning::BASISMC_BEE_TEST_URL / BASISMC_BEE_TEST_PASSWORD が未設定のため、実 BEE の検証は未実行です。"
+          echo "このジョブは成功ではありません（仕様書 §14.7）。"
+          {
+            echo "### 実 BEE の疎通確認: **未実行**"
+            echo ""
+            echo "Secrets が未設定でした。成功として扱いません。"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 疎通確認を実行
+        if: steps.probe.outputs.available == 'true'
+        env:
+          BASISMC_BEE_TEST_URL: ${{ secrets.BASISMC_BEE_TEST_URL }}
+          BASISMC_BEE_TEST_PASSWORD: ${{ secrets.BASISMC_BEE_TEST_PASSWORD }}
+        run: |
+          set -o pipefail
+          python3 tools/bee-smoke/bee_smoke.py --level "${{ inputs.level }}" 2>&1 | tee /tmp/smoke.log
+          # 出力に秘密が混入していないことを確認する（多重防御）
+          if grep -qF "$BASISMC_BEE_TEST_PASSWORD" /tmp/smoke.log; then
+            echo "::error::出力にパスワードが含まれています。直ちにパスワードを変更してください。"
+            exit 1
+          fi
+          # サマリには成否だけを書く（メタデータを残さない）
+          {
+            echo "### 実 BEE の疎通確認"
+            echo ""
+            echo "- レベル: \`${{ inputs.level }}\`"
+            echo "- 結果: 成功（詳細はこのジョブのログを参照）"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # 復号結果・ログを成果物として保存しない（意図的に upload-artifact を使わない）
+      - name: 一時ファイルを破棄
+        if: always()
+        run: rm -f /tmp/smoke.log

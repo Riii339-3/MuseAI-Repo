@@ -8,6 +8,11 @@
 
 ---
 
+## 最優先の規則
+
+実 BEE の配布 URL とパスワードは**外部へ公開しない**。リポジトリ・ログ・成果物のいずれにも書かない。
+規則と技術的な強制手段は [`policy/secret-handling.md`](policy/secret-handling.md)。
+
 ## 検証マーカー（全資料共通）
 
 | 記号 | 意味 |
@@ -68,6 +73,7 @@
 |---|---|
 | [`decisions/README.md`](decisions/README.md) | **設計判断 D-01〜D-09（承認済み）** と修正・条件の記録 |
 | [`policy/basis-fidelity.md`](policy/basis-fidelity.md) | **BasisVR 忠実性ポリシー**（逸脱の手続き・証跡レベル・逸脱レジスタ） |
+| [`policy/secret-handling.md`](policy/secret-handling.md) | **秘密情報の取り扱い（最優先規則）** — 実 BEE の URL / パスワード |
 
 ---
 

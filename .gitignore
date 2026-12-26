@@ -30,3 +30,19 @@ Thumbs.db
 
 # --- 例外: テストベクタは必ずコミットする ---
 !tests/vectors/**/*.bee
+
+# --- 秘密情報（絶対にコミットしない） ---
+.env
+.env.*
+secrets/
+*.secret
+*.local
+.netrc
+credentials*
+smoke.log
+*.BEE
+*.bee.tmp
+
+# --- Python ---
+__pycache__/
+*.py[cod]

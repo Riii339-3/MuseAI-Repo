@@ -1,0 +1,68 @@
+name: BEE vectors
+
+# 秘密情報を一切使わない CI。push / PR で常に実行する。
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vectors-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  vectors:
+    name: ベクタ検証
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 依存をインストール
+        run: pip install -r tools/bee-ref/requirements.txt
+
+      - name: ベクタを検証
+        run: python3 tools/bee-ref/verify_vectors.py
+
+      - name: 生成器が決定的であること
+        run: |
+          python3 tools/bee-ref/gen_vectors.py
+          if ! git diff --exit-code -- tests/vectors; then
+            echo "::error::gen_vectors.py の出力がコミット済みベクタと一致しません。再生成してコミットしてください。"
+            exit 1
+          fi
+
+  secret-scan:
+    name: 秘密情報の混入検査
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 既知のパターンを検査
+        run: |
+          set -e
+          # パターン自身がファイル内に現れて自己一致しないよう、文字列を分割して組み立てる
+          pat="rl""key=|dropbox""usercontent"
+          # 説明のためにパターンを記載しているファイルは除外する
+          if git grep -nIE "$pat" -- . \
+               ':!.github/workflows/vectors.yml' \
+               ':!docs/policy/secret-handling.md' ; then
+            echo "::error::ファイル共有サービスの鍵付きリンクらしき文字列がコミットされています。削除してください。"
+            exit 1
+          fi
+          echo "OK: 既知のパターンは見つかりませんでした"
+
+      - name: .env 系ファイルが追跡されていないこと
+        run: |
+          if git ls-files | grep -E '(^|/)(\.env|secrets|\.netrc|credentials)(\.|$)' ; then
+            echo "::error::秘密情報を含みうるファイルが追跡されています。"
+            exit 1
+          fi
+          echo "OK: 追跡されていません"

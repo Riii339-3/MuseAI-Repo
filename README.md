@@ -42,6 +42,7 @@ Phase 0（調査・設計）の成果物と、Phase 1 の開発基盤が入っ�
 - 設計案（13 種類の提出物）: [`docs/README.md`](docs/README.md)
 - 設計判断 D-01〜D-09（承認済み）: [`docs/decisions/README.md`](docs/decisions/README.md)
 - **BasisVR 忠実性ポリシー**: [`docs/policy/basis-fidelity.md`](docs/policy/basis-fidelity.md)
+- **秘密情報の取り扱い（最優先）**: [`docs/policy/secret-handling.md`](docs/policy/secret-handling.md)
 
 ---
 
@@ -63,6 +64,17 @@ BasisVR の仕様を基準としますが、**Minecraft に重大な影響を与
 [`docs/policy/basis-fidelity.md`](docs/policy/basis-fidelity.md) に記録することを必須としています。
 
 ---
+
+## 秘密情報の扱い
+
+実 BEE の配布 URL とパスワードは**外部へ公開しない**（最優先規則）。
+
+- リポジトリ・ログ・成果物のいずれにも書かない
+- ツールは環境変数からのみ受け取る（`tools/bee-smoke/`）
+- CI は手動実行のみ・Secrets 経由・出力を検査・成果物を残さない
+- **BEE の Section（アセット本体）は取得も復号もしない**
+
+詳細と、漏洩時の手順は [`docs/policy/secret-handling.md`](docs/policy/secret-handling.md)。
 
 ## 次のステップ
 
