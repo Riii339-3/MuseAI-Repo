@@ -11,11 +11,12 @@ import net.minecraftforge.gametest.GameTestHolder;
  * <p>Fabric / NeoForge 側と同じ 2 件を、同じ検証内容で走らせる。テンプレートは自前の
  * {@code data/basismc/structure/empty.nbt}。
  *
- * <p>Forge は {@code @GameTestHolder(namespace = ...)} で名前空間を決め、
- * {@code @GameTest} のテンプレート名をクラス名で前置する。ここではフルパス
- * （{@code basismc:empty}）を書いて前置を避けている。
+ * <p>Forge 47.4.32（1.20.1）の {@code @GameTestHolder} には {@code namespace()} が無い
+ * （CI で {@code cannot find symbol: method namespace()} を確認）。テンプレート名に
+ * {@code ':'} を含めると「フルパス指定」として前置されずにそのまま使われるので、
+ * {@code basismc:empty} と書く。
  */
-@GameTestHolder(namespace = "basismc")
+@GameTestHolder
 public final class BasisMCForgeGameTest {
 
     /** サーバー起動時に共通初期化が走っていること。 */
