@@ -220,13 +220,16 @@ Unity を実行できないため、**上流の出力を直接は取れない**�
 |---|---|---|---|
 | P2-1 | 骨格データモデル（index ベースのポーズ、固定タイムステップ） | ✅ **完了**（`pose.rs`、12 テスト） | 90Hz 固定刻みで pose を進められる。テストで 1000 フレームの決定性を確認 |
 | P2-3 | 脊椎ソルバ（`RalivIKSpine` 相当） | ✅ **完了**（`spine.rs`、11 テスト） | 定数 10 個を上流と同じ値で持ち、テストで収束する |
-| P2-2 | 2 ボーン IK（リム）＋腕・脚ソルバ | 未着手 | 上記の不変条件テストが通る。定数・重みが上流と一致 |
+| P2-2a | 脚の 2 ボーン IK（`BasisLegSolveCore`） | ✅ **完了**（`leg.rs`、10 テスト） | 膝の内角上限・下限、ヒントの反映、後方曲げの丸め、ねじれ上限 |
+| P2-2b | 肩（`BasisShoulderSolveCore`） | ✅ **完了**（`shoulder.rs`、8 テスト） | 上げ・前出し・引き・すくみが上流の式どおり |
+| P2-2c | 腕の本体（`BasisArmSolveCore.Solve` / `Pose`） | **未着手**（次） | 状態（スワイブルの平滑化・テレポート判定）を含めて移植する |
 | P2-3b | プランナ・体格フィット（`BasisEeriePlanner` / `BasisBodyFitCores`） | 未着手 | 順序と寸法合わせが上流と同じ入力で同じ結果 |
 | P2-4 | Jiggle 物理（Verlet + カプセル + グリッド + substeps + 風） | 未着手 | 静止・落下・カプセル衝突のテストが通る |
 | P2-5 | Java アダプタ + JNI バッファ | 未着手 | クライアント起動中に IK/物理を毎フレーム回して落ちない（CI のクライアント起動試験で確認） |
 
-移植済みのコードは `native/crates/bmc-anim/`（`cargo test --workspace` で検証。`native.yml` は
-**テスト 0 件と `bmc-anim` のテスト未実行を失敗**にする）。
+移植済みのコードは `native/crates/bmc-anim/`（`pose.rs` / `spine.rs` / `leg.rs` / `shoulder.rs` / `math.rs`）。
+`cargo test --workspace` で検証し、`native.yml` は**テスト 0 件と `bmc-anim` のテスト未実行を失敗**にする。
+2026-12-26 時点で **50 テスト**（pose 12 / spine 11 / leg 10 / shoulder 8 / math 9）が CI で green。
 
 P2-1〜P2-4 は Minecraft に依存しないので、`core`/`native` の CI だけで検証できる（既存の構成の利点）。
 
@@ -236,6 +239,7 @@ P2-1〜P2-4 は Minecraft に依存しないので、`core`/`native` の CI だ�
 
 | リスク | 内容 | 対応 |
 |---|---|---|
+| 座標系の handedness | 上流は Unity の左手系。本移植は右手系（glam）で式の形だけ写している。**左右の鏡像性は未検証** | 入力側を右手系に統一して自己整合を取る。E4（実機合わせ）で鏡像の有無を確認する |
 | 補助関数 1 つの実装が未確認 | `BasisQuaternionExt.FromToRotation` を定義しているファイルを特定できていない。Unity の `Quaternion.FromToRotation` と同義とみて実装した（この 1 点だけ **E1**） | 上流の該当ファイルを見つけたら差分を確認する |
 | 実機挙動が不明（E3 未満） | 上流の「見た目」は未確認。式は写せても、重みの付け方や評価順が違うと結果が変わる | 演算順序まで合わせる。E4 は後日 |
 | ステージ割り当ての仕様 | `BasisAvatarIKStageCalibration`（78KB）は未精読。デバイス→ボーンの解決規則が不明 | Phase 2 の P2-1 で読む（IK の数値部分とは独立） |
