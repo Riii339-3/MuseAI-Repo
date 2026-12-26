@@ -12,7 +12,7 @@
 //! | [`leg`] | `com.basis.eeriemovement/Limbs/BasisLegSolveCore.cs` | MIT (c) 2026 Raliv and Gator Dragon Games |
 //! | [`shoulder`] | `com.basis.eeriemovement/Limbs/BasisArmSolveCore.cs` の `BasisShoulderSolveCore` | MIT (c) 2026 Raliv and Gator Dragon Games |
 //! | [`arm`] | `com.basis.eeriemovement/Limbs/BasisArmSolveCore.cs`（`Solve` / `Pose` / 事前分布） | MIT (c) 2026 Raliv and Gator Dragon Games |
-//! | `jiggle`（未実装） | `com.gator-dragon-games.jigglephysics/Scripts/JiggleJobSimulate.cs` | MIT (c) naelstrof |
+//! | [`jiggle`] | `com.gator-dragon-games.jigglephysics/Scripts/`（いまはパラメータとコライダ） | MIT (c) naelstrof |
 //!
 //! MIT の条件により、移植したファイルには出典と許諾表示の参照を残す
 //! （全文は `THIRD_PARTY_NOTICES.md` と https://opensource.org/license/mit）。
@@ -30,6 +30,7 @@
 mod math;
 
 pub mod arm;
+pub mod jiggle;
 pub mod leg;
 pub mod pose;
 pub mod shoulder;
