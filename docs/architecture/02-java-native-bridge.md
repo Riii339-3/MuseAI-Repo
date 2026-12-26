@@ -192,9 +192,27 @@ U-17 / P2-5 で、IK（`bmc-anim`）を Java から呼ぶ最初の経路を入�
   文言は Java の `AnimBridge.statusMessage(int)` が持つ。
 - Java 側は `AnimBridge.Session`（`AutoCloseable`）がバッファを 1 回だけ確保して使い回す。
 
+### 揺れ（状態を持つもの）はセッション方式
+
+積分の状態（前フレーム位置・作業位置）は **Native 側が持つ**。Java は
+`bmc_anim_session_new()` でハンドルを取り、セッションが持つバッファの実アドレス
+（`bmc_anim_session_buffer(handle, which)` /
+`bmc_anim_session_buffer_len(handle, which)`）へ毎フレーム**アニメーション位置だけ**を書き、
+`bmc_anim_jiggle_step(handle)` を呼んで出力を読む。
+
+- バッファは 5 種: 点（1 点 25）、パラメータ（13）、コライダ（21）、設定（10）、出力（8）。
+- コライダの行列は**列優先 16 要素**（glam の `Mat4` と同じ並び）。
+- `bmc_anim_jiggle_bind` で点とパラメータから木を組み直す（構造はここで読む）。
+  以後の `step` が読むのは `pose` / `parent_pose` / 入力回転だけで、
+  シミュレーション位置は Native 側の状態を保つ。
+- ハンドルは `u64`。セッション表は `Mutex<HashMap<u64, SessionKind>>`。
+  **1 スレッド 1 セッション**を前提にする（バッファの実アドレスは `reserve` で
+  無効になりうるので、`reserve` 後に取り直す）。
+
 ### 既知の未達
 
 - **§7 の「JNI 呼び出し < 10 回/フレーム」を満たしていない。** いまは 1 要素ずつ
   転送するので 1 回の求解で 110 回呼ぶ。一括転送（`ByteBuffer` + `GetDirectBufferAddress`、
   または `GetFloatArrayElements`）を入れるまで**開発・試験用の経路**として扱う。
-- 繋いであるのは**脚 IK のみ**。脊椎・腕・フレーム計画・揺れの積分は同じ形で追加する。
+- 繋いであるのは**脚 IK と揺れ**のみ。脊椎・腕・フレーム計画・体格フィットは同じ形で追加する。
+- クライアント（Minecraft）の毎フレーム駆動はまだ無い。骨格の対応付け（Phase 2.7）と同時に入れる。

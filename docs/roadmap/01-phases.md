@@ -290,9 +290,9 @@ Java から叩く等）はまだ無い。JNI の往復コストやスレッド�
 
 ### P2-5（Java アダプタ + JNI バッファ）の現状
 
-脚 IK を Java から呼ぶ経路だけ通してある（`core/.../nativebridge/AnimBridge.java`、
-`native/crates/bmc-jni/src/anim.rs`）。バッファは Native 確保 + `long` ハンドル、
-エラーはコード、`AnimBridge.Session` がバッファを使い回す。
+脚 IK と揺れを Java から呼ぶ経路を通してある（`core/.../nativebridge/AnimBridge.java`、
+`native/crates/bmc-jni/src/anim.rs`）。脚 IK は Native 確保バッファ + `long` ハンドル、
+揺れは**状態を Native に持つセッション**（`AnimBridge.JiggleRig`）。エラーはコード。
 **毎フレームの一括転送・脊椎/腕/揺れのアダプタ・クライアントの駆動は未接続**
 （[`architecture/02-java-native-bridge.md`](../architecture/02-java-native-bridge.md) §10）。
 
