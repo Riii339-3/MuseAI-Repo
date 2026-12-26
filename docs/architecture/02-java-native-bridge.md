@@ -296,10 +296,20 @@ U-17 / P2-5 で、IK（`bmc-anim`）を Java から呼ぶ最初の経路を入�
 
 ### クライアントへの配線（設計のみ・未実装）
 
-**前提が 1 つ足りない（2026-12-26 に CI で判明）**: Minecraft のノード（`mc/tree-*`）は
-`core` に依存していない（`io.github.riiimc.basismc.anim` がクラスパスに無い）。
-配線の前に `core` をノードから見えるようにする（合成ビルド `includeBuild` か、`core` を
-Maven ローカル/リポジトリへ公開して `implementation` する）必要がある。
+**core への依存（2026-12-26 に接続済み・tree-legacy）**: `core` は公開せず、Gradle の**合成ビルド**で取り込む。
+
+- `mc/tree-legacy/settings.gradle`: `includeBuild('../../core')` + 依存置換
+  `io.github.riiimc:basismc-core` → `project(':')`
+- `core/build.gradle`: `group = 'io.github.riiimc'`（置換の照合に必要）
+- `common`: `api 'io.github.riiimc:basismc-core:0.1.0'`
+- ローダーモジュール: `common(...) { transitive false }` なので **core は明示**する。
+  さらに**開発実行（`runClient`）の classpath にも必要**（`developmentForge`）。
+  これを忘れるとコンパイルは通るが起動時に `NoClassDefFoundError` で落ちる（実際に踏んだ）。
+  本番 jar へは `shadowBundle` で同梱する。
+
+**配線済み**: Forge 1.20.1 のクライアント tick（`BasisMCForgeClient` → `ClientAnimLoop`）。
+クライアント起動試験で「起動・毎フレーム継続・例外なし」を確認済み。
+他のノード（1.20.1 Fabric・1.21.1・26.x）は同じ 4 点を写せばよい。
 
 - 配線先: Fabric は `ClientModInitializer` + `ClientTickEvents.END_CLIENT_TICK`、
   NeoForge/Forge はクライアント tick イベント（イベント名と登録先はバージョンで違うので実装時に実物で確認する）。
