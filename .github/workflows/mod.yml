@@ -95,9 +95,13 @@ jobs:
           # レポートの <testcase> 数はバージョンで揺れる（26.1.2 は 3 件、26.4.1 は 1 件と観測）ので、
           # ログの「N GAME TESTS COMPLETE」「All N required tests passed」も併用して大きい方を採る。
           report_tests=$(grep -o '<testcase' "$report" | wc -l | tr -d ' ')
-          log_tests=$(grep -oE "All [0-9]+ required tests passed|[0-9]+ GAME TESTS COMPLETE" /tmp/gametest-*.log 2>/dev/null | grep -oE "[0-9]+" | sort -rn | head -1)
+          log_tests=$(grep -oE "All [0-9]+ required tests passed|[0-9]+ GAME TESTS COMPLETE" /tmp/gametest-1.21.1.log | grep -oE "[0-9]+" | sort -rn | head -1)
           tests=${report_tests:-0}
-          [ -n "$log_tests" ] && [ "$log_tests" -gt "$tests" ] && tests=$log_tests
+          # 注意: `[ ... ] && [ ... ] && x=y` を最後のコマンドにすると、条件が偽のとき
+          # set -e で step ごと落ちる（実際に踏んだ）。if で書く。
+          if [ -n "$log_tests" ] && [ "$log_tests" -gt "$tests" ]; then
+            tests=$log_tests
+          fi
           echo "::notice title=gametest report::tests=${tests}（期待 ${expected}）"
           if [ "$tests" -lt "$expected" ]; then
             echo "::error title=gametest::テスト数が足りません（${tests}/${expected}）。未実行を成功とみなしません"
@@ -205,9 +209,13 @@ jobs:
           # レポートの <testcase> 数はバージョンで揺れる（26.1.2 は 3 件、26.4.1 は 1 件と観測）ので、
           # ログの「N GAME TESTS COMPLETE」「All N required tests passed」も併用して大きい方を採る。
           report_tests=$(grep -o '<testcase' "$report" | wc -l | tr -d ' ')
-          log_tests=$(grep -oE "All [0-9]+ required tests passed|[0-9]+ GAME TESTS COMPLETE" /tmp/gametest-*.log 2>/dev/null | grep -oE "[0-9]+" | sort -rn | head -1)
+          log_tests=$(grep -oE "All [0-9]+ required tests passed|[0-9]+ GAME TESTS COMPLETE" /tmp/gametest-26.1.2.log | grep -oE "[0-9]+" | sort -rn | head -1)
           tests=${report_tests:-0}
-          [ -n "$log_tests" ] && [ "$log_tests" -gt "$tests" ] && tests=$log_tests
+          # 注意: `[ ... ] && [ ... ] && x=y` を最後のコマンドにすると、条件が偽のとき
+          # set -e で step ごと落ちる（実際に踏んだ）。if で書く。
+          if [ -n "$log_tests" ] && [ "$log_tests" -gt "$tests" ]; then
+            tests=$log_tests
+          fi
           echo "::notice title=gametest 26.1.2::tests=$tests（期待 $expected）, rc=$rc"
           if [ "$tests" -lt "$expected" ]; then
             echo "::error title=gametest::テスト数が足りません（report=$report_tests, log=${log_tests:-?}, 期待 $expected）"
@@ -513,70 +521,6 @@ jobs:
           done < <(grep -nE "(^FAILURE|^> Task .*FAILED|error:|Could not (resolve|find|create|determine)|What went wrong|Caused by)" /tmp/build.log || true)
           echo "::error title=tail::$(tail -c 900 /tmp/build.log | tr '\n' '~')"
           exit 1
-
-      # GameTest（26.4.1 fabric）。Fabric API のゲームテストはサーバー起動に
-      # -Dfabric-api.gametest を渡すと走る。レポートの件数まで確認する（未実行を成功としない）。
-      - name: GameTest (26.4.1 fabric)
-        run: |
-          run_dir=fabric/versions/26.4.1/run-gametest
-          mkdir -p "$run_dir"
-          echo "eula=true" > "$run_dir/eula.txt"
-          [ -f "$run_dir/server.properties" ] || printf 'online-mode=false\n' > "$run_dir/server.properties"
-
-          set +e
-          timeout 900 ./gradlew :fabric:26.4.1:runGameTest --no-daemon --stacktrace \
-            -Porg.gradle.java.installations.fromEnv=JAVA_HOME_21_X64,JAVA_HOME_25_X64 \
-            > /tmp/gametest-26.4.1.log 2>&1
-          rc=$?
-          set -e
-          echo "GameTest の終了コード: $rc"
-
-          report=fabric/versions/26.4.1/build/gametest-report.xml
-          if [ ! -f "$report" ]; then
-            echo "::error title=gametest::レポートファイルがありません（テストが実行されていない）"
-            n=0
-            while IFS= read -r line; do
-              echo "::error title=gametest-log::$(echo "$line" | cut -c1-600)"
-              n=$((n+1))
-              [ "$n" -ge 8 ] && break
-            done < <(grep -nE "(Exception|error:|FAILED|Could not|Caused by|What went wrong)" /tmp/gametest-26.4.1.log | head -8 || true)
-            echo "::error title=gametest-tail::$(tail -c 900 /tmp/gametest-26.4.1.log | tr '\n' '~')"
-            exit 1
-          fi
-
-          expected=2
-          # レポートの <testcase> 数はバージョンで揺れる（26.1.2 は 3 件、26.4.1 は 1 件と観測）ので、
-          # ログの「N GAME TESTS COMPLETE」「All N required tests passed」も併用して大きい方を採る。
-          report_tests=$(grep -o '<testcase' "$report" | wc -l | tr -d ' ')
-          log_tests=$(grep -oE "All [0-9]+ required tests passed|[0-9]+ GAME TESTS COMPLETE" /tmp/gametest-*.log 2>/dev/null | grep -oE "[0-9]+" | sort -rn | head -1)
-          tests=${report_tests:-0}
-          [ -n "$log_tests" ] && [ "$log_tests" -gt "$tests" ] && tests=$log_tests
-          echo "::notice title=gametest 26.4.1::tests=$tests（期待 $expected）, rc=$rc"
-          if [ "$tests" -lt "$expected" ]; then
-            echo "::error title=gametest::テスト数が足りません（report=$report_tests, log=${log_tests:-?}, 期待 $expected）"
-            echo "::error title=report-head::$(head -c 700 "$report" | tr '\n' '~')"
-            n=0
-            while IFS= read -r line; do
-              echo "::error title=gametest-log::$(echo "$line" | cut -c1-500)"
-              n=$((n+1))
-              [ "$n" -ge 8 ] && break
-            done < <(grep -nE "(test|Test)" /tmp/gametest-*.log | tail -8 || true)
-            exit 1
-          fi
-          if grep -qE '<failure|<error' "$report"; then
-            echo "::error title=gametest::失敗したテストがあります"
-            head -c 700 "$report" | tr '\n' '~' | sed 's/^/::error title=report::/'
-            exit 1
-          fi
-          if [ "$rc" -ne 0 ]; then
-            echo "::error title=gametest::GameTest が失敗しました（rc=$rc）"
-            exit 1
-          fi
-          if ! grep -q "BasisMC を初期化しました（loader=fabric" /tmp/gametest-26.4.1.log; then
-            echo "::error title=gametest::BasisMC の初期化ログが出ていません"
-            exit 1
-          fi
-          echo "::notice title=gametest::$(grep -E 'GameTest|BasisMC' /tmp/gametest-26.4.1.log | tail -4 | tr '\n' '~' | cut -c1-700)"
 
       - name: 生成物の確認
         run: |

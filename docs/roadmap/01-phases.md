@@ -48,7 +48,7 @@ Phase 6  統合・最適化
 | 1.5 | **BEE テストベクタの生成** | ✅ **完了**（`tests/vectors/` に 11 種、`verify_vectors.py` で 64 チェック通過）。<br>Rust 実装での再現が残 |
 | 1.6 | BEE 復号の Native 実装 | ✅ **完了**（2026-12-24）。`native/crates/bmc-bee` に Rust 実装。<br>`native` ワークフローで 14 テスト緑（ベクタ 11 種の適合試験を含む）。<br>⚠ ベクタは自作（E2）であり、実 BEE での一致は未確認 |
 | 1.7 | CI（pr-fast / pr-full） | 🚧 **実質完了**。名前は `pr-fast`/`pr-full` ではなく、`mod`（7 ノード）・`native`（4 ターゲット + jar ロード）・`core`（JUnit 9 件 + jdeps）・`BEE vectors` の 4 ワークフローで回している。<br>残り: PR 用の軽量ジョブ分離（今は push で全部走る） |
-| 1.8 | GameTest の骨組み | ✅ **完了**（2026-12-26）。Fabric 1.21.1 / NeoForge 1.21.1 / Forge 1.20.1 の 3 ローダーで、同じ検証内容の GameTest 2 件が CI で実行され成功（各 `All 2 required tests passed :)`）。<br>**残り**: 26.1.2 / 26.4.1 と Forge の 26.x 系は未検証（API が変わるため 1.21.x のみ有効化） |
+| 1.8 | GameTest の骨組み | ✅ **完了**（2026-12-26）。Fabric 1.21.1 / NeoForge 1.21.1 / Forge 1.20.1 / **Fabric 26.1.2** で、同じ検証内容の GameTest 2 件が CI で実行され成功。<br>**残り（26.x）**: NeoForge 26.1.2 と 26.4.1 は未対応（26.1 で GameTest がレジストリ方式へ作り替えられ、注釈では登録できない。下記参照） |
 | 1.9 | Client Smoke Test | ✅ **完了**（2026-12-26）。GitHub ランナー上で Xvfb + ソフトウェア OpenGL を使い、Fabric 1.21.1 のクライアントが起動して描画準備（LWJGL 初期化・テクスチャアトラス生成）まで到達し、mod がロードされ、クラッシュレポートが出ないことを CI で確認 |
 | 1.10 | ネイティブの jar 同梱 | ✅ **完了**（2026-12-26）。jar 内 `basismc/native/<os>-<arch>/` に同梱し、**jar から取り出して実際にロード**（ABI=1）。手動実行時は 4 種、通常 push では Linux 2 種を検証 |
 
@@ -136,8 +136,20 @@ NeoForge `passed=2`、tree-legacy は Forge `passed=2`。いずれも `2 GAME TE
 | NeoForge | `basismc:empty` | `data/basismc/structure/empty.nbt`（`@PrefixGameTestTemplate(false)` で前置を切る） |
 | Forge 1.20.1 | `basismc:basismcforgegametest.empty` | `data/basismc/structures/basismcforgegametest.empty.nbt`（クラス名前置を止められない） |
 
-**限界**: 26.x 系は GameTest の API が変わるため未対応。NeoForge / Forge の 26.x は
-ローダー側の対応が済んでから追加する。
+### 26.x の GameTest（実測で分かったこと）
+
+| 対象 | 結果 | 根拠 |
+|---|---|---|
+| Fabric 26.1.2（tree-main） | ✅ 2 件成功 | レポート 3 testcase（自前 2 + バニラ `always_pass`）、ログに `GameTest: BasisMC (26.1.2)` と `2 GAME TESTS COMPLETE` |
+| Fabric 26.4.1（tree-2641） | ❌ 登録されない | レポートが `minecraft:always_pass` のみ、ログ `All 1 required tests passed`。注釈方式では拾われない |
+| NeoForge 26.1.2 | ❌ 未実装 | `net.neoforged.neoforge.gametest` に `GameTestHolder` が無い（`GameTestHooks` と `BlockPosValueConverter` のみ）。`@GameTest` 注釈自体が消え、`FunctionGameTestInstance` / `RegisterGameTestsEvent` / `TestEnvironmentDefinition` による**レジストリ方式**へ移行 |
+
+**次の一手（26.x の GameTest をやるなら）**: `RegisterGameTestsEvent` で
+`TestEnvironmentDefinition` と `GameTestInstance` を登録する。`@GameTest` の代替として
+`FunctionGameTestInstance(ResourceKey<Consumer<GameTestHelper>>, TestData<Holder<TestEnvironmentDefinition<?>>>)`
+を使う必要があり、テスト関数をどのレジストリへ入れるかの設計から決めることになる。
+1.21.x の「注釈を付ければ走る」とは別物なので、**Phase 1 の出口条件には含めない**判断にした。
+
 
 ### 1.9 の証跡（クライアント起動試験）
 
@@ -154,10 +166,15 @@ NeoForge `passed=2`、tree-legacy は Forge `passed=2`。いずれも `2 GAME TE
 
 実測ログ（2026-12-26）:
 
-```
-[07:27:23] [Render thread/INFO] (Minecraft) Backend library: LWJGL version 3.3.3-snapshot
-[07:27:28] [Render thread/INFO] (Minecraft) Created: 1024x512x4 minecraft:textures/atlas/blocks.png-atlas
-```
+| ローダー | LWJGL | アトラス生成 |
+|---|---|---|
+| Fabric 1.21.1 | 3.3.3-snapshot | `Created: 1024x512x4 ...blocks.png-atlas` |
+| NeoForge 1.21.1 | 3.3.3+5 | 同上 |
+| Forge 1.20.1 | 3.3.2+13 | 同上 |
+
+**運用上の注意**: 3 ローダーを並列ジョブにすると、同じ依存を同時に取りに行って
+Maven Central が **429 Too Many Requests** を返す（実際に Fabric 側がこれで落ちた）。
+`client-smoke` は 1 ジョブ内の `max-parallel: 1` マトリクスにして直列化してある。
 
 **限界**: 「クライアントが立ち上がり描画準備まで進む」ことの確認であって、ワールドに入っての
 描画・VR・入力の検証ではない。目印が出た時点で止めるので、メインメニューまで到達したことの
