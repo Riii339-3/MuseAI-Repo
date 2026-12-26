@@ -14,7 +14,8 @@ import net.minecraftforge.gametest.GameTestHolder;
  * <p>Forge 47.4.32（1.20.1）は {@code @GameTestHolder} に {@code namespace()} を持たず、
  * テンプレート名を「クラス名（小文字）＋ '.'」で必ず前置する。実測（CI）で決まった名前は
  * {@code basismc:basismcforgegametest.empty} なので、構造物ファイルは
- * {@code data/basismc/structure/basismcforgegametest.empty.nbt}。
+ * {@code data/basismc/structures/basismcforgegametest.empty.nbt}
+ * （1.20.1 のデータパックは {@code structures} と複数形。1.21 以降は {@code structure}）。
  *
  * <p>つまり <b>このクラス名を変えるとテンプレート名も変わる</b>。変えた場合はファイル名も
  * 併せて直すこと（CI の GameTest が「structure file が見つからない」で落ちて気づける）。
