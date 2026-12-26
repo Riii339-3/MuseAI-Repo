@@ -275,6 +275,8 @@ pub struct ParsedBee {
     pub connector: Value,
     /// (Section エントリ, **暗号化されたまま**の Section バイト列)
     pub sections: Vec<(Value, Vec<u8>)>,
+    /// 要求された Platform に対して選ばれる Section の添字（`entry_index` と同じ規則）。
+    pub selected: Option<usize>,
 }
 
 /// 各 Section の (start, end) を返す（両端含む）。仕様 §1 の式そのもの。
@@ -300,35 +302,32 @@ pub fn section_ranges(
     Ok(out)
 }
 
-/// Platform 選択規則（Basis の `GetPlatform` と同じ）: 完全一致を優先し、無ければ `Generic`。
+fn platform_of(entry: &Value) -> Option<&str> {
+    entry.get("Platform").and_then(|p| p.as_str())
+}
+
+/// Platform 選択規則（Basis の `GetPlatform` と同じ）。
+///
+/// * 完全一致を優先し、無ければ `Generic`。
+/// * 一致が複数ある場合は **最後の一致** を採る。
+///   Basis の `BasisIOManagement` は一致しても `break` せず上書きし続けるため
+///   （`docs/reference/bee-format.md` §5「last match wins」、E2: ソース確認済み）。
 pub fn select_section<'a>(connector: &'a Value, platform: &str) -> Option<&'a Value> {
     let all = connector.get("BasisBundleGenerated")?.as_array()?;
-    if let Some(found) = all
-        .iter()
-        .find(|e| e.get("Platform").and_then(|p| p.as_str()) == Some(platform))
-    {
-        return Some(found);
-    }
-    all.iter()
-        .find(|e| e.get("Platform").and_then(|p| p.as_str()) == Some("Generic"))
+    let idx = entry_index(connector, platform)?;
+    all.get(idx)
 }
 
 /// `select_section` で選ばれるエントリの添字。
 pub fn entry_index(connector: &Value, platform: &str) -> Option<usize> {
     let all = connector.get("BasisBundleGenerated")?.as_array()?;
-    if let Some(i) = all
-        .iter()
-        .position(|e| e.get("Platform").and_then(|p| p.as_str()) == Some(platform))
-    {
-        return Some(i);
-    }
     all.iter()
-        .position(|e| e.get("Platform").and_then(|p| p.as_str()) == Some("Generic"))
+        .rposition(|e| platform_of(e) == Some(platform))
+        .or_else(|| all.iter().rposition(|e| platform_of(e) == Some("Generic")))
 }
 
 /// リモート形式の BEE を読む。`docs/reference/bee-format.md` §4 の検証を行う。
 pub fn parse_bee(data: &[u8], secret: &Secret, platform: &str) -> Result<ParsedBee, BeeError> {
-    let _ = platform; // 検証は select_section 側で行う（全 Section を返す）
     if data.len() < REMOTE_HEADER_SIZE {
         return Err(BeeError::Truncated("header"));
     }
@@ -358,7 +357,12 @@ pub fn parse_bee(data: &[u8], secret: &Secret, platform: &str) -> Result<ParsedB
         }
         sections.push((entry.clone(), data[start..=end].to_vec()));
     }
-    Ok(ParsedBee { connector, sections })
+    let selected = entry_index(&connector, platform);
+    Ok(ParsedBee {
+        connector,
+        sections,
+        selected,
+    })
 }
 
 /// Section を復号する。`AssetBundleEndByte > 0` ならバンドル部分だけを返す。
@@ -463,6 +467,7 @@ pub fn parse_disk_format(
     Ok(ParsedBee {
         connector,
         sections: vec![(entry, rest.to_vec())],
+        selected: Some(0),
     })
 }
 

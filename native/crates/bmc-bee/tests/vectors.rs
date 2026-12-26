@@ -61,13 +61,7 @@ fn all_vectors() -> Vec<String> {
     names
 }
 
-fn assert_parse_error(
-    name: &str,
-    data: &[u8],
-    secret: &Secret,
-    expected: &Value,
-    err: &BeeError,
-) {
+fn assert_parse_error(name: &str, expected: &Value, err: &BeeError) {
     let want_class = s(expected, "reason_class");
     assert_eq!(
         err.class(),
@@ -116,7 +110,7 @@ fn vectors_match_expected() {
                 let err = bee::parse_bee(&data, &secret, platform)
                     .err()
                     .unwrap_or_else(|| panic!("[{name}] 失敗するはずが成功しました"));
-                assert_parse_error(&name, &data, &secret, &expected, &err);
+                assert_parse_error(&name, &expected, &err);
             }
             ("error", "section_decrypt") => {
                 // Connector は読めるが、Section の復号で失敗するケース
@@ -128,7 +122,7 @@ fn vectors_match_expected() {
                 let err = bee::decrypt_section(entry, encrypted, &secret)
                     .err()
                     .unwrap_or_else(|| panic!("[{name}] Section 復号は失敗するはず"));
-                assert_parse_error(&name, &data, &secret, &expected, &err);
+                assert_parse_error(&name, &expected, &err);
             }
             other => panic!("[{name}] 未対応の期待値: {other:?}"),
         }

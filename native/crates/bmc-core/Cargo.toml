@@ -1,0 +1,12 @@
+[package]
+name = "bmc-core"
+description = "BasisMC Native の共通基盤（エラー分類・秘匿値・秘匿化）。"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+sha2.workspace = true
+zeroize.workspace = true
