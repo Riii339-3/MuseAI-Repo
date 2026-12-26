@@ -12,6 +12,11 @@ on:
         description: "表示するバージョンの絞り込み（例: 26.4 / 1.21.1）。空なら末尾のみ"
         required: false
         default: ""
+  # このワークフロー自身を編集したときに自動で調査を走らせる
+  # （workflow_dispatch は既定ブランチに無いと起動できないため）
+  push:
+    paths:
+      - ".github/workflows/versions-probe.yml"
 
 permissions:
   contents: read
@@ -23,7 +28,7 @@ jobs:
     steps:
       - name: maven-metadata を読む
         env:
-          FILTER: ${{ inputs.filter }}
+          FILTER: ${{ inputs.filter || '26.4' }}
         run: |
           set -u
           emit() { # $1=ラベル $2=URL
@@ -55,7 +60,7 @@ jobs:
 
       - name: 指定アーティファクトの存在確認（pom を直接引く）
         env:
-          FILTER: ${{ inputs.filter }}
+          FILTER: ${{ inputs.filter || '26.4' }}
         run: |
           set -u
           check() { # $1=ラベル $2=URL
