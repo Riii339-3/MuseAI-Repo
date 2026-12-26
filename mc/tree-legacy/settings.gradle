@@ -1,0 +1,40 @@
+pluginManagement {
+    repositories {
+        maven { url "https://maven.fabricmc.net/" }
+        maven { url "https://maven.architectury.dev/" }
+        maven { url "https://files.minecraftforge.net/maven/" }
+        maven { url "https://maven.kikugie.dev/releases" }
+        gradlePluginPortal()
+    }
+
+    plugins {
+        id 'dev.architectury.loom' version '1.17-SNAPSHOT'
+        id 'dev.architectury.loom-no-remap' version '1.17-SNAPSHOT'
+        id 'architectury-plugin' version '3.5-SNAPSHOT'
+        id 'com.gradleup.shadow' version '9.6.1'
+    }
+}
+
+plugins {
+    id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
+    id 'dev.kikugie.stonecutter' version '0.9.8'
+}
+
+rootProject.name = 'basismc-legacy'
+
+// 1.20.1 は Java 17・難読化あり・Forge が ForgeGradle 世代で、
+// 26.x（難読化なし）と同じツリーに置くと条件分岐が過剰になるため別ツリーにする。
+// （docs/architecture/03-stonecutter.md / 09-directory-layout.md の方針）
+stonecutter {
+    kotlinController = false
+    centralScript = 'build.gradle'
+
+    create(getRootProject()) {
+        versions '1.20.1'
+        vcsVersion = '1.20.1'
+
+        branch 'common'
+        branch 'fabric'
+        branch 'forge'
+    }
+}

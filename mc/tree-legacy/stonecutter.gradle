@@ -1,0 +1,29 @@
+plugins {
+    id 'dev.kikugie.stonecutter'
+    id 'dev.architectury.loom' apply false
+    id 'dev.architectury.loom-no-remap' apply false
+    id 'architectury-plugin' apply false
+    id 'com.gradleup.shadow' apply false
+}
+
+// src/ がどのバージョン向けに書かれているか。
+stonecutter.active '1.20.1'
+
+stonecutter.parameters {
+    // コード中で `/*$ minecraft*/ "1.21.1";` がそのノードのバージョンに置き換わる。
+    swaps.put('minecraft', "\"${current.version}\";")
+}
+
+tasks.register('collectJars', Copy) {
+    group = 'build'
+    description = '全ローダー・全バージョンの配布 jar を build/libs に集める。'
+
+    subprojects.findAll { it.parent?.name in ['fabric', 'forge'] }.each { node ->
+        dependsOn "${node.path}:releaseJar"
+        from(node.layout.buildDirectory.dir('libs')) {
+            include '*.jar'
+            exclude '*-raw.jar', '*-sources.jar', '*-dev-shadow.jar'
+        }
+    }
+    into layout.buildDirectory.dir('libs')
+}
