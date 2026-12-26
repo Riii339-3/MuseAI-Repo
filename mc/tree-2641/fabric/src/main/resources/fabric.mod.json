@@ -12,6 +12,9 @@
   "entrypoints": {
     "main": [
       "io.github.riiimc.basismc.fabric.BasisMCFabric"
+    ],
+    "client": [
+      "io.github.riiimc.basismc.fabric.BasisMCFabricClient"
     ]
   },
   "depends": {
