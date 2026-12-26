@@ -44,15 +44,41 @@ jobs:
           done
           echo "OK: 対象 crate は unsafe を禁止しています"
 
+      # 失敗内容をアノテーション経由で確認できるようにする（ランナーのログ取得ホストに
+      # 到達できない環境からでも結果を読めるようにするため）。
       - name: ビルド
-        run: cargo build --workspace --all-targets
+        run: |
+          set -o pipefail
+          if ! cargo build --workspace --all-targets 2>&1 | tee /tmp/build.log; then
+            python3 ../.github/scripts/rustc_annotate.py /tmp/build.log
+            exit 1
+          fi
 
       - name: テスト（ベクタ適合試験を含む）
-        run: cargo test --workspace --all-targets
+        run: |
+          set -o pipefail
+          if ! cargo test --workspace --all-targets 2>&1 | tee /tmp/test.log; then
+            python3 ../.github/scripts/rustc_annotate.py /tmp/test.log
+            grep -E "^(test |failures:|assertion)" /tmp/test.log | head -40
+            exit 1
+          fi
 
       # 現時点では警告を許容する（コードが固まったら -D warnings に上げる）
       - name: clippy（情報）
-        run: cargo clippy --workspace --all-targets
+        run: |
+          set -o pipefail
+          if ! cargo clippy --workspace --all-targets 2>&1 | tee /tmp/clippy.log; then
+            python3 ../.github/scripts/rustc_annotate.py /tmp/clippy.log
+            exit 1
+          fi
+
+      - name: テスト件数
+        working-directory: .
+        run: |
+          if [ -f /tmp/test.log ]; then
+            grep -cE "^test .* \.\.\. ok$" /tmp/test.log || true
+          fi
+        continue-on-error: true
 
       - name: 依存の監査
         run: |
