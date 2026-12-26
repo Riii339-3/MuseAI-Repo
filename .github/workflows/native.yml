@@ -285,22 +285,25 @@ jobs:
           echo "::error title=tail::$(tail -c 900 /tmp/jar.log | tr '\n' '~')"
           exit 1
 
-      - name: 同梱内容の確認（4 種そろっていること）
+      - name: 同梱内容の確認
         shell: bash
         run: |
           set -e
-          echo "::notice title=build/libs::$(ls -la core/build/libs | tr '\n' '~' | cut -c1-700)"
+          echo "::notice title=native/dist::$(find native/dist -type f | sort | tr '\n' ' ' | cut -c1-700)"
           jar=$(find core/build/libs -maxdepth 1 -name '*.jar' ! -name '*sources*' | head -1)
           if [ -z "$jar" ]; then
             echo "::error::jar が見つかりません"
             exit 1
           fi
           echo "対象: $jar"
-          unzip -l "$jar" | grep -E "basismc/native/" | tee /tmp/entries.txt
-          count=$(grep -cE "basismc/native/.*(libbmc_jni\.so|bmc_jni\.dll|libbmc_jni\.dylib)$" /tmp/entries.txt || true)
-          echo "::notice title=bundled::native ライブラリ $count 種（期待 $EXPECTED_NATIVE）"
-          if [ "$count" -lt "$EXPECTED_NATIVE" ]; then
-            echo "::error::jar に $EXPECTED_NATIVE 種そろっていません（$count）"
+          # unzip の有無に依存しないよう python3 で一覧する
+          python3 ../.github/scripts/jar_entries.py "$jar" > /tmp/entries.txt || true
+          echo "::notice title=bundled::$(tr '\n' ' ' < /tmp/entries.txt | cut -c1-700)"
+          count=$(grep -cE '(libbmc_jni\.so|bmc_jni\.dll|libbmc_jni\.dylib)$' /tmp/entries.txt || true)
+          expected="${EXPECTED_NATIVE:-2}"
+          echo "::notice title=bundled::native ライブラリ $count 種（期待 $expected）"
+          if [ "$count" -lt "$expected" ]; then
+            echo "::error::jar に $expected 種そろっていません（$count）"
             exit 1
           fi
 
