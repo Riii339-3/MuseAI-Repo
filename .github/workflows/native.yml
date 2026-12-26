@@ -297,7 +297,7 @@ jobs:
           fi
           echo "対象: $jar"
           # unzip の有無に依存しないよう python3 で一覧する
-          python3 ../.github/scripts/jar_entries.py "$jar" > /tmp/entries.txt || true
+          python3 .github/scripts/jar_entries.py "$jar" > /tmp/entries.txt || true
           echo "::notice title=bundled::$(tr '\n' ' ' < /tmp/entries.txt | cut -c1-700)"
           count=$(grep -cE '(libbmc_jni\.so|bmc_jni\.dll|libbmc_jni\.dylib)$' /tmp/entries.txt || true)
           expected="${EXPECTED_NATIVE:-2}"
