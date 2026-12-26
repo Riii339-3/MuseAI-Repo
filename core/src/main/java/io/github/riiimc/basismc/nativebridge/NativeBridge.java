@@ -106,10 +106,11 @@ public final class NativeBridge {
         String osKey;
         if (os.contains("linux")) {
             osKey = "linux";
-        } else if (os.contains("win")) {
-            osKey = "windows";
         } else if (os.contains("mac") || os.contains("darwin")) {
+            // "darwin" は "win" を含むため、Windows 判定より先に macOS を判定する
             osKey = "macos";
+        } else if (os.contains("windows")) {
+            osKey = "windows";
         } else {
             osKey = "unknown";
         }
