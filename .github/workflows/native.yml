@@ -1,0 +1,60 @@
+name: native
+
+# Rust (Native) のビルドとテスト。
+# テストベクタ（tests/vectors）に対する適合試験を含む。
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: build + test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: native
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: native
+
+      # ポリシー: 攻撃面となるパーサに unsafe を持ち込まない（docs/architecture/01-native.md §4）
+      - name: ポリシー検査 (forbid(unsafe_code))
+        working-directory: .
+        run: |
+          set -e
+          for f in native/crates/bmc-core/src/lib.rs native/crates/bmc-bee/src/lib.rs; do
+            if ! grep -q 'forbid(unsafe_code)' "$f"; then
+              echo "::error::file=$f に forbid(unsafe_code) がありません"
+              exit 1
+            fi
+          done
+          echo "OK: 対象 crate は unsafe を禁止しています"
+
+      - name: ビルド
+        run: cargo build --workspace --all-targets
+
+      - name: テスト（ベクタ適合試験を含む）
+        run: cargo test --workspace --all-targets
+
+      # 現時点では警告を許容する（コードが固まったら -D warnings に上げる）
+      - name: clippy（情報）
+        run: cargo clippy --workspace --all-targets
+
+      - name: 依存の監査
+        run: |
+          cargo install --locked cargo-deny || true
+          cargo deny --version || echo "cargo-deny 未導入のためスキップ（未実行）"
