@@ -209,10 +209,22 @@ U-17 / P2-5 で、IK（`bmc-anim`）を Java から呼ぶ最初の経路を入�
   **1 スレッド 1 セッション**を前提にする（バッファの実アドレスは `reserve` で
   無効になりうるので、`reserve` 後に取り直す）。
 
+### 脊椎（セッション + 固定区画）
+
+`bmc_anim_spine_reserve(handle, bones)` でバッファを確保し、以後は
+`bmc_anim_spine_bind` / `bmc_anim_spine_solve` を呼ぶ。
+
+- 入力: `[レスト 位置3N + 回転4N][現在 位置3N + 回転4N][目標 32]`。
+  **ボーンごとに交互ではなく、位置と回転で区画を分ける**（Rust 側の読み取り順が唯一の定義）。
+- 出力: `[位置 3N][回転 4N]`。
+- 目標 32 要素: 股関節（位置 3 + 回転 4）／胸（同 7）／頭（同 7）／胸の前方向 3／
+  `chest_hint_weight`・`chest_index`・`clamp_hip_distance`・`hip_position_follow`・
+  `hip_rotation_follow`・`head_follow`・`even_curve`・`neck_look` の 8。
+
 ### 既知の未達
 
 - **§7 の「JNI 呼び出し < 10 回/フレーム」を満たしていない。** いまは 1 要素ずつ
   転送するので 1 回の求解で 110 回呼ぶ。一括転送（`ByteBuffer` + `GetDirectBufferAddress`、
   または `GetFloatArrayElements`）を入れるまで**開発・試験用の経路**として扱う。
-- 繋いであるのは**脚 IK と揺れ**のみ。脊椎・腕・フレーム計画・体格フィットは同じ形で追加する。
+- 繋いであるのは**脚 IK・揺れ・脊椎**。腕・フレーム計画・体格フィットは同じ形で追加する。
 - クライアント（Minecraft）の毎フレーム駆動はまだ無い。骨格の対応付け（Phase 2.7）と同時に入れる。
