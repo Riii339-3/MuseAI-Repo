@@ -65,6 +65,11 @@ pub fn signed_angle_rad(from: Vec3, to: Vec3, axis: Vec3) -> f32 {
     }
 }
 
+/// Unity `Vector3.SignedAngle`（度）。
+pub fn signed_angle_deg(from: Vec3, to: Vec3, axis: Vec3) -> f32 {
+    signed_angle_rad(from, to, axis).to_degrees()
+}
+
 /// 上流 `BasisIKMath.AngleDeg`。
 pub fn angle_deg(from: Vec3, to: Vec3) -> f32 {
     let denom = (from.length_squared() * to.length_squared()).sqrt();

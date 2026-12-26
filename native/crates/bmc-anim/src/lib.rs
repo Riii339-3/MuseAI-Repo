@@ -11,7 +11,7 @@
 //! | [`spine`] | `com.basis.eeriemovement/Spine/RalivIKSpine.cs` | MIT (c) 2026 Raliv and Gator Dragon Games |
 //! | [`leg`] | `com.basis.eeriemovement/Limbs/BasisLegSolveCore.cs` | MIT (c) 2026 Raliv and Gator Dragon Games |
 //! | [`shoulder`] | `com.basis.eeriemovement/Limbs/BasisArmSolveCore.cs` の `BasisShoulderSolveCore` | MIT (c) 2026 Raliv and Gator Dragon Games |
-//! | `arm`（未実装） | `com.basis.eeriemovement/Limbs/BasisArmSolveCore.cs` | MIT |
+//! | [`arm`] | `com.basis.eeriemovement/Limbs/BasisArmSolveCore.cs`（`Solve` / `Pose` / 事前分布） | MIT (c) 2026 Raliv and Gator Dragon Games |
 //! | `jiggle`（未実装） | `com.gator-dragon-games.jigglephysics/Scripts/JiggleJobSimulate.cs` | MIT (c) naelstrof |
 //!
 //! MIT の条件により、移植したファイルには出典と許諾表示の参照を残す
@@ -29,12 +29,16 @@
 
 mod math;
 
+pub mod arm;
 pub mod leg;
 pub mod pose;
 pub mod shoulder;
 pub mod spine;
 
 pub use pose::{Bone, FixedStep, LocalPose, Skeleton, SkeletonError, WorldPose, MAX_BONES};
+pub use arm::{
+    pose as pose_arm, solve as solve_arm, ArmSolveInput, ArmSolveResult, ArmState,
+};
 pub use leg::{solve as solve_leg, LegSolveInput, LegSolveResult};
 pub use shoulder::{
     blend_rotation as blend_shoulder_rotation, blend_step as blend_shoulder_step, ShoulderSolveInput,
