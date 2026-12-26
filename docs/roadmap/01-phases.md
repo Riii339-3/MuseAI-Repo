@@ -49,7 +49,7 @@ Phase 6  統合・最適化
 | 1.6 | BEE 復号の Native 実装 | ✅ **完了**（2026-12-24）。`native/crates/bmc-bee` に Rust 実装。<br>`native` ワークフローで 14 テスト緑（ベクタ 11 種の適合試験を含む）。<br>⚠ ベクタは自作（E2）であり、実 BEE での一致は未確認 |
 | 1.7 | CI（pr-fast / pr-full） | 🚧 **実質完了**。名前は `pr-fast`/`pr-full` ではなく、`mod`（7 ノード）・`native`（4 ターゲット + jar ロード）・`core`（JUnit 9 件 + jdeps）・`BEE vectors` の 4 ワークフローで回している。<br>残り: PR 用の軽量ジョブ分離（今は push で全部走る） |
 | 1.8 | GameTest の骨組み | ✅ **完了**（2026-12-26）。Fabric 1.21.1 / NeoForge 1.21.1 / Forge 1.20.1 の 3 ローダーで、同じ検証内容の GameTest 2 件が CI で実行され成功（各 `All 2 required tests passed :)`）。<br>**残り**: 26.1.2 / 26.4.1 と Forge の 26.x 系は未検証（API が変わるため 1.21.x のみ有効化） |
-| 1.9 | Client Smoke Test | Xvfb で起動〜終了まで通る |
+| 1.9 | Client Smoke Test | ✅ **完了**（2026-12-26）。GitHub ランナー上で Xvfb + ソフトウェア OpenGL を使い、Fabric 1.21.1 のクライアントが起動して描画準備（LWJGL 初期化・テクスチャアトラス生成）まで到達し、mod がロードされ、クラッシュレポートが出ないことを CI で確認 |
 | 1.10 | ネイティブの jar 同梱 | ✅ **完了**（2026-12-26）。jar 内 `basismc/native/<os>-<arch>/` に同梱し、**jar から取り出して実際にロード**（ABI=1）。手動実行時は 4 種、通常 push では Linux 2 種を検証 |
 
 ### 1.10 の証跡（jar 同梱とロード）
@@ -139,6 +139,30 @@ NeoForge `passed=2`、tree-legacy は Forge `passed=2`。いずれも `2 GAME TE
 **限界**: 26.x 系は GameTest の API が変わるため未対応。NeoForge / Forge の 26.x は
 ローダー側の対応が済んでから追加する。
 
+### 1.9 の証跡（クライアント起動試験）
+
+`mod` ワークフローの `client-smoke` ジョブ（run `51915097102`）。
+
+1. `xvfb-run`（1280x720x24）＋ `LIBGL_ALWAYS_SOFTWARE=1` で GUI 無しランナーに画面を作る
+2. `./gradlew :fabric:1.21.1:runClient` を `setsid` で起動
+3. **目印のログ**（`Backend library: LWJGL version` / テクスチャアトラス生成 / `Sound engine started`）が
+   出るまで最大 550 秒待つ
+4. 目印が出たらプロセスグループごと停止し、次を確認して成功とする
+   - 目印に到達したこと（**未到達は失敗**。起動していないのを成功とみなさない）
+   - `run-client/crash-reports/*.txt` が出ていないこと
+   - `BasisMC を初期化しました（loader=fabric` がログにあること（描画だけ進んで mod が無い状態を防ぐ）
+
+実測ログ（2026-12-26）:
+
+```
+[07:27:23] [Render thread/INFO] (Minecraft) Backend library: LWJGL version 3.3.3-snapshot
+[07:27:28] [Render thread/INFO] (Minecraft) Created: 1024x512x4 minecraft:textures/atlas/blocks.png-atlas
+```
+
+**限界**: 「クライアントが立ち上がり描画準備まで進む」ことの確認であって、ワールドに入っての
+描画・VR・入力の検証ではない。目印が出た時点で止めるので、メインメニューまで到達したことの
+厳密な確認でもない（`Sound engine started` は通常メニュー直前で出る）。Fabric 1.21.1 のみ。
+
 ### 1.3 の証跡
 
 `native` ワークフローの `release-targets` ジョブ（マトリクス、`fail-fast: false`）。
@@ -191,10 +215,17 @@ Java から叩く等）はまだ無い。JNI の往復コストやスレッド�
   - `tree-legacy`: 1.20.1 の × fabric + forge（Gradle 実行は Java 21、コンパイルは 17）
   - `tree-2641`: 26.4.1 の fabric のみ
 - 各ジョブは **jar の生成物が揃っていること**を確認してから成功とする（ビルドだけでは通さない）。
-- **限界**: 起動試験は 1.8 の GameTest（3 ローダー）まで。**Client Smoke（1.9）は未実装**なので、
-  「クライアントが起動する」ことはまだ確認していない。26.x 系の GameTest も未対応。
+- **限界**: 起動試験は 1.8 の GameTest（3 ローダー）と 1.9 のクライアント起動（Fabric 1.21.1）まで。
+  26.x 系の GameTest と、NeoForge / Forge のクライアント起動は未対応。
 
 **出口条件**: 上記 1.1〜1.10 が CI 上で緑。**VR・描画・ネットワークは未実装でよい。**
+
+**現状（2026-12-26）**: 1.1〜1.10 はすべて実装済みで CI も緑（`mod` / `core` / `native` / `BEE vectors`）。
+残っているのは**網羅の不足**で、以下は未検証のまま（Phase 1 の出口としては許容し、記録として残す）。
+
+- GameTest は 1.21.x（Fabric / NeoForge）と 1.20.1（Forge）のみ。26.1.2 / 26.4.1 は未対応
+- クライアント起動試験は Fabric 1.21.1 のみ（NeoForge / Forge / 26.x は未実施）
+- ネイティブの実ロードは Linux x86_64 のみ（他 3 ターゲットは jar 同梱まで）
 
 **26.4.1 NeoForge は本フェーズでも以降のフェーズでも実装しない**（D-07）。
 将来追加する際の手順は `03-stonecutter.md` §8 に記録済み。
