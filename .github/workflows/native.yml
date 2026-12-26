@@ -49,28 +49,43 @@ jobs:
       - name: ビルド
         run: |
           set -o pipefail
-          if ! cargo build --workspace --all-targets 2>&1 | tee /tmp/build.log; then
-            python3 ../.github/scripts/rustc_annotate.py /tmp/build.log
-            exit 1
+          cargo build --workspace --all-targets 2>&1 | tee /tmp/build.log && exit 0
+          echo "::error title=diag::出力 $(wc -l < /tmp/build.log) 行"
+          n=0
+          while IFS= read -r line; do
+            echo "::error title=rustc::${line:0:900}"
+            n=$((n+1))
+            [ "$n" -ge 8 ] && break
+          done < <(grep -nE "error" /tmp/build.log || true)
+          if [ "$n" -eq 0 ]; then
+            echo "::error title=rustc-head::$(head -c 800 /tmp/build.log | tr '\n' '~')"
           fi
+          exit 1
 
       - name: テスト（ベクタ適合試験を含む）
         run: |
           set -o pipefail
-          if ! cargo test --workspace --all-targets 2>&1 | tee /tmp/test.log; then
-            python3 ../.github/scripts/rustc_annotate.py /tmp/test.log
-            grep -E "^(test |failures:|assertion)" /tmp/test.log | head -40
-            exit 1
-          fi
+          cargo test --workspace --all-targets 2>&1 | tee /tmp/test.log && exit 0
+          n=0
+          while IFS= read -r line; do
+            echo "::error title=test::${line:0:900}"
+            n=$((n+1))
+            [ "$n" -ge 8 ] && break
+          done < <(grep -nE "^(test .*(FAILED|panicked)|assertion|error|left|right|thread)" /tmp/test.log || true)
+          exit 1
 
       # 現時点では警告を許容する（コードが固まったら -D warnings に上げる）
       - name: clippy（情報）
         run: |
           set -o pipefail
-          if ! cargo clippy --workspace --all-targets 2>&1 | tee /tmp/clippy.log; then
-            python3 ../.github/scripts/rustc_annotate.py /tmp/clippy.log
-            exit 1
-          fi
+          cargo clippy --workspace --all-targets 2>&1 | tee /tmp/clippy.log && exit 0
+          n=0
+          while IFS= read -r line; do
+            echo "::error title=clippy::${line:0:900}"
+            n=$((n+1))
+            [ "$n" -ge 8 ] && break
+          done < <(grep -nE "(^error|^warning)" /tmp/clippy.log || true)
+          exit 1
 
       - name: テスト件数
         working-directory: .
