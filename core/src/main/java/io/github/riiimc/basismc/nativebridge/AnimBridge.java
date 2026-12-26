@@ -729,4 +729,292 @@ public final class AnimBridge {
             }
         }
     }
+
+    /**
+     * 腕 1 本分のセッション（{@code bmc_anim::arm} の `Solve` → `Pose`）。
+     *
+     * <p>平滑化（スワイブル・ポール・ねじれ）の状態は Native 側が持ち、左右で 1 本ずつ用意する。
+     * 入力 63 要素・出力 25 要素の固定長。並びは Rust の {@code ArmSession} が唯一の定義。
+     */
+    public static final class ArmRig implements AutoCloseable {
+
+        /** 入力の要素数。 */
+        public static final int INPUT_FLOATS = 63;
+        /** 出力の要素数。 */
+        public static final int OUTPUT_FLOATS = 25;
+
+        private static final int BUFFER_IN = 20;
+        private static final int BUFFER_OUT = 21;
+
+        private static final int OFF_CHEST = 0;
+        private static final int OFF_SHOULDER = 3;
+        private static final int OFF_REST_ELBOW = 6;
+        private static final int OFF_REST_HAND = 9;
+        private static final int OFF_TARGET = 12;
+        private static final int OFF_HEAD = 15;
+        private static final int OFF_HINT = 18;
+        private static final int OFF_TORSO_UP = 21;
+        private static final int OFF_TORSO_FORWARD = 24;
+        private static final int OFF_TORSO_OUT = 27;
+        private static final int OFF_TARGET_ROTATION = 30;
+        private static final int OFF_REST_HAND_ROTATION = 34;
+        private static final int OFF_REST_MID_ROTATION = 38;
+        private static final int OFF_HINT_ROTATION = 42;
+        private static final int OFF_HAS_HEAD = 46;
+        private static final int OFF_HAS_TRACKER_HINT = 47;
+        private static final int OFF_HAS_HINT_ROTATION = 48;
+        private static final int OFF_HINT_ROTATION_ONLY = 49;
+        private static final int OFF_IS_LEFT = 50;
+        private static final int OFF_DT = 51;
+        private static final int OFF_SMOOTH_TIME = 52;
+        private static final int OFF_MAX_RATE = 53;
+        private static final int OFF_REACH_SOFTNESS = 54;
+        private static final int OFF_REST_UPPER_ROTATION = 55;
+        private static final int OFF_REST_LOWER_ROTATION = 59;
+
+        private final long handle;
+        private final long inputPointer;
+        private final long outputPointer;
+        private boolean closed;
+
+        public ArmRig(boolean isLeft) {
+            long created = NativeBridge.bmcAnimSessionNew();
+            if (created == 0L) {
+                throw new IllegalStateException("セッションを作れませんでした。");
+            }
+            this.handle = created;
+            int code = NativeBridge.bmcAnimArmNew(handle, isLeft ? 1 : 0);
+            if (code != OK) {
+                NativeBridge.bmcAnimSessionFree(handle);
+                throw new IllegalStateException(statusMessage(code));
+            }
+            this.inputPointer = NativeBridge.bmcAnimSessionBuffer(handle, BUFFER_IN);
+            this.outputPointer = NativeBridge.bmcAnimSessionBuffer(handle, BUFFER_OUT);
+            if (inputPointer == 0L || outputPointer == 0L
+                    || NativeBridge.bmcAnimSessionBufferLength(handle, BUFFER_IN) != INPUT_FLOATS
+                    || NativeBridge.bmcAnimSessionBufferLength(handle, BUFFER_OUT) != OUTPUT_FLOATS) {
+                NativeBridge.bmcAnimSessionFree(handle);
+                throw new IllegalStateException("バッファの長さが想定と違います。");
+            }
+            setBoolean(OFF_IS_LEFT, isLeft);
+            setTiming(1f / 90f, 0.08f, 720f, 0f);
+            setVec3(OFF_TORSO_UP, 0f, 1f, 0f);
+            setVec3(OFF_TORSO_FORWARD, 0f, 0f, 1f);
+            setVec3(OFF_TORSO_OUT, isLeft ? -1f : 1f, 0f, 0f);
+            setQuat(OFF_TARGET_ROTATION, 0f, 0f, 0f, 1f);
+            setQuat(OFF_REST_HAND_ROTATION, 0f, 0f, 0f, 1f);
+            setQuat(OFF_REST_MID_ROTATION, 0f, 0f, 0f, 1f);
+            setQuat(OFF_HINT_ROTATION, 0f, 0f, 0f, 1f);
+            setQuat(OFF_REST_UPPER_ROTATION, 0f, 0f, 0f, 1f);
+            setQuat(OFF_REST_LOWER_ROTATION, 0f, 0f, 0f, 1f);
+        }
+
+        private void put(int index, float value) {
+            NativeBridge.bmcAnimBufferSet(inputPointer, INPUT_FLOATS, index, value);
+        }
+
+        private void setBoolean(int offset, boolean value) {
+            put(offset, value ? 1f : 0f);
+        }
+
+        private void setVec3(int offset, float x, float y, float z) {
+            put(offset, x);
+            put(offset + 1, y);
+            put(offset + 2, z);
+        }
+
+        private void setQuat(int offset, float x, float y, float z, float w) {
+            put(offset, x);
+            put(offset + 1, y);
+            put(offset + 2, z);
+            put(offset + 3, w);
+        }
+
+        /** 体の基準位置（胸・肩・レストの肘と手）。 */
+        public ArmRig setBody(float[] chest, float[] shoulder, float[] restElbow, float[] restHand) {
+            requireLength(chest, 3);
+            requireLength(shoulder, 3);
+            requireLength(restElbow, 3);
+            requireLength(restHand, 3);
+            setVec3(OFF_CHEST, chest[0], chest[1], chest[2]);
+            setVec3(OFF_SHOULDER, shoulder[0], shoulder[1], shoulder[2]);
+            setVec3(OFF_REST_ELBOW, restElbow[0], restElbow[1], restElbow[2]);
+            setVec3(OFF_REST_HAND, restHand[0], restHand[1], restHand[2]);
+            return this;
+        }
+
+        /** 体の座標系（上・前・外）。 */
+        public ArmRig setTorso(float[] up, float[] forward, float[] out) {
+            requireLength(up, 3);
+            requireLength(forward, 3);
+            requireLength(out, 3);
+            setVec3(OFF_TORSO_UP, up[0], up[1], up[2]);
+            setVec3(OFF_TORSO_FORWARD, forward[0], forward[1], forward[2]);
+            setVec3(OFF_TORSO_OUT, out[0], out[1], out[2]);
+            return this;
+        }
+
+        /** 手の目標（位置と回転）と頭。 */
+        public ArmRig setTarget(float[] position, float[] rotation, float[] head, boolean hasHead) {
+            requireLength(position, 3);
+            requireLength(rotation, 4);
+            setVec3(OFF_TARGET, position[0], position[1], position[2]);
+            setQuat(OFF_TARGET_ROTATION, rotation[0], rotation[1], rotation[2], rotation[3]);
+            if (head != null) {
+                requireLength(head, 3);
+                setVec3(OFF_HEAD, head[0], head[1], head[2]);
+            }
+            setBoolean(OFF_HAS_HEAD, hasHead);
+            return this;
+        }
+
+        /** 肘ヒント。 */
+        public ArmRig setHint(float[] position, boolean trackerHint, float[] rotation,
+                boolean hasHintRotation, boolean rotationOnly) {
+            requireLength(position, 3);
+            setVec3(OFF_HINT, position[0], position[1], position[2]);
+            setBoolean(OFF_HAS_TRACKER_HINT, trackerHint);
+            if (rotation != null) {
+                requireLength(rotation, 4);
+                setQuat(OFF_HINT_ROTATION, rotation[0], rotation[1], rotation[2], rotation[3]);
+            }
+            setBoolean(OFF_HAS_HINT_ROTATION, hasHintRotation);
+            setBoolean(OFF_HINT_ROTATION_ONLY, rotationOnly);
+            return this;
+        }
+
+        /** レストの回転（手・前腕・上腕・前腕の 4 本）。 */
+        public ArmRig setRestRotations(float[] hand, float[] mid, float[] upper, float[] lower) {
+            requireLength(hand, 4);
+            requireLength(mid, 4);
+            requireLength(upper, 4);
+            requireLength(lower, 4);
+            setQuat(OFF_REST_HAND_ROTATION, hand[0], hand[1], hand[2], hand[3]);
+            setQuat(OFF_REST_MID_ROTATION, mid[0], mid[1], mid[2], mid[3]);
+            setQuat(OFF_REST_UPPER_ROTATION, upper[0], upper[1], upper[2], upper[3]);
+            setQuat(OFF_REST_LOWER_ROTATION, lower[0], lower[1], lower[2], lower[3]);
+            return this;
+        }
+
+        /** 時間まわり。 */
+        public ArmRig setTiming(float dt, float smoothTime, float maxRateDeg, float reachSoftness) {
+            put(OFF_DT, dt);
+            put(OFF_SMOOTH_TIME, smoothTime);
+            put(OFF_MAX_RATE, maxRateDeg);
+            put(OFF_REACH_SOFTNESS, reachSoftness);
+            return this;
+        }
+
+        /** 1 フレーム解く。 */
+        public int solve() {
+            checkOpen();
+            return NativeBridge.bmcAnimArmSolve(handle);
+        }
+
+        /** 結果をまとめて読む。 */
+        public ArmResult read() {
+            checkOpen();
+            float[] v = new float[OUTPUT_FLOATS];
+            for (int i = 0; i < OUTPUT_FLOATS; i++) {
+                v[i] = NativeBridge.bmcAnimBufferGet(outputPointer, OUTPUT_FLOATS, i);
+            }
+            return new ArmResult(v);
+        }
+
+        public boolean isClosed() {
+            return closed;
+        }
+
+        @Override
+        public void close() {
+            if (closed) {
+                return;
+            }
+            closed = true;
+            NativeBridge.bmcAnimSessionFree(handle);
+        }
+
+        private void checkOpen() {
+            if (closed) {
+                throw new IllegalStateException("セッションは閉じています。");
+            }
+        }
+
+        private static void requireLength(float[] value, int length) {
+            if (value == null || value.length < length) {
+                throw new IllegalArgumentException(length + " 要素の配列が必要です。");
+            }
+        }
+    }
+
+    /** 腕の結果（Basis の `BasisArmSolveResult` + ポーズ）。 */
+    public static final class ArmResult {
+        private final float[] v;
+
+        ArmResult(float[] v) {
+            this.v = v;
+        }
+
+        public boolean valid() {
+            return v[0] != 0f;
+        }
+
+        public float[] elbow() {
+            return new float[] {v[1], v[2], v[3]};
+        }
+
+        public float[] hand() {
+            return new float[] {v[4], v[5], v[6]};
+        }
+
+        public float[] hinge() {
+            return new float[] {v[7], v[8], v[9]};
+        }
+
+        public float reachRatio() {
+            return v[10];
+        }
+
+        public float elbowDeg() {
+            return v[11];
+        }
+
+        public float humeralDeg() {
+            return v[12];
+        }
+
+        public float pronationDeg() {
+            return v[13];
+        }
+
+        public float wristFlexDeg() {
+            return v[14];
+        }
+
+        public float wristDevDeg() {
+            return v[15];
+        }
+
+        public float[] upperRotation() {
+            return new float[] {v[16], v[17], v[18], v[19]};
+        }
+
+        public float[] lowerRotation() {
+            return new float[] {v[20], v[21], v[22], v[23]};
+        }
+
+        public float forearmRollDeg() {
+            return v[24];
+        }
+
+        /** 全要素が有限か。 */
+        public boolean isFinite() {
+            for (float value : v) {
+                if (!Float.isFinite(value)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+    }
 }
