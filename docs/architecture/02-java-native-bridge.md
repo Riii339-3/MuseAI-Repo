@@ -371,3 +371,14 @@ NeoForge のクライアント側は Stonecutter の `//? if <26.1 {` で囲み�
 - 繋いであるのは**脚 IK・揺れ・脊椎・腕・フレーム計画・体格フィット**（`bmc-anim` の公開 API は全て Java から呼べる）。
 - クライアント（Minecraft）のフックはまだ無い。**バニラの `PlayerModel` に前腕・すね等が無い**ため、
   2 ボーン IK を動かすには部位の分割（Phase 2.7）が先に要る。
+
+## 描画（Phase 2.7）: 分割モデルと Mixin の検証状態
+
+- 分割メッシュ `SplitHumanoidMesh`、モデル差し替え `PlayerRendererMixin`、骨格対応 `SplitModelPose`、
+  肘への反映（`SplitPlayerModel#setupAnim`）は **1.20.1 Fabric / 1.21.1 Fabric / 1.21.1 NeoForge** に入っている。
+- **Mixin の検査**: 起動試験はタイトル画面までなので、プレイヤーの描画（`PlayerRenderer` の生成）が走らない。
+  「モデルを適用しました」のログでは検査できないため、`BasisMixinPlugin#onLoad` が設定の読み込み時に印を出し、
+  CI が `expect_mixin: true` のノード（上記 3 つ）でそのログを検査している。
+  2026-12-26 の実行（`52078418225`）で 3 ノードとも通過＝**Mixin 設定は登録・読み込みされている**。
+- **未確認**: 注入の中身（`model` の差し替え）が実際に効くかは、ワールドに入って誰かが描画される場面でのみ確認できる。
+  26.1 以降は `PlayerRenderer` の場所が変わるため、描画のファイルは `//? if <26.1 {` で外している。
