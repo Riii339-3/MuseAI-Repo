@@ -574,6 +574,8 @@ public final class AnimBridge {
         private final long inputPointer;
         private final long outputPointer;
         private final int inputLength;
+        /** 入力の一括転送（使えなければ `null` でスカラー経路に落ちる）。 */
+        private java.nio.FloatBuffer inputView;
         private boolean closed;
 
         public SpineRig(int bones) {
@@ -599,9 +601,16 @@ public final class AnimBridge {
                 NativeBridge.bmcAnimSessionFree(handle);
                 throw new IllegalStateException("バッファの長さが想定と違います。");
             }
+            // 一括転送: ダイレクトバッファを 1 度だけ取り、以後は JNI を叩かずに書く。
+            java.nio.ByteBuffer direct = NativeBridge.direct(inputPointer, inputLength);
+            this.inputView = direct == null ? null : direct.asFloatBuffer();
         }
 
         private void put(int index, float value) {
+            if (inputView != null) {
+                inputView.put(index, value);
+                return;
+            }
             NativeBridge.bmcAnimBufferSet(inputPointer, inputLength, index, value);
         }
 
@@ -714,6 +723,7 @@ public final class AnimBridge {
                 return;
             }
             closed = true;
+            inputView = null;
             NativeBridge.bmcAnimSessionFree(handle);
         }
 
