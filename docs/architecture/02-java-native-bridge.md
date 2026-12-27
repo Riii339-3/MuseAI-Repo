@@ -382,3 +382,15 @@ NeoForge のクライアント側は Stonecutter の `//? if <26.1 {` で囲み�
   2026-12-26 の実行（`52078418225`）で 3 ノードとも通過＝**Mixin 設定は登録・読み込みされている**。
 - **未確認**: 注入の中身（`model` の差し替え）が実際に効くかは、ワールドに入って誰かが描画される場面でのみ確認できる。
   26.1 以降は `PlayerRenderer` の場所が変わるため、描画のファイルは `//? if <26.1 {` で外している。
+
+## 一括転送（案 A・2026-12-26 採用）
+
+- 方針: `bmc-jni` に **`jni` クレート**を入れ、ネイティブが確保したバッファを
+  **Java のダイレクト `ByteBuffer`** として 1 度だけ渡す。以後は `putFloat`/`getFloat` で書き読みする
+  （1 要素ごとに JNI を叩かない）。`unsafe` は `bmc-jni` に閉じたまま。
+- 入口: C ABI `bmc_anim_write_floats` / `bmc_anim_read_floats`、
+  JNI `NativeBridge.bmcAnimDirectBuffer(ポインタ, 要素数)` → `NativeBridge.direct(...)`（バイト順を環境に合わせる）。
+- 適用済み: **脊椎（`SpineRig`）の入力**。ダイレクトバッファが使えない環境では自動でスカラー経路へ落ちる。
+- 検証: `DirectBufferTest`（Java から書いて JNI で読む／その逆、未初期化は 0）と、脊椎経由の
+  `SkeletonDriver` テストがそのまま通ることで確認。
+- 残り: 揺れ・腕・計画・体格フィット・脚 IK の入出力も同じ形へ移す（§7 の「<10 回/フレーム」へ）。
