@@ -31,3 +31,7 @@ type = "required"
 versionRange = "[${architectury_api_version},)"
 ordering = "AFTER"
 side = "BOTH"
+
+# クライアントの描画（分割メッシュ）へ割り込む Mixin。
+[[mixins]]
+config = "basismc.mixins.json"

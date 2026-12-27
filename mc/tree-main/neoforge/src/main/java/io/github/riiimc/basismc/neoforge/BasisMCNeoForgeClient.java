@@ -18,17 +18,19 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
         bus = EventBusSubscriber.Bus.GAME)
 public final class BasisMCNeoForgeClient {
 
-    private static ClientAnimLoop loop;
+    private static final ClientAnimLoop LOOP = new ClientAnimLoop();
+
+    /** 描画側から状態を見るための入口。 */
+    public static ClientAnimLoop loop() {
+        return LOOP;
+    }
 
     private BasisMCNeoForgeClient() {
     }
 
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
-        if (loop == null) {
-            loop = new ClientAnimLoop();
-        }
-        loop.tick(System.nanoTime());
+        LOOP.tick(System.nanoTime());
     }
 }
 //?}
