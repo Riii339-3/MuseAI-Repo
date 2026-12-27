@@ -369,8 +369,8 @@ NeoForge のクライアント側は Stonecutter の `//? if <26.1 {` で囲み�
   転送するので 1 回の求解で 110 回呼ぶ。一括転送（`ByteBuffer` + `GetDirectBufferAddress`、
   または `GetFloatArrayElements`）を入れるまで**開発・試験用の経路**として扱う。
 - 繋いであるのは**脚 IK・揺れ・脊椎・腕・フレーム計画・体格フィット**（`bmc-anim` の公開 API は全て Java から呼べる）。
-- クライアント（Minecraft）のフックはまだ無い。**バニラの `PlayerModel` に前腕・すね等が無い**ため、
-  2 ボーン IK を動かすには部位の分割（Phase 2.7）が先に要る。
+- クライアントのフックは 7 ノードに入っている（下表と末尾の節を参照）。部位の分割（Phase 2.7）は
+  1.20.1 Fabric / 1.21.1 Fabric / 1.21.1 NeoForge で実装済み。
 
 ## 描画（Phase 2.7）: 分割モデルと Mixin の検証状態
 
