@@ -426,6 +426,15 @@ jobs:
               21
               25
             java_env: JAVA_HOME_21_X64,JAVA_HOME_25_X64
+          - name: 1.20.1 fabric
+            workdir: mc/tree-legacy
+            task: ":fabric:1.20.1:runClient"
+            run_dir: fabric/versions/1.20.1/run-client
+            loader: fabric
+            java_versions: |
+              17
+              21
+            java_env: JAVA_HOME_17_X64,JAVA_HOME_21_X64
           - name: 1.20.1 forge
             workdir: mc/tree-legacy
             task: ":forge:1.20.1:runClient"
