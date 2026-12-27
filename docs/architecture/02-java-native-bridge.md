@@ -390,7 +390,10 @@ NeoForge のクライアント側は Stonecutter の `//? if <26.1 {` で囲み�
   （1 要素ごとに JNI を叩かない）。`unsafe` は `bmc-jni` に閉じたまま。
 - 入口: C ABI `bmc_anim_write_floats` / `bmc_anim_read_floats`、
   JNI `NativeBridge.bmcAnimDirectBuffer(ポインタ, 要素数)` → `NativeBridge.direct(...)`（バイト順を環境に合わせる）。
-- 適用済み: **脊椎（`SpineRig`）の入力**。ダイレクトバッファが使えない環境では自動でスカラー経路へ落ちる。
+- 適用範囲: **全リグの入出力**（脚 IK・揺れ・脊椎・腕・計画・体格フィット）。`AnimBridge` の
+  `writeRaw`/`readRaw` がポインタ（と長さ）ごとに `BulkView` を 1 度だけ作り、
+  以後は `FloatBuffer` で書く・読む。使えない環境では自動でスカラー経路へ落ちる。
+  これで 1 求解あたりの JNI 呼び出しは「バッファ取得 + 求解 1 回」の**数回**になる。
 - 検証: `DirectBufferTest`（Java から書いて JNI で読む／その逆、未初期化は 0）と、脊椎経由の
   `SkeletonDriver` テストがそのまま通ることで確認。
 - 残り: 揺れ・腕・計画・体格フィット・脚 IK の入出力も同じ形へ移す（§7 の「<10 回/フレーム」へ）。
