@@ -40,7 +40,7 @@ public abstract class PlayerRendererMixin {
         this.model = new SplitPlayerModel(root, slim);
         if (!announced) {
             announced = true;
-            LOGGER.info(\"BasisMC の分割モデルを適用しました（部位数={}）\",
+            LOGGER.info("BasisMC の分割モデルを適用しました（部位数={}）",
                     ((SplitPlayerModel) this.model).partCount());
         }
     }
