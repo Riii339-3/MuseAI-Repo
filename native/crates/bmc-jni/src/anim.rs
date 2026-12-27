@@ -1218,7 +1218,8 @@ mod jiggle_tests {
         assert!(handle > 0);
         assert_eq!(session_free(handle), OK);
         assert_eq!(session_free(handle), ERR_HANDLE);
-        assert_eq!(session_new(), handle + 1);
+        // ハンドルは全体で増えるので、他のテストが並行に確保していても「より大きい」だけを見る。
+        assert!(session_new() > handle);
     }
 
     #[test]
