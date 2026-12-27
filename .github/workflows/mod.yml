@@ -409,6 +409,7 @@ jobs:
       matrix:
         include:
           - name: 1.21.1 fabric
+            expect_mixin: true
             workdir: mc/tree-main
             task: ":fabric:1.21.1:runClient"
             run_dir: fabric/versions/1.21.1/run-client
@@ -418,6 +419,7 @@ jobs:
               25
             java_env: JAVA_HOME_21_X64,JAVA_HOME_25_X64
           - name: 1.21.1 neoforge
+            expect_mixin: true
             workdir: mc/tree-main
             task: ":neoforge:1.21.1:runClient"
             run_dir: neoforge/versions/1.21.1/run-client
@@ -427,6 +429,7 @@ jobs:
               25
             java_env: JAVA_HOME_21_X64,JAVA_HOME_25_X64
           - name: 1.20.1 fabric
+            expect_mixin: true
             workdir: mc/tree-legacy
             task: ":fabric:1.20.1:runClient"
             run_dir: fabric/versions/1.20.1/run-client
@@ -436,6 +439,7 @@ jobs:
               21
             java_env: JAVA_HOME_17_X64,JAVA_HOME_21_X64
           - name: 1.20.1 forge
+            expect_mixin: false
             workdir: mc/tree-legacy
             task: ":forge:1.20.1:runClient"
             run_dir: forge/versions/1.20.1/run-client
@@ -523,6 +527,15 @@ jobs:
             echo "::error title=client-smoke::クラッシュレポートが出ています"
             head -c 700 "$run_dir"/crash-reports/*.txt | tr '\n' '~' | sed 's/^/::error title=crash::/'
             exit 1
+          fi
+
+          # Mixin が実際に適用されたか（描画の差し替えが効いているか）をログで確認する。
+          if [ "${{ matrix.expect_mixin }}" = "true" ]; then
+            if ! grep -q "BasisMC の分割モデルを適用しました" /tmp/client.log; then
+              echo "::error title=client-smoke::分割モデルを適用したログが出ていません（Mixin が効いていない）"
+              exit 1
+            fi
+            echo "::notice title=mixin::$(grep -m1 '分割モデルを適用しました' /tmp/client.log | cut -c1-300)"
           fi
 
           if ! grep -q "BasisMC を初期化しました（loader=${{ matrix.loader }}" /tmp/client.log; then
