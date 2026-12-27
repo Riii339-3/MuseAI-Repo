@@ -36,8 +36,9 @@ public final class SplitHumanoidMesh {
                 PartPose.ZERO);
 
         // PlayerModel が期待する子は、分割していないものも空の箱として用意する。
+        // バージョンで名前が違う（1.21 系は pants）。余分な子は無害なので両方を用意する。
         for (String empty : new String[] {"ear", "cloak", "left_sleeve", "right_sleeve",
-                "left_pant", "right_pant", "jacket"}) {
+                "left_pant", "right_pant", "left_pants", "right_pants", "jacket"}) {
             root.addOrReplaceChild(empty, CubeListBuilder.create(), PartPose.ZERO);
         }
 
