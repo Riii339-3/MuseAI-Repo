@@ -6,8 +6,11 @@ import java.util.HashMap;
 import java.util.Map;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import io.github.riiimc.basismc.fabric.BasisMCFabricClient;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.util.Mth;
 
 /**
  * 分割した人の形のプレイヤーモデル（U-17 / P2-5 / Phase 2.7）。
@@ -29,6 +32,16 @@ public final class SplitPlayerModel extends PlayerModel<net.minecraft.client.pla
             parts.put(split.lowerSlot(), upper.getChild(split.partName() + "_lower"));
         }
         parts.put(BoneSlot.HEAD, root.getChild("head"));
+    }
+
+    @Override
+    public void setupAnim(AbstractClientPlayer entity, float limbSwing, float limbSwingAmount,
+            float ageInTicks, float netHeadYaw, float headPitch) {
+        super.setupAnim(entity, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch);
+        var loop = BasisMCFabricClient.loop();
+        if (loop.isRunning() && loop.hasTargets() && loop.output() != null) {
+            SplitModelPose.applyIkOutput(loop.output(), this);
+        }
     }
 
     /** 役割 → 部位（未対応は `null`）。 */

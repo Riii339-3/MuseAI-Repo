@@ -53,6 +53,16 @@ public final class SplitModelPose {
         applyTo(skeleton, model, BoneSlot.RIGHT_LOWER_LEG);
     }
 
+    /**
+     * IK が実際に書いた部位（肘＝前腕）だけを当てる。
+     *
+     * <p>脊椎・腿はバニラの姿勢と重なるので、ここでは触らない（歩行アニメを壊さない）。
+     */
+    public static void applyIkOutput(AnimSkeleton skeleton, SplitPlayerModel model) {
+        applyTo(skeleton, model, BoneSlot.LEFT_FOREARM);
+        applyTo(skeleton, model, BoneSlot.RIGHT_FOREARM);
+    }
+
     private static void applyTo(AnimSkeleton skeleton, SplitPlayerModel model, BoneSlot slot) {
         ModelPart part = model.part(slot);
         if (part == null) {
