@@ -75,7 +75,10 @@ class BeeLayoutTest {
         // Section 長が負 / 上限超え
         assertEquals(BeeLayout.ERR_SECTION, BeeLayout.readRemote(remoteHeader(100), 200, new int[] {-1}).code());
         // Section がファイル長を超える
-        assertEquals(BeeLayout.ERR_RANGE, BeeLayout.readRemote(remoteHeader(100), 120, new int[] {10}).code());
+        // Connector 100 → 108..117 が Section。ファイルが 110 バイトなら足りない。
+        assertEquals(BeeLayout.ERR_RANGE, BeeLayout.readRemote(remoteHeader(100), 110, new int[] {10}).code());
+        // 117 まで入っていれば通る（境界）。
+        assertTrue(BeeLayout.readRemote(remoteHeader(100), 118, new int[] {10}).ok());
         // ファイル長がヘッダ未満
         assertEquals(BeeLayout.ERR_RANGE, BeeLayout.readRemote(remoteHeader(1), 4, null).code());
         // 件数が多すぎる
