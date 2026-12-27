@@ -304,7 +304,7 @@ Java から叩く等）はまだ無い。JNI の往復コストやスレッド�
 `core` は合成ビルド（`includeBuild`）でノードから参照する。**1.20.1 Forge・1.21.1 Fabric/NeoForge・26.1.2/26.4.1 Fabric はクライアント tick まで配線済み**（クライアント起動試験で毎フレーム駆動を確認）。
 描画は 1.20.1 で `SplitHumanoidMesh` + `SplitPlayerModel` + モデル差し替えの Mixin まで入った（ビルド緑）。
 `BoneSlot` の割り当ても入った（`SplitModelPose`・四元数→オイラー）。1.20.1 Fabric のクライアント起動試験を追加し、
-差し替えを入れた状態で起動することを確認。残りは IK 目標の入力と出力の反映、見た目の確認。
+差し替えを入れた状態で起動することを確認。IK の目標（`IkTargets`・重みつき）まで入った。残りはクライアント側で目標を作る処理と出力の反映、見た目の確認。
 （[`architecture/02-java-native-bridge.md`](../architecture/02-java-native-bridge.md) §10）。
 **毎フレームの一括転送・脊椎/腕/揺れのアダプタ・クライアントの駆動は未接続**
 （[`architecture/02-java-native-bridge.md`](../architecture/02-java-native-bridge.md) §10）。
