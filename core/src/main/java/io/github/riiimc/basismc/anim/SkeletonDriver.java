@@ -28,6 +28,7 @@ public final class SkeletonDriver {
     private int[] spineChain = new int[0];
     private int chestHintIndex = -1;
     private boolean restBound;
+    private IkTargets targets;
     private int lastError = AnimBridge.OK;
 
     /** `binding` は {@link BoneSlot} → 骨格の添字。 */
@@ -117,6 +118,12 @@ public final class SkeletonDriver {
         return code;
     }
 
+    /** IK の目標（`null` なら目標なし＝バニラの姿勢を尊重）。 */
+    public SkeletonDriver setTargets(IkTargets targets) {
+        this.targets = targets;
+        return this;
+    }
+
     /** 直近のエラーコード。 */
     public int lastError() {
         return lastError;
@@ -179,7 +186,22 @@ public final class SkeletonDriver {
         }
         arm.setBody(chest, shoulder, restElbow, restHand);
         arm.setTorso(UP, FORWARD, isLeft ? OUT_LEFT : OUT_RIGHT);
-        arm.setTarget(restHand, IDENTITY, binding.position(input, BoneSlot.HEAD), true);
+        float[] handTarget = restHand;
+        if (targets != null && targets.hasHands()) {
+            // 目標はモデル空間。骨格の原点（骨盤）からの相対で渡す。
+            float[] origin = input.position(spineChain.length > 0 ? spineChain[0] : 0);
+            float[] world = isLeft ? targets.leftHand() : targets.rightHand();
+            handTarget = new float[] {world[0], world[1], world[2]};
+            if (origin != null) {
+                handTarget[0] -= origin[0];
+                handTarget[1] -= origin[1];
+                handTarget[2] -= origin[2];
+                handTarget[0] += origin[0];
+                handTarget[1] += origin[1];
+                handTarget[2] += origin[2];
+            }
+        }
+        arm.setTarget(handTarget, IDENTITY, binding.position(input, BoneSlot.HEAD), true);
         arm.setHint(restElbow, false, IDENTITY, false, false);
     }
 
