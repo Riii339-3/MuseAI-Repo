@@ -18,6 +18,19 @@ package io.github.riiimc.basismc.nativebridge;
  */
 public final class AnimBridge {
 
+    /** ポインタ → 一括ビュー（バッファはリグごとに 1 度だけ確保される）。 */
+    private static final java.util.Map<Long, BulkView> VIEWS = new java.util.HashMap<>();
+
+    /** 入出力の 1 要素書き。ダイレクトバッファが使えれば JNI を叩かない。 */
+    private static void writeRaw(long pointer, int length, int index, float value) {
+        BulkView view = VIEWS.get(pointer);
+        if (view == null) {
+            view = BulkView.of(pointer, length);
+            VIEWS.put(pointer, view);
+        }
+        view.put(index, value);
+    }
+
     /** 出力の 1 要素読み（一括転送へ移すまでの共通経路）。 */
     private static float readRaw(long pointer, int length, int index) {
         return NativeBridge.bmcAnimBufferGet(pointer, length, index);
@@ -312,7 +325,7 @@ public final class AnimBridge {
                 throw new IllegalStateException("セッションは閉じています。");
             }
             for (int i = 0; i < LEG_INPUT_FLOATS; i++) {
-                NativeBridge.bmcAnimBufferSet(inputPointer, LEG_INPUT_FLOATS, i, input.v[i]);
+                writeRaw(inputPointer, LEG_INPUT_FLOATS, i, input.v[i]);
             }
             int code = NativeBridge.bmcAnimLegSolve(
                     inputPointer, LEG_INPUT_FLOATS, outputPointer, LEG_OUTPUT_FLOATS);
@@ -425,26 +438,26 @@ public final class AnimBridge {
             int base = index * POINT_FLOATS;
             // 位置の 3 区画（前・現在・作業）は初回だけ意味を持つ。毎フレーム pose と同期させる。
             for (int slot = 0; slot < 3; slot++) {
-                NativeBridge.bmcAnimBufferSet(pointsPointer, points * POINT_FLOATS, base + slot * 3, poseX);
-                NativeBridge.bmcAnimBufferSet(pointsPointer, points * POINT_FLOATS, base + slot * 3 + 1, poseY);
-                NativeBridge.bmcAnimBufferSet(pointsPointer, points * POINT_FLOATS, base + slot * 3 + 2, poseZ);
+                writeRaw(pointsPointer, points * POINT_FLOATS, base + slot * 3, poseX);
+                writeRaw(pointsPointer, points * POINT_FLOATS, base + slot * 3 + 1, poseY);
+                writeRaw(pointsPointer, points * POINT_FLOATS, base + slot * 3 + 2, poseZ);
             }
-            NativeBridge.bmcAnimBufferSet(pointsPointer, points * POINT_FLOATS, base + 9, poseX);
-            NativeBridge.bmcAnimBufferSet(pointsPointer, points * POINT_FLOATS, base + 10, poseY);
-            NativeBridge.bmcAnimBufferSet(pointsPointer, points * POINT_FLOATS, base + 11, poseZ);
-            NativeBridge.bmcAnimBufferSet(pointsPointer, points * POINT_FLOATS, base + 12, parentPoseX);
-            NativeBridge.bmcAnimBufferSet(pointsPointer, points * POINT_FLOATS, base + 13, parentPoseY);
-            NativeBridge.bmcAnimBufferSet(pointsPointer, points * POINT_FLOATS, base + 14, parentPoseZ);
-            NativeBridge.bmcAnimBufferSet(pointsPointer, points * POINT_FLOATS, base + 15, lengthToParent);
-            NativeBridge.bmcAnimBufferSet(pointsPointer, points * POINT_FLOATS, base + 16, radius);
-            NativeBridge.bmcAnimBufferSet(pointsPointer, points * POINT_FLOATS, base + 17, distanceFromRoot);
-            NativeBridge.bmcAnimBufferSet(pointsPointer, points * POINT_FLOATS, base + 18, parentIndex);
-            NativeBridge.bmcAnimBufferSet(pointsPointer, points * POINT_FLOATS, base + 19, hasTransform ? 1f : 0f);
-            NativeBridge.bmcAnimBufferSet(pointsPointer, points * POINT_FLOATS, base + 20, 1f);
-            NativeBridge.bmcAnimBufferSet(pointsPointer, points * POINT_FLOATS, base + 21, rotationX);
-            NativeBridge.bmcAnimBufferSet(pointsPointer, points * POINT_FLOATS, base + 22, rotationY);
-            NativeBridge.bmcAnimBufferSet(pointsPointer, points * POINT_FLOATS, base + 23, rotationZ);
-            NativeBridge.bmcAnimBufferSet(pointsPointer, points * POINT_FLOATS, base + 24, rotationW);
+            writeRaw(pointsPointer, points * POINT_FLOATS, base + 9, poseX);
+            writeRaw(pointsPointer, points * POINT_FLOATS, base + 10, poseY);
+            writeRaw(pointsPointer, points * POINT_FLOATS, base + 11, poseZ);
+            writeRaw(pointsPointer, points * POINT_FLOATS, base + 12, parentPoseX);
+            writeRaw(pointsPointer, points * POINT_FLOATS, base + 13, parentPoseY);
+            writeRaw(pointsPointer, points * POINT_FLOATS, base + 14, parentPoseZ);
+            writeRaw(pointsPointer, points * POINT_FLOATS, base + 15, lengthToParent);
+            writeRaw(pointsPointer, points * POINT_FLOATS, base + 16, radius);
+            writeRaw(pointsPointer, points * POINT_FLOATS, base + 17, distanceFromRoot);
+            writeRaw(pointsPointer, points * POINT_FLOATS, base + 18, parentIndex);
+            writeRaw(pointsPointer, points * POINT_FLOATS, base + 19, hasTransform ? 1f : 0f);
+            writeRaw(pointsPointer, points * POINT_FLOATS, base + 20, 1f);
+            writeRaw(pointsPointer, points * POINT_FLOATS, base + 21, rotationX);
+            writeRaw(pointsPointer, points * POINT_FLOATS, base + 22, rotationY);
+            writeRaw(pointsPointer, points * POINT_FLOATS, base + 23, rotationZ);
+            writeRaw(pointsPointer, points * POINT_FLOATS, base + 24, rotationW);
         }
 
         /** 点のパラメータを書く。 */
@@ -455,19 +468,19 @@ public final class AnimBridge {
             checkIndex(index, points, "点");
             int base = index * PARAM_FLOATS;
             int len = points * PARAM_FLOATS;
-            NativeBridge.bmcAnimBufferSet(paramsPointer, len, base, rootElasticity);
-            NativeBridge.bmcAnimBufferSet(paramsPointer, len, base + 1, angleElasticity);
-            NativeBridge.bmcAnimBufferSet(paramsPointer, len, base + 2, angleLimited ? 1f : 0f);
-            NativeBridge.bmcAnimBufferSet(paramsPointer, len, base + 3, angleLimit);
-            NativeBridge.bmcAnimBufferSet(paramsPointer, len, base + 4, angleLimitSoften);
-            NativeBridge.bmcAnimBufferSet(paramsPointer, len, base + 5, lengthElasticity);
-            NativeBridge.bmcAnimBufferSet(paramsPointer, len, base + 6, elasticitySoften);
-            NativeBridge.bmcAnimBufferSet(paramsPointer, len, base + 7, gravityMultiplier);
-            NativeBridge.bmcAnimBufferSet(paramsPointer, len, base + 8, blend);
-            NativeBridge.bmcAnimBufferSet(paramsPointer, len, base + 9, airDrag);
-            NativeBridge.bmcAnimBufferSet(paramsPointer, len, base + 10, drag);
-            NativeBridge.bmcAnimBufferSet(paramsPointer, len, base + 11, ignoreRootMotion);
-            NativeBridge.bmcAnimBufferSet(paramsPointer, len, base + 12, collisionRadius);
+            writeRaw(paramsPointer, len, base, rootElasticity);
+            writeRaw(paramsPointer, len, base + 1, angleElasticity);
+            writeRaw(paramsPointer, len, base + 2, angleLimited ? 1f : 0f);
+            writeRaw(paramsPointer, len, base + 3, angleLimit);
+            writeRaw(paramsPointer, len, base + 4, angleLimitSoften);
+            writeRaw(paramsPointer, len, base + 5, lengthElasticity);
+            writeRaw(paramsPointer, len, base + 6, elasticitySoften);
+            writeRaw(paramsPointer, len, base + 7, gravityMultiplier);
+            writeRaw(paramsPointer, len, base + 8, blend);
+            writeRaw(paramsPointer, len, base + 9, airDrag);
+            writeRaw(paramsPointer, len, base + 10, drag);
+            writeRaw(paramsPointer, len, base + 11, ignoreRootMotion);
+            writeRaw(paramsPointer, len, base + 12, collisionRadius);
         }
 
         /**
@@ -481,30 +494,30 @@ public final class AnimBridge {
             }
             int base = index * COLLIDER_FLOATS;
             int len = colliders * COLLIDER_FLOATS;
-            NativeBridge.bmcAnimBufferSet(collidersPointer, len, base, kind);
-            NativeBridge.bmcAnimBufferSet(collidersPointer, len, base + 1, radius);
-            NativeBridge.bmcAnimBufferSet(collidersPointer, len, base + 2, height);
-            NativeBridge.bmcAnimBufferSet(collidersPointer, len, base + 3, axis);
+            writeRaw(collidersPointer, len, base, kind);
+            writeRaw(collidersPointer, len, base + 1, radius);
+            writeRaw(collidersPointer, len, base + 2, height);
+            writeRaw(collidersPointer, len, base + 3, axis);
             for (int i = 0; i < 16; i++) {
-                NativeBridge.bmcAnimBufferSet(collidersPointer, len, base + 4 + i, matrix[i]);
+                writeRaw(collidersPointer, len, base + 4 + i, matrix[i]);
             }
-            NativeBridge.bmcAnimBufferSet(collidersPointer, len, base + 20, enabled ? 1f : 0f);
+            writeRaw(collidersPointer, len, base + 20, enabled ? 1f : 0f);
         }
 
         /** 重力・substeps・刻み・風・時刻を書く（毎フレーム）。 */
         public void setConfig(float gravityX, float gravityY, float gravityZ, int substeps,
                 float fixedDelta, float windX, float windY, float windZ, float windGust,
                 double timeStamp) {
-            NativeBridge.bmcAnimBufferSet(configPointer, CONFIG_FLOATS, 0, gravityX);
-            NativeBridge.bmcAnimBufferSet(configPointer, CONFIG_FLOATS, 1, gravityY);
-            NativeBridge.bmcAnimBufferSet(configPointer, CONFIG_FLOATS, 2, gravityZ);
-            NativeBridge.bmcAnimBufferSet(configPointer, CONFIG_FLOATS, 3, substeps);
-            NativeBridge.bmcAnimBufferSet(configPointer, CONFIG_FLOATS, 4, fixedDelta);
-            NativeBridge.bmcAnimBufferSet(configPointer, CONFIG_FLOATS, 5, windX);
-            NativeBridge.bmcAnimBufferSet(configPointer, CONFIG_FLOATS, 6, windY);
-            NativeBridge.bmcAnimBufferSet(configPointer, CONFIG_FLOATS, 7, windZ);
-            NativeBridge.bmcAnimBufferSet(configPointer, CONFIG_FLOATS, 8, windGust);
-            NativeBridge.bmcAnimBufferSet(configPointer, CONFIG_FLOATS, 9, (float) timeStamp);
+            writeRaw(configPointer, CONFIG_FLOATS, 0, gravityX);
+            writeRaw(configPointer, CONFIG_FLOATS, 1, gravityY);
+            writeRaw(configPointer, CONFIG_FLOATS, 2, gravityZ);
+            writeRaw(configPointer, CONFIG_FLOATS, 3, substeps);
+            writeRaw(configPointer, CONFIG_FLOATS, 4, fixedDelta);
+            writeRaw(configPointer, CONFIG_FLOATS, 5, windX);
+            writeRaw(configPointer, CONFIG_FLOATS, 6, windY);
+            writeRaw(configPointer, CONFIG_FLOATS, 7, windZ);
+            writeRaw(configPointer, CONFIG_FLOATS, 8, windGust);
+            writeRaw(configPointer, CONFIG_FLOATS, 9, (float) timeStamp);
         }
 
         /** 点とパラメータから木を組み直す（点・パラメータを書き終えたら 1 回）。 */
@@ -617,7 +630,7 @@ public final class AnimBridge {
                 inputView.put(index, value);
                 return;
             }
-            NativeBridge.bmcAnimBufferSet(inputPointer, inputLength, index, value);
+            writeRaw(inputPointer, inputLength, index, value);
         }
 
         private void putBoneAt(int sectionOffset, int index, float x, float y, float z,
@@ -1107,7 +1120,7 @@ public final class AnimBridge {
         public PlanRig setHandles(float[] values) {
             requireLength(values, HANDLE_FLOATS);
             for (int i = 0; i < HANDLE_FLOATS; i++) {
-                NativeBridge.bmcAnimBufferSet(inputPointer, HANDLE_FLOATS + FACT_FLOATS, i, values[i]);
+                writeRaw(inputPointer, HANDLE_FLOATS + FACT_FLOATS, i, values[i]);
             }
             return this;
         }
@@ -1358,9 +1371,9 @@ public final class AnimBridge {
         private void writeMeasurements(float[] measurements, float maxDeviation) {
             requireLength(measurements, MEASUREMENT_FLOATS);
             for (int i = 0; i < MEASUREMENT_FLOATS; i++) {
-                NativeBridge.bmcAnimBufferSet(inputPointer, MEASUREMENT_FLOATS + 1, i, measurements[i]);
+                writeRaw(inputPointer, MEASUREMENT_FLOATS + 1, i, measurements[i]);
             }
-            NativeBridge.bmcAnimBufferSet(inputPointer, MEASUREMENT_FLOATS + 1, MEASUREMENT_FLOATS, maxDeviation);
+            writeRaw(inputPointer, MEASUREMENT_FLOATS + 1, MEASUREMENT_FLOATS, maxDeviation);
         }
 
         /** 腕の縮尺を解く。戻り値はコード、結果は {@link #readBody()}。 */
@@ -1386,7 +1399,7 @@ public final class AnimBridge {
             checkOpen();
             requireLength(input, SCALE_INPUT_FLOATS);
             for (int i = 0; i < SCALE_INPUT_FLOATS; i++) {
-                NativeBridge.bmcAnimBufferSet(scaleInputPointer, SCALE_INPUT_FLOATS, i, input[i]);
+                writeRaw(scaleInputPointer, SCALE_INPUT_FLOATS, i, input[i]);
             }
             return NativeBridge.bmcAnimFitScale(handle);
         }
