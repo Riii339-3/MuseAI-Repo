@@ -42,6 +42,7 @@ class IkTargetsTest {
         assertThrows(IllegalArgumentException.class,
                 () -> targets.feet(new float[] {0f, 0f, 0f}, new float[] {0f, 0f, 0f}, Float.NaN));
         assertThrows(IllegalArgumentException.class,
-                () -> targets.head(new float[] {0f, 1f, 0f}, new float[] {0f, 0f, 0f, 1f}));
+                // 回転は四元数（4 要素）。3 要素は受けない。
+                () -> targets.head(new float[] {0f, 1f, 0f}, new float[] {0f, 0f, 1f}));
     }
 }
