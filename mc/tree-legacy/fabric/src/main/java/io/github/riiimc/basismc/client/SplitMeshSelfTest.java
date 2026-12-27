@@ -48,7 +48,8 @@ public final class SplitMeshSelfTest {
                         model.partCount(), leftZ, rightZ);
             }
         } catch (Throwable t) {
-            LOGGER.error("BasisMC 描画の自己診断に失敗しました", t);
+            LOGGER.error("BasisMC 描画の自己診断に失敗しました: {}: {}",
+                    t.getClass().getName(), t.getMessage());
         }
     }
 }
