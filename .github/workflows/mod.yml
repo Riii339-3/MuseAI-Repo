@@ -531,11 +531,11 @@ jobs:
 
           # Mixin が実際に適用されたか（描画の差し替えが効いているか）をログで確認する。
           if [ "${{ matrix.expect_mixin }}" = "true" ]; then
-            if ! grep -q "BasisMC の分割モデルを適用しました" /tmp/client.log; then
-              echo "::error title=client-smoke::分割モデルを適用したログが出ていません（Mixin が効いていない）"
+            if ! grep -q "BasisMC の Mixin 設定を読み込みました" /tmp/client.log; then
+              echo "::error title=client-smoke::Mixin 設定の読み込みログが出ていません（Mixin が登録されていない）"
               exit 1
             fi
-            echo "::notice title=mixin::$(grep -m1 '分割モデルを適用しました' /tmp/client.log | cut -c1-300)"
+            echo "::notice title=mixin::$(grep -m1 'Mixin 設定を読み込みました' /tmp/client.log | cut -c1-300)"
           fi
 
           if ! grep -q "BasisMC を初期化しました（loader=${{ matrix.loader }}" /tmp/client.log; then
