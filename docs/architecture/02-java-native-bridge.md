@@ -400,3 +400,17 @@ NeoForge のクライアント側は Stonecutter の `//? if <26.1 {` で囲み�
 - 検証: `DirectBufferTest`（Java から書いて JNI で読む／その逆、未初期化は 0）と、脊椎経由の
   `SkeletonDriver` テストがそのまま通ることで確認。
 - 残り: 揺れ・腕・計画・体格フィット・脚 IK の入出力も同じ形へ移す（§7 の「<10 回/フレーム」へ）。
+
+## 見た目の検証基盤（2026-12-26）
+
+プレイヤーは起動試験では描かれないため、**描画経路の自己診断**を起動時に 1 度だけ回す。
+
+- `SplitMeshSelfTest`: `SplitHumanoidMesh.definition().bakeRoot()` → `SplitPlayerModel` を組み立て、
+  骨格に 90 度（Z 軸）を入れて `SplitModelPose.applyIkOutput` を当て、前腕の `zRot` が π/2 になるかを確かめる。
+- 成功時: `BasisMC 描画の自己診断: OK（部位数=11, 前腕 zRot=1.571）`
+- 失敗時: `BasisMC 描画の自己診断に失敗しました: <例外>: <理由>`（CI は OK が無い / NG を失敗にする）
+- 起動点: Fabric は `ClientModInitializer`、**NeoForge は MOD バスの `FMLClientSetupEvent`**
+  （`ClientTickEvent` はタイトル画面では来ないため）。
+- 部位名の差: 1.21 系の `PlayerModel` は `left_pants` / `right_pants` を要求する（1.20.1 は `left_pant`）。
+  余分な子は無害なので**両方**用意する。
+- 結果（`52113296878`）: 1.20.1 Fabric / 1.21.1 Fabric / 1.21.1 NeoForge の 3 ノードで **OK**。
