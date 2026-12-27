@@ -957,6 +957,55 @@ pub extern "C" fn bmc_anim_session_buffer_len(handle: u64, which: i32) -> u32 {
         .unwrap_or(0)
 }
 
+// ---- 一括転送（§7 の呼び出し回数を減らす）----
+//
+// Java 側はバッファの実アドレスを持っている。1 要素ずつ JNI を叩くと 1 求解で 100 回を超えるので、
+// 「配列まるごと 1 回」で書く・読む口を用意する。`offset` は f32 の要素数で数える。
+
+/// `values`（`len` 要素）を `addr + offset` へまとめて書く。
+///
+/// # Safety
+/// `addr` は有効なバッファの先頭で、`offset + len` がその長さを超えないこと。
+#[no_mangle]
+pub unsafe extern "C" fn bmc_anim_write_floats(
+    addr: i64,
+    offset: i32,
+    values: *const f32,
+    len: i32,
+) -> i32 {
+    if addr <= 0 || values.is_null() || offset < 0 || len < 0 {
+        return -1;
+    }
+    if len == 0 {
+        return 0;
+    }
+    let dst = (addr as *mut f32).add(offset as usize);
+    std::ptr::copy_nonoverlapping(values, dst, len as usize);
+    0
+}
+
+/// `addr + offset` から `len` 要素を `out` へまとめて読む。
+///
+/// # Safety
+/// `addr` は有効なバッファの先頭で、`offset + len` がその長さを超えないこと。
+#[no_mangle]
+pub unsafe extern "C" fn bmc_anim_read_floats(
+    addr: i64,
+    offset: i32,
+    out: *mut f32,
+    len: i32,
+) -> i32 {
+    if addr <= 0 || out.is_null() || offset < 0 || len < 0 {
+        return -1;
+    }
+    if len == 0 {
+        return 0;
+    }
+    let src = (addr as *const f32).add(offset as usize);
+    std::ptr::copy_nonoverlapping(src, out, len as usize);
+    0
+}
+
 // ---- JNI（セッション）----
 
 /// JNI: `NativeBridge#bmcAnimSessionNew()`。
@@ -2707,5 +2756,45 @@ mod fit_tests {
         assert_eq!(fit_body(handle), ERR_INPUT);
         assert_eq!(fit_slack(handle), ERR_INPUT);
         session_free(handle);
+    }
+}
+
+#[cfg(test)]
+mod bulk_tests {
+    use super::*;
+
+    #[test]
+    fn writes_and_reads_a_slice_in_one_call() {
+        let mut buffer = vec![0.0f32; 8];
+        let addr = buffer.as_mut_ptr() as i64;
+        let values = [1.5f32, -2.0, 3.25];
+        // SAFETY: バッファは 8 要素、offset 2 + len 3 は範囲内。
+        let code = unsafe { bmc_anim_write_floats(addr, 2, values.as_ptr(), 3) };
+        assert_eq!(code, 0);
+        assert_eq!(&buffer[2..5], &values);
+        // 範囲外は書かない。
+        assert_eq!(buffer[0], 0.0);
+        assert_eq!(buffer[5], 0.0);
+
+        let mut out = [0.0f32; 3];
+        // SAFETY: 同じ範囲を読む。
+        let code = unsafe { bmc_anim_read_floats(addr, 2, out.as_mut_ptr(), 3) };
+        assert_eq!(code, 0);
+        assert_eq!(out, values);
+    }
+
+    #[test]
+    fn rejects_bad_arguments() {
+        let mut buffer = vec![0.0f32; 4];
+        let addr = buffer.as_mut_ptr() as i64;
+        let values = [1.0f32];
+        assert_eq!(unsafe { bmc_anim_write_floats(0, 0, values.as_ptr(), 1) }, -1);
+        assert_eq!(unsafe { bmc_anim_write_floats(addr, -1, values.as_ptr(), 1) }, -1);
+        assert_eq!(unsafe { bmc_anim_write_floats(addr, 0, std::ptr::null(), 1) }, -1);
+        let mut out = [0.0f32; 1];
+        assert_eq!(unsafe { bmc_anim_read_floats(addr, 0, std::ptr::null_mut(), 1) }, -1);
+        assert_eq!(unsafe { bmc_anim_read_floats(0, 0, out.as_mut_ptr(), 1) }, -1);
+        // 長さ 0 は成功（何もしない）。
+        assert_eq!(unsafe { bmc_anim_write_floats(addr, 0, values.as_ptr(), 0) }, 0);
     }
 }
