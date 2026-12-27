@@ -336,6 +336,7 @@ public final class AnimBridge {
             for (int i = 0; i < LEG_INPUT_FLOATS; i++) {
                 writeRaw(inputPointer, LEG_INPUT_FLOATS, i, input.v[i]);
             }
+            NativeBridge.countJniCall();
             int code = NativeBridge.bmcAnimLegSolve(
                     inputPointer, LEG_INPUT_FLOATS, outputPointer, LEG_OUTPUT_FLOATS);
             if (code != OK) {
@@ -538,6 +539,7 @@ public final class AnimBridge {
         /** 1 フレーム進める。 */
         public int step() {
             checkOpen();
+            NativeBridge.countJniCall();
             return NativeBridge.bmcAnimJiggleStep(handle);
         }
 
@@ -723,6 +725,7 @@ public final class AnimBridge {
         /** 1 フレーム解く。 */
         public int solve() {
             checkOpen();
+            NativeBridge.countJniCall();
             return NativeBridge.bmcAnimSpineSolve(handle);
         }
 
@@ -959,6 +962,7 @@ public final class AnimBridge {
         /** 1 フレーム解く。 */
         public int solve() {
             checkOpen();
+            NativeBridge.countJniCall();
             return NativeBridge.bmcAnimArmSolve(handle);
         }
 
@@ -1153,6 +1157,7 @@ public final class AnimBridge {
         /** フレーム計画を更新する。 */
         public int frame() {
             checkOpen();
+            NativeBridge.countJniCall();
             return NativeBridge.bmcAnimPlanFrame(handle);
         }
 
@@ -1389,6 +1394,7 @@ public final class AnimBridge {
         public int solveBody(float[] measurements, float maxDeviation) {
             checkOpen();
             writeMeasurements(measurements, maxDeviation);
+            NativeBridge.countJniCall();
             return NativeBridge.bmcAnimFitBody(handle);
         }
 
@@ -1410,6 +1416,7 @@ public final class AnimBridge {
             for (int i = 0; i < SCALE_INPUT_FLOATS; i++) {
                 writeRaw(scaleInputPointer, SCALE_INPUT_FLOATS, i, input[i]);
             }
+            NativeBridge.countJniCall();
             return NativeBridge.bmcAnimFitScale(handle);
         }
 

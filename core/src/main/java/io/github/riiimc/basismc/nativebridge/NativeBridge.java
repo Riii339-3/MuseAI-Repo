@@ -165,8 +165,27 @@ public final class NativeBridge {
     /** Native 側の ABI バージョン。{@link #tryLoad()} 成功後にのみ呼ぶこと。 */
     public static native int bmcAbiVersion();
 
+    private static final java.util.concurrent.atomic.AtomicLong JNI_CALLS =
+            new java.util.concurrent.atomic.AtomicLong();
+
+    /** ここまでにネイティブへ入った回数（§7 の呼び出し回数の実測用）。 */
+    public static long jniCalls() {
+        return JNI_CALLS.get();
+    }
+
+    /** カウンタを 0 に戻す。 */
+    public static void resetJniCalls() {
+        JNI_CALLS.set(0L);
+    }
+
+    /** ネイティブへ入る直前に数える。 */
+    static void countJniCall() {
+        JNI_CALLS.incrementAndGet();
+    }
+
     /** ネイティブをバイト順そのままで読む（ダイレクトバッファの既定はビッグエンディアン）。 */
     static java.nio.ByteBuffer direct(long pointer, int floats) {
+        countJniCall();
         java.nio.ByteBuffer buffer = bmcAnimDirectBuffer(pointer, floats);
         return buffer == null ? null : buffer.order(java.nio.ByteOrder.nativeOrder());
     }

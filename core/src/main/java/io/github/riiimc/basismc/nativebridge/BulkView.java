@@ -44,6 +44,7 @@ final class BulkView {
             view.put(index, value);
             return;
         }
+        NativeBridge.countJniCall();
         NativeBridge.bmcAnimBufferSet(pointer, length, index, value);
     }
 
@@ -55,6 +56,7 @@ final class BulkView {
         if (view != null) {
             return view.get(index);
         }
+        NativeBridge.countJniCall();
         return NativeBridge.bmcAnimBufferGet(pointer, length, index);
     }
 
