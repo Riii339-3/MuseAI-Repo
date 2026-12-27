@@ -971,7 +971,7 @@ pub extern "C" fn bmc_anim_session_buffer_len(handle: u64, which: i32) -> u32 {
 /// バッファを解放したあとに使ってはならない。
 #[no_mangle]
 pub extern "system" fn Java_io_github_riiimc_basismc_nativebridge_NativeBridge_bmcAnimDirectBuffer<'local>(
-    env: jni::JNIEnv<'local>,
+    mut env: jni::JNIEnv<'local>,
     _class: jni::objects::JClass<'local>,
     addr: i64,
     floats: i32,
@@ -980,7 +980,8 @@ pub extern "system" fn Java_io_github_riiimc_basismc_nativebridge_NativeBridge_b
         return std::ptr::null_mut();
     }
     let len = (floats as usize).saturating_mul(std::mem::size_of::<f32>());
-    match env.new_direct_byte_buffer(addr as usize as *mut u8, len) {
+    // SAFETY: 呼び出し側が「有効なネイティブバッファ」を渡す契約（Java 側の KDoc / テストで担保）。
+    match unsafe { env.new_direct_byte_buffer(addr as usize as *mut u8, len) } {
         Ok(buffer) => buffer.into_raw(),
         Err(_) => std::ptr::null_mut(),
     }
