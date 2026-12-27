@@ -784,6 +784,9 @@ public final class AnimBridge {
 
         private final long handle;
         private final long inputPointer;
+        /** 入出力の一括アクセス（使えなければ自動でスカラー経路）。 */
+        private BulkView inView;
+        private BulkView outView;
         private final long outputPointer;
         private boolean closed;
 
@@ -820,7 +823,17 @@ public final class AnimBridge {
         }
 
         private void put(int index, float value) {
-            NativeBridge.bmcAnimBufferSet(inputPointer, INPUT_FLOATS, index, value);
+            if (inView == null) {
+                inView = BulkView.of(inputPointer, INPUT_FLOATS);
+            }
+            inView.put(index, value);
+        }
+
+        private float readOutput(int index) {
+            if (outView == null) {
+                outView = BulkView.of(outputPointer, OUTPUT_FLOATS);
+            }
+            return outView.get(index);
         }
 
         private void setBoolean(int offset, boolean value) {
@@ -926,7 +939,7 @@ public final class AnimBridge {
             checkOpen();
             float[] v = new float[OUTPUT_FLOATS];
             for (int i = 0; i < OUTPUT_FLOATS; i++) {
-                v[i] = NativeBridge.bmcAnimBufferGet(outputPointer, OUTPUT_FLOATS, i);
+                v[i] = readOutput(i);
             }
             return new ArmResult(v);
         }
@@ -941,6 +954,14 @@ public final class AnimBridge {
                 return;
             }
             closed = true;
+            if (inView != null) {
+                inView.release();
+                inView = null;
+            }
+            if (outView != null) {
+                outView.release();
+                outView = null;
+            }
             NativeBridge.bmcAnimSessionFree(handle);
         }
 
