@@ -15,3 +15,5 @@ crate-type = ["cdylib", "rlib"]
 bmc-core.workspace = true
 bmc-anim.workspace = true
 glam.workspace = true
+# JNI 関数テーブル（ダイレクトバッファ）を使うため。unsafe はこのクレートに閉じる。
+jni = "0.21"
