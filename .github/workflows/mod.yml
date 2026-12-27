@@ -536,6 +536,16 @@ jobs:
               exit 1
             fi
             echo "::notice title=mixin::$(grep -m1 'Mixin 設定を読み込みました' /tmp/client.log | cut -c1-300)"
+            if grep -q "描画の自己診断: NG\|描画の自己診断に失敗" /tmp/client.log; then
+              echo "::error title=client-smoke::描画の自己診断が失敗しました"
+              grep -m3 "描画の自己診断" /tmp/client.log | sed 's/^/::error title=selftest::/'
+              exit 1
+            fi
+            if ! grep -q "描画の自己診断: OK" /tmp/client.log; then
+              echo "::error title=client-smoke::描画の自己診断のログが出ていません"
+              exit 1
+            fi
+            echo "::notice title=selftest::$(grep -m1 '描画の自己診断: OK' /tmp/client.log | cut -c1-300)"
           fi
 
           if ! grep -q "BasisMC を初期化しました（loader=${{ matrix.loader }}" /tmp/client.log; then
