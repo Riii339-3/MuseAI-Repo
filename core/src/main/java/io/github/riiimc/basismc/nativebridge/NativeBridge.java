@@ -165,6 +165,12 @@ public final class NativeBridge {
     /** Native 側の ABI バージョン。{@link #tryLoad()} 成功後にのみ呼ぶこと。 */
     public static native int bmcAbiVersion();
 
+    /** ネイティブをバイト順そのままで読む（ダイレクトバッファの既定はビッグエンディアン）。 */
+    static java.nio.ByteBuffer direct(long pointer, int floats) {
+        java.nio.ByteBuffer buffer = bmcAnimDirectBuffer(pointer, floats);
+        return buffer == null ? null : buffer.order(java.nio.ByteOrder.nativeOrder());
+    }
+
     // ---- アニメーション（IK・揺れ）用のバッファ（U-17 / P2-5）----
     //
     // JNI のスカラー引数だけを使う。配列（jfloatArray）は JNI 関数テーブルが要るため、
@@ -176,6 +182,14 @@ public final class NativeBridge {
     static native void bmcAnimBufferFree(long pointer, int floats);
 
     static native int bmcAnimBufferSet(long pointer, int floats, int index, float value);
+
+    /**
+     * バッファをダイレクト {@link java.nio.ByteBuffer} として受け取る（U-17 / P2-5 の一括転送）。
+     *
+     * <p>以後は {@code putFloat}/{@code getFloat} で書く・読む。1 要素ごとに JNI を叩かないので、
+     * 求解あたりの呼び出し回数が 1 桁に収まる。**バッファより長く生かしてはならない。**
+     */
+    static native java.nio.ByteBuffer bmcAnimDirectBuffer(long pointer, int floats);
 
     static native float bmcAnimBufferGet(long pointer, int floats, int index);
 

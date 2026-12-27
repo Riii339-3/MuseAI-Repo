@@ -957,6 +957,35 @@ pub extern "C" fn bmc_anim_session_buffer_len(handle: u64, which: i32) -> u32 {
         .unwrap_or(0)
 }
 
+// ---- ダイレクトバッファ（案 A: JNI 関数テーブルを `jni` クレート経由で使う）----
+//
+// Java 側は `ByteBuffer` を 1 回受け取り、以後は `putFloat`/`getFloat` で書く・読む。
+// 1 要素ごとに JNI を叩かないので、求解あたりの呼び出し回数は 1 桁に収まる。
+
+/// `addr` のバッファを Java のダイレクト `ByteBuffer` として返す。
+///
+/// 戻り値は `java.nio.ByteBuffer`（失敗時は `null`）。
+///
+/// # Safety
+/// `addr` は JNI 側で確保した有効なバッファで、`floats * 4` バイト以上あること。
+/// バッファを解放したあとに使ってはならない。
+#[no_mangle]
+pub extern "system" fn Java_io_github_riiimc_basismc_nativebridge_NativeBridge_bmcAnimDirectBuffer<'local>(
+    env: jni::JNIEnv<'local>,
+    _class: jni::objects::JClass<'local>,
+    addr: i64,
+    floats: i32,
+) -> jni::sys::jobject {
+    if addr <= 0 || floats <= 0 {
+        return std::ptr::null_mut();
+    }
+    let len = (floats as usize).saturating_mul(std::mem::size_of::<f32>());
+    match env.new_direct_byte_buffer(addr as usize as *mut u8, len) {
+        Ok(buffer) => buffer.into_raw(),
+        Err(_) => std::ptr::null_mut(),
+    }
+}
+
 // ---- 一括転送（§7 の呼び出し回数を減らす）----
 //
 // Java 側はバッファの実アドレスを持っている。1 要素ずつ JNI を叩くと 1 求解で 100 回を超えるので、
