@@ -31,6 +31,7 @@ public final class BasisMCNeoForgeClient {
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
         LOOP.tick(System.nanoTime());
+        io.github.riiimc.basismc.client.SplitMeshSelfTest.run();
     }
 }
 //?}

@@ -23,6 +23,8 @@ public final class BasisMCFabricClient implements ClientModInitializer {
     public void onInitializeClient() {
         ClientTickEvents.END_CLIENT_TICK.register(client -> LOOP.tick(System.nanoTime()));
         // 起動時に 1 度だけ描画経路を診断する（プレイヤーを描かなくても入口の健全性が分かる）。
+//? if <26.1 {
         io.github.riiimc.basismc.client.SplitMeshSelfTest.run();
+//?}
     }
 }

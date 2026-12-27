@@ -21,5 +21,6 @@ public final class BasisMCFabricClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         ClientTickEvents.END_CLIENT_TICK.register(client -> LOOP.tick(System.nanoTime()));
+        io.github.riiimc.basismc.client.SplitMeshSelfTest.run();
     }
 }
