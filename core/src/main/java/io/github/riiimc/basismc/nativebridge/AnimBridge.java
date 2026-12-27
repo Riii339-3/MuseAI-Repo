@@ -21,19 +21,28 @@ public final class AnimBridge {
     /** ポインタ → 一括ビュー（バッファはリグごとに 1 度だけ確保される）。 */
     private static final java.util.Map<Long, BulkView> VIEWS = new java.util.HashMap<>();
 
+    private static long viewKey(long pointer, int length) {
+        return pointer * 31L + length;
+    }
+
     /** 入出力の 1 要素書き。ダイレクトバッファが使えれば JNI を叩かない。 */
     private static void writeRaw(long pointer, int length, int index, float value) {
-        BulkView view = VIEWS.get(pointer);
+        BulkView view = VIEWS.get(viewKey(pointer, length));
         if (view == null) {
             view = BulkView.of(pointer, length);
-            VIEWS.put(pointer, view);
+            VIEWS.put(viewKey(pointer, length), view);
         }
         view.put(index, value);
     }
 
     /** 出力の 1 要素読み（一括転送へ移すまでの共通経路）。 */
     private static float readRaw(long pointer, int length, int index) {
-        return NativeBridge.bmcAnimBufferGet(pointer, length, index);
+        BulkView view = VIEWS.get(viewKey(pointer, length));
+        if (view == null) {
+            view = BulkView.of(pointer, length);
+            VIEWS.put(viewKey(pointer, length), view);
+        }
+        return view.get(index);
     }
 
 
