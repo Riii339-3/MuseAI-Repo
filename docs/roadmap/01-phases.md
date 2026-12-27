@@ -267,6 +267,17 @@ Java から叩く等）はまだ無い。JNI の往復コストやスレッド�
 
 ---
 
+## Phase 2 — 状態（2026-12-26 更新）
+
+- **P2-5 完了**: JNI バッファ境界、`AnimRuntime`（90 Hz 固定刻み）、骨格の役割対応、一括転送（ダイレクト
+  `ByteBuffer` + `jni` クレート）。1 フレームの JNI 呼び出しは 10 回未満を CI が表明（`JniCallBudgetTest`）。
+- **クライアント配線は 7 ノード完了**（1.20.1 Forge/Fabric、1.21.1 Fabric/NeoForge、26.1.2 Fabric/NeoForge、26.4.1 Fabric）。
+  起動試験 4 本（1.20.1 Fabric/Forge、1.21.1 Fabric/NeoForge）が green。
+- **描画（部位の分割）は 3 ノード完了**: `SplitHumanoidMesh`（`HumanoidSplit` の表から生成）・
+  `SplitPlayerModel`・`PlayerRendererMixin`（モデル差し替え）・`SplitModelPose`（四元数→オイラー）・
+  肘への反映（目標があるときだけ）。
+- 未了: 26.1 以降の描画（`PlayerRenderer` の場所が変わる／延期指示）、描画の目視確認、IK 目標の実入力（Phase 3）。
+
 ## Phase 2：VR・Tracking
 
 **開始条件**:

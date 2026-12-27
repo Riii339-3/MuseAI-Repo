@@ -227,7 +227,10 @@ Unity を実行できないため、**上流の出力を直接は取れない**�
 | P2-4b | 揺れ物理の積分（`JiggleJobSimulate`） | ✅ **完了**（`jiggle/sim.rs`、7 テスト） | Verlet・拘束・カプセル衝突・substeps・風。掴みと広域マップは移植せず（線形走査で代替、doc に明記） |
 | P2-3b | プランナ・体格フィット（`BasisEeriePlanner` / `BasisBodyFitCores`） | ✅ **完了**（`plan.rs` 11 テスト / `fit.rs` 14 テスト） | フレーム計画（肩・腕・脚・足 IK の可否）と体格フィット（対数空間の帯・証拠の蓄積） |
 | P2-4 | Jiggle 物理（Verlet + カプセル + グリッド + substeps + 風） | **入力側のみ完了**（P2-4a）。積分は未着手 | 静止・落下・カプセル衝突のテストが通る |
-| P2-5 | Java アダプタ + JNI バッファ | **一部完了**（全モジュールの境界 + `AnimRuntime` + 骨格の受け皿。Rust 30 テスト / Java 55 テスト） | 一括転送（§7 の呼び出し回数）とクライアント tick への配線（**バニラ 6 部位の分割が前提**）が残り |
+| P2-5 | Java アダプタ + JNI バッファ | ✅ **完了**（`AnimRuntime` / `SkeletonDriver` / `SkeletonBinding` / 一括転送。Rust 157 テスト / Java 72 テスト） | JNI バッファ境界・90Hz 固定刻み・骨格の役割対応・1 フレーム 10 回未満の呼び出し |
+| P2-6 | クライアント配線（7 ノード） | ✅ **完了** | 全ノードでクライアント tick、4 本の起動試験が green |
+| P2-7 | 描画（部位の分割） | ✅ **3 ノードで完了**（1.20.1 Fabric / 1.21.1 Fabric / 1.21.1 NeoForge） | 分割メッシュ・モデル差し替え・肘への反映・Mixin 設定の読み込みを CI で確認 |
+| P2-8 | 描画の残り | 未（26.x は延期指示・見た目の目視確認・目標の実入力は Phase 3） | — |
 
 移植済みのコードは `native/crates/bmc-anim/`（`pose.rs` / `spine.rs` / `leg.rs` / `shoulder.rs` / `arm.rs` /
 `plan.rs` / `fit.rs` / `math.rs` / `jiggle/{params,collider,sim}.rs`）。`cargo test --workspace` で検証し、`native.yml` は
