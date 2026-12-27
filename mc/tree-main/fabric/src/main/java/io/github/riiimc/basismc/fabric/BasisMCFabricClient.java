@@ -12,10 +12,15 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
  */
 public final class BasisMCFabricClient implements ClientModInitializer {
 
-    private final ClientAnimLoop loop = new ClientAnimLoop();
+    private static final ClientAnimLoop LOOP = new ClientAnimLoop();
+
+    /** 描画側から状態を見るための入口。 */
+    public static ClientAnimLoop loop() {
+        return LOOP;
+    }
 
     @Override
     public void onInitializeClient() {
-        ClientTickEvents.END_CLIENT_TICK.register(client -> loop.tick(System.nanoTime()));
+        ClientTickEvents.END_CLIENT_TICK.register(client -> LOOP.tick(System.nanoTime()));
     }
 }
