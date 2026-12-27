@@ -48,6 +48,9 @@ public final class IkTargets {
     public IkTargets head(float[] position, float[] rotation) {
         requireFinite(position, "頭の位置");
         requireFinite(rotation, "頭の回転");
+        if (rotation.length < 4) {
+            throw new IllegalArgumentException("頭の回転は四元数（4 要素）で渡してください。");
+        }
         System.arraycopy(position, 0, headPosition, 0, 3);
         System.arraycopy(rotation, 0, headRotation, 0, 4);
         return this;

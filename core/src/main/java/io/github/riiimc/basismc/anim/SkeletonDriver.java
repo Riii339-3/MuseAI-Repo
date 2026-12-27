@@ -186,20 +186,12 @@ public final class SkeletonDriver {
         }
         arm.setBody(chest, shoulder, restElbow, restHand);
         arm.setTorso(UP, FORWARD, isLeft ? OUT_LEFT : OUT_RIGHT);
-        float[] handTarget = restHand;
+        float[] handTarget;
         if (targets != null && targets.hasHands()) {
-            // 目標はモデル空間。骨格の原点（骨盤）からの相対で渡す。
-            float[] origin = input.position(spineChain.length > 0 ? spineChain[0] : 0);
-            float[] world = isLeft ? targets.leftHand() : targets.rightHand();
-            handTarget = new float[] {world[0], world[1], world[2]};
-            if (origin != null) {
-                handTarget[0] -= origin[0];
-                handTarget[1] -= origin[1];
-                handTarget[2] -= origin[2];
-                handTarget[0] += origin[0];
-                handTarget[1] += origin[1];
-                handTarget[2] += origin[2];
-            }
+            // 目標は骨格と同じモデル空間で渡す（変換は呼び出し側の責務）。
+            handTarget = isLeft ? targets.leftHand() : targets.rightHand();
+        } else {
+            handTarget = restHand;
         }
         arm.setTarget(handTarget, IDENTITY, binding.position(input, BoneSlot.HEAD), true);
         arm.setHint(restElbow, false, IDENTITY, false, false);
