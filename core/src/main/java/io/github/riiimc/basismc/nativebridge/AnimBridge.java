@@ -18,6 +18,12 @@ package io.github.riiimc.basismc.nativebridge;
  */
 public final class AnimBridge {
 
+    /** 出力の 1 要素読み（一括転送へ移すまでの共通経路）。 */
+    private static float readRaw(long pointer, int length, int index) {
+        return NativeBridge.bmcAnimBufferGet(pointer, length, index);
+    }
+
+
     /** 成功。 */
     public static final int OK = 0;
 
@@ -314,7 +320,7 @@ public final class AnimBridge {
                 return code;
             }
             for (int i = 0; i < LEG_OUTPUT_FLOATS; i++) {
-                output.v[i] = NativeBridge.bmcAnimBufferGet(outputPointer, LEG_OUTPUT_FLOATS, i);
+                output.v[i] = readRaw(outputPointer, LEG_OUTPUT_FLOATS, i);
             }
             return code;
         }
@@ -1133,7 +1139,7 @@ public final class AnimBridge {
             checkOpen();
             float[] v = new float[OUTPUT_FLOATS];
             for (int i = 0; i < OUTPUT_FLOATS; i++) {
-                v[i] = NativeBridge.bmcAnimBufferGet(outputPointer, OUTPUT_FLOATS, i);
+                v[i] = readRaw(outputPointer, OUTPUT_FLOATS, i);
             }
             return new PlanView(v);
         }
@@ -1390,7 +1396,7 @@ public final class AnimBridge {
             checkOpen();
             float[] out = new float[BODY_OUTPUT_FLOATS];
             for (int i = 0; i < BODY_OUTPUT_FLOATS; i++) {
-                out[i] = NativeBridge.bmcAnimBufferGet(outputPointer, BODY_OUTPUT_FLOATS, i);
+                out[i] = readRaw(outputPointer, BODY_OUTPUT_FLOATS, i);
             }
             return out;
         }
@@ -1400,7 +1406,7 @@ public final class AnimBridge {
             checkOpen();
             float[] out = new float[SCALE_OUTPUT_FLOATS];
             for (int i = 0; i < SCALE_OUTPUT_FLOATS; i++) {
-                out[i] = NativeBridge.bmcAnimBufferGet(scaleOutputPointer, SCALE_OUTPUT_FLOATS, i);
+                out[i] = readRaw(scaleOutputPointer, SCALE_OUTPUT_FLOATS, i);
             }
             return out;
         }
