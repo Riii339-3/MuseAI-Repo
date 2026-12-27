@@ -1,0 +1,23 @@
+modLoader="javafml"
+loaderVersion="[1,)"
+license="All Rights Reserved"
+
+[[mods]]
+modId="shadercore"
+version="0.1.0-phase1"
+displayName="Shader Core"
+description='''Original shader mod (Phase 1 scaffold).'''
+
+[[dependencies.shadercore]]
+    modId="neoforge"
+    type="required"
+    versionRange="[26.4.1.5-beta,)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.shadercore]]
+    modId="minecraft"
+    type="required"
+    versionRange="[26.4.1,26.5)"
+    ordering="NONE"
+    side="BOTH"

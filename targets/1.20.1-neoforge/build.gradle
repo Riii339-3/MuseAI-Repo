@@ -1,0 +1,29 @@
+plugins {
+    id 'java'
+    // Regular ModDevGradle only supports NeoForge later than 21.0.x;
+    // 1.20.1 uses the official legacyforge variant (LEGACY.md).
+    id 'net.neoforged.moddev.legacyforge' version '2.0.151'
+}
+
+version = mod_version
+group = mod_group_id
+base.archivesName = archives_base_name
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+
+// Shared Shader Engine Core skeleton (design doc section 2.2).
+sourceSets.main.java.srcDir '../../common/src/main/java'
+
+legacyForge {
+    // NeoForge 1.20.1 final build (net.neoforged:forge).
+    // NOTE: whether legacyForge accepts the NeoForged artifact (the official
+    // example uses a MinecraftForge version) is unverified; CI is the check.
+    version = "1.20.1-47.1.106"
+    validateAccessTransformers = true
+    runs {
+        client { client() }
+        server { server() }
+    }
+    mods {
+        shadercore { sourceSet sourceSets.main }
+    }
+}

@@ -1,0 +1,24 @@
+modLoader="javafml"
+loaderVersion="[52,)"
+license="All Rights Reserved"
+clientSideOnly=true
+
+[[mods]]
+modId="shadercore"
+version="0.1.0-phase1"
+displayName="Shader Core"
+description='''Original shader mod (Phase 1 scaffold).'''
+
+[[dependencies.shadercore]]
+    modId="forge"
+    mandatory=true
+    versionRange="[52,)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.shadercore]]
+    modId="minecraft"
+    mandatory=true
+    versionRange="[1.21.1,1.22)"
+    ordering="NONE"
+    side="BOTH"

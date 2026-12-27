@@ -1,0 +1,38 @@
+plugins {
+    id 'java'
+    id 'net.minecraftforge.gradle' version '[7.0.3,8)'
+}
+
+version = '0.1.0-phase1'
+group = 'io.github.riiimc'
+base.archivesName = 'shadercore-1.21.1-forge'
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+// Shared Shader Engine Core skeleton (design doc section 2.2).
+sourceSets.main.java.srcDir '../../common/src/main/java'
+
+minecraft {
+    mappings channel: 'official', version: '1.21.1'
+
+    runs {
+        configureEach {
+            workingDir = layout.projectDirectory.dir('run')
+            systemProperty 'forge.enabledGameTestNamespaces', 'shadercore'
+        }
+        register('client')
+        register('server') {
+            args '--nogui'
+        }
+    }
+}
+
+repositories {
+    minecraft.mavenizer(it)
+    maven fg.forgeMaven
+    maven fg.minecraftLibsMaven
+    mavenCentral()
+}
+
+dependencies {
+    implementation minecraft.dependency('net.minecraftforge:forge:1.21.1-52.1.22')
+}
