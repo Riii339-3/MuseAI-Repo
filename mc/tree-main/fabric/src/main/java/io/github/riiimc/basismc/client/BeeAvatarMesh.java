@@ -110,7 +110,9 @@ public final class BeeAvatarMesh {
         PoseStack.Pose pose = poseStack.last();
         org.joml.Matrix4f matrix = pose.pose();
         org.joml.Matrix3f normalMatrix = pose.normal();
-        org.joml.Vector4f transformed = new org.joml.Vector4f();
+        org.joml.Vector4f positionIn = new org.joml.Vector4f();
+        org.joml.Vector4f positionOut = new org.joml.Vector4f();
+        org.joml.Vector3f normalIn = new org.joml.Vector3f();
         org.joml.Vector3f transformedNormal = new org.joml.Vector3f();
         for (Part part : parts) {
             ResourceLocation texture = part.texture() != null ? part.texture() : blankTexture();
@@ -126,11 +128,11 @@ public final class BeeAvatarMesh {
             for (int indexEntry : part.indices()) {
                 int vi = indexEntry * 3;
                 int ti = indexEntry * 2;
-                matrix.transformPosition(-positions[vi], positions[vi + 1], -positions[vi + 2],
-                        transformed);
-                normalMatrix.transformDirection(-normals[vi], normals[vi + 1], -normals[vi + 2],
-                        transformedNormal);
-                consumer.vertex(transformed.x(), transformed.y(), transformed.z())
+                positionIn.set(-positions[vi], positions[vi + 1], -positions[vi + 2], 1.0f);
+                matrix.transformPosition(positionIn, positionOut);
+                normalIn.set(-normals[vi], normals[vi + 1], -normals[vi + 2]);
+                normalMatrix.transformDirection(normalIn, transformedNormal);
+                consumer.vertex(positionOut.x(), positionOut.y(), positionOut.z())
                         .color(part.red(), part.green(), part.blue(), part.alpha())
                         .uv(uvs[ti], uvs[ti + 1])
                         .overlayCoords(0, 10)
