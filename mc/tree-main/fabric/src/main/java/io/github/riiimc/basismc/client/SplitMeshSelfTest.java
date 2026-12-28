@@ -20,6 +20,40 @@ public final class SplitMeshSelfTest {
     private SplitMeshSelfTest() {
     }
 
+    /** アバター記述から部位を組めるかを確かめる（Phase 3 / P3-5）。 */
+    static void runAvatar() {
+        try {
+            var rigResult = io.github.riiimc.basismc.avatar.AvatarRig.of(java.util.List.of(
+                    new io.github.riiimc.basismc.avatar.AvatarRig.Bone("Hips", -1, 0f, 1f, 0f, 0f, 0f, 0f, 1f),
+                    new io.github.riiimc.basismc.avatar.AvatarRig.Bone("Chest", 0, 0f, 0.2f, 0f, 0f, 0f, 0f, 1f),
+                    new io.github.riiimc.basismc.avatar.AvatarRig.Bone("Head", 1, 0f, 0.25f, 0f, 0f, 0f, 0f, 1f)));
+            if (!rigResult.ok()) {
+                LOGGER.error("BasisMC アバター描画の自己診断: NG（骨格を作れません: {}）", rigResult.code());
+                return;
+            }
+            var rig = rigResult.rig();
+            var modelResult = io.github.riiimc.basismc.avatar.AvatarModel.of(rig, java.util.List.of(
+                    new io.github.riiimc.basismc.avatar.AvatarModel.Box(0, -4f, 0f, -2f, 8f, 12f, 4f, 16, 16, 0),
+                    new io.github.riiimc.basismc.avatar.AvatarModel.Box(2, -4f, -8f, -4f, 8f, 8f, 8f, 0, 0, 0)),
+                    java.util.List.of(new io.github.riiimc.basismc.avatar.AvatarModel.TextureRef("skin.png", 64, 64)));
+            if (!modelResult.ok()) {
+                LOGGER.error("BasisMC アバター描画の自己診断: NG（モデルを作れません: {}）", modelResult.code());
+                return;
+            }
+            net.minecraft.client.model.geom.ModelPart root = AvatarMeshBuilder.bake(
+                    rig, modelResult.model(), 64, 64);
+            if (root == null) {
+                LOGGER.error("BasisMC アバター描画の自己診断: NG（部位を焼けません）");
+                return;
+            }
+            LOGGER.info("BasisMC アバター描画の自己診断: OK（骨={}, 箱={}）",
+                    rig.boneCount(), modelResult.model().boxes().size());
+        } catch (Throwable error) {
+            LOGGER.error("BasisMC アバター描画の自己診断に失敗しました: {}: {}",
+                    error.getClass().getName(), error.getMessage());
+        }
+    }
+
     /** 診断を実行する（例外は投げない）。 */
     public static void run() {
         try {
@@ -48,6 +82,7 @@ public final class SplitMeshSelfTest {
                 LOGGER.error("BasisMC 描画の自己診断: NG（部位数={}, 左={}, 右={}）",
                         model.partCount(), leftZ, rightZ);
             }
+            runAvatar();
         } catch (Throwable t) {
             LOGGER.error("BasisMC 描画の自己診断に失敗しました: {}: {}",
                     t.getClass().getName(), t.getMessage());
