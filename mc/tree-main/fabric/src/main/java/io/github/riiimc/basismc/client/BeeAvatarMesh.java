@@ -11,7 +11,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.DynamicTexture;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 
 /**
@@ -109,6 +108,10 @@ public final class BeeAvatarMesh {
      */
     public void render(PoseStack poseStack, MultiBufferSource bufferSource, int packedLight) {
         PoseStack.Pose pose = poseStack.last();
+        org.joml.Matrix4f matrix = pose.pose();
+        org.joml.Matrix3f normalMatrix = pose.normal();
+        org.joml.Vector4f transformed = new org.joml.Vector4f();
+        org.joml.Vector3f transformedNormal = new org.joml.Vector3f();
         for (Part part : parts) {
             ResourceLocation texture = part.texture() != null ? part.texture() : blankTexture();
             if (texture == null) {
@@ -123,12 +126,17 @@ public final class BeeAvatarMesh {
             for (int indexEntry : part.indices()) {
                 int vi = indexEntry * 3;
                 int ti = indexEntry * 2;
-                consumer.vertex(pose, -positions[vi], positions[vi + 1], -positions[vi + 2])
+                matrix.transformPosition(-positions[vi], positions[vi + 1], -positions[vi + 2],
+                        transformed);
+                normalMatrix.transformDirection(-normals[vi], normals[vi + 1], -normals[vi + 2],
+                        transformedNormal);
+                consumer.vertex(transformed.x(), transformed.y(), transformed.z())
                         .color(part.red(), part.green(), part.blue(), part.alpha())
                         .uv(uvs[ti], uvs[ti + 1])
-                        .overlayCoords(OverlayTexture.NO_OVERLAY)
-                        .uv2(packedLight)
-                        .normal(pose, -normals[vi], normals[vi + 1], -normals[vi + 2])
+                        .overlayCoords(0, 10)
+                        .uv2(packedLight & 0xFFFF, (packedLight >> 16) & 0xFFFF)
+                        .normal(transformedNormal.x(), transformedNormal.y(),
+                                transformedNormal.z())
                         .endVertex();
             }
         }
