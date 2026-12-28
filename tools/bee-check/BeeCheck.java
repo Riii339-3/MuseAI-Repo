@@ -67,22 +67,43 @@ public final class BeeCheck {
         byte[] file = Files.readAllBytes(path);
         System.out.println("BEE 実ファイル試験: 読み込み " + file.length + " バイト");
 
-        // 見込み 1: ファイル全体が 1 ブロック。見込み 2: ディスク形式の 4 バイトヘッダ付き。
-        BeeCipher.Result opened = BeeCipher.decrypt(file, password);
-        String shape = "全体";
-        if (!opened.ok() && file.length > 8) {
-            byte[] tail = java.util.Arrays.copyOfRange(file, 4, file.length);
-            if (BeeBlock.check(tail) == BeeBlock.OK) {
-                opened = BeeCipher.decrypt(tail, password);
-                shape = "4 バイトヘッダ付き";
+        // 実ファイルは「ヘッダ + 暗号化ブロック + 末尾の付加データ」の形があり得るので、
+        // 先頭の数バイトと末尾の数バイトをずらしながら復号を試す（成功した組み合わせを記録する）。
+        int[] starts = {0, 4, 8, 16, 24, 32};
+        int[] trims = {0, 16, 32, 48, 64, 80, 96};
+        BeeCipher.Result opened = null;
+        int usedStart = -1;
+        int usedTrim = -1;
+        int attempts = 0;
+        for (int trim : trims) {
+            for (int s : starts) {
+                int available = file.length - s - trim;
+                int aligned = available / 16 * 16;
+                if (aligned < 48) {
+                    continue;
+                }
+                byte[] block = java.util.Arrays.copyOfRange(file, s, s + aligned);
+                attempts++;
+                BeeCipher.Result result = BeeCipher.decrypt(block, password);
+                if (result.ok()) {
+                    opened = result;
+                    usedStart = s;
+                    usedTrim = trim;
+                    break;
+                }
+            }
+            if (opened != null) {
+                break;
             }
         }
-        if (!opened.ok()) {
-            System.out.println("BEE 実ファイル試験: NG（復号できません: code=" + opened.code() + "）");
+        if (opened == null) {
+            System.out.println("BEE 実ファイル試験: NG（復号できません／試行 " + attempts + " 回）");
             System.exit(1);
         }
+        System.out.println("BEE 実ファイル試験: 復号 OK（先頭=" + usedStart + " バイト, 末尾=" + usedTrim
+                + " バイトを除く, 試行 " + attempts + " 回）");
         byte[] plain = opened.plain();
-        System.out.println("BEE 実ファイル試験: 復号 OK（形=" + shape + ", 平文=" + plain.length + " バイト）");
+        System.out.println("BEE 実ファイル試験: 平文=" + plain.length + " バイト");
 
         // 平文が大きい場合は Connector（`{"Value":` で始まる最初のオブジェクト）だけを取り出す。
         byte[] connectorBytes = plain;
