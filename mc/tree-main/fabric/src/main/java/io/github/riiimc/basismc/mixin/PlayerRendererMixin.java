@@ -16,6 +16,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * プレイヤーのモデルを分割版へ差し替える入口（1.20.1・U-17 / P2-5 / Phase 2.7）。
@@ -33,6 +34,23 @@ public abstract class PlayerRendererMixin {
     @Final
     @Mutable
     private PlayerModel<AbstractClientPlayer> model;
+
+    /**
+     * アバター表示のときだけ、登録したテクスチャへ差し替える（Phase 3）。
+     * 未準備・`split`/`vanilla` モードでは何もしない（＝バニラのスキンのまま）。
+     */
+    @Inject(method = "getTextureLocation", at = @At("HEAD"), cancellable = true)
+    private void basismc$avatarTexture(AbstractClientPlayer player,
+            CallbackInfoReturnable<net.minecraft.resources.ResourceLocation> cir) {
+        if (io.github.riiimc.basismc.client.ClientSettings.displayMode()
+                != io.github.riiimc.basismc.avatar.AvatarDisplayMode.AVATAR) {
+            return;
+        }
+        var id = io.github.riiimc.basismc.client.AvatarTextures.current();
+        if (id != null) {
+            cir.setReturnValue(id);
+        }
+    }
 
     @Inject(method = "<init>", at = @At("RETURN"))
     private void basismc$swapModel(EntityRendererProvider.Context context, boolean slim,

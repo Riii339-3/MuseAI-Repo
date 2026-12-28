@@ -37,6 +37,7 @@ public final class BasisMCFabricClient implements ClientModInitializer {
             // テクスチャは GL の準備後（最初の tick）に登録する。起動初期だと GL が無く落ちる。
             try {
                 io.github.riiimc.basismc.client.SplitMeshSelfTest.runTextureOnce();
+                io.github.riiimc.basismc.client.AvatarTextures.ensure();
             } catch (Throwable ignored) {
                 // 診断の失敗でクライアントを落とさない。
             }

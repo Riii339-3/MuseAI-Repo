@@ -201,7 +201,8 @@ public final class SplitMeshSelfTest {
                 LOGGER.error("BasisMC テクスチャの自己診断: NG（登録できません）");
                 return;
             }
-            LOGGER.info("BasisMC テクスチャの自己診断: OK（id={}）", id);
+            AvatarTextures.ensure();
+            LOGGER.info("BasisMC テクスチャの自己診断: OK（id={}, アバター={}）", id, AvatarTextures.current());
         } catch (Throwable error) {
             LOGGER.error("BasisMC テクスチャの自己診断に失敗しました: {}: {}",
                     error.getClass().getName(), error.getMessage());
