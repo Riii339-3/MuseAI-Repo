@@ -101,6 +101,87 @@ public final class BeeCheck {
             return null;
         }
     }
+
+    /** 巨大な Connector から、必要な 3 項目だけを取り出して小さな JSON に組み直す。 */
+    private static String rebuildConnector(byte[] bytes) {
+        String text = new String(bytes, java.nio.charset.StandardCharsets.ISO_8859_1);
+        String version = quotedAfter(text, "\"UniqueVersion\"");
+        String bundle = valueAfter(text, "\"BasisBundleGenerated\"");
+        String meta = valueAfter(text, "\"MetaData\"");
+        if (bundle == null) {
+            return null;
+        }
+        StringBuilder builder = new StringBuilder("{\"Value\":{");
+        if (version != null) {
+            builder.append("\"UniqueVersion\":\"").append(version).append("\",");
+        }
+        builder.append("\"BasisBundleGenerated\":").append(bundle);
+        if (meta != null) {
+            builder.append(",\"MetaData\":").append(meta);
+        }
+        return builder.append("}}").toString();
+    }
+
+    private static String quotedAfter(String text, String key) {
+        int at = text.indexOf(key);
+        if (at < 0) {
+            return null;
+        }
+        int colon = text.indexOf(':', at + key.length());
+        int open = text.indexOf('"', colon + 1);
+        int close = text.indexOf('"', open + 1);
+        if (colon < 0 || open < 0 || close < 0) {
+            return null;
+        }
+        return text.substring(open + 1, close);
+    }
+
+    /** キーの直後の配列（またはオブジェクト）を対応する括弧まで取り出す。 */
+    private static String valueAfter(String text, String key) {
+        int at = text.indexOf(key);
+        if (at < 0) {
+            return null;
+        }
+        int colon = text.indexOf(':', at + key.length());
+        if (colon < 0) {
+            return null;
+        }
+        int from = text.indexOf('[', colon);
+        int openObj = text.indexOf('{', colon);
+        char openChar = '[';
+        int start = from;
+        if (from < 0 || (openObj >= 0 && openObj < from)) {
+            openChar = '{';
+            start = openObj;
+        }
+        if (start < 0) {
+            return null;
+        }
+        char closeChar = openChar == '[' ? ']' : '}';
+        int depth = 0;
+        boolean inString = false;
+        for (int i = start; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (inString) {
+                if (c == '\\') {
+                    i++;
+                } else if (c == '"') {
+                    inString = false;
+                }
+                continue;
+            }
+            if (c == '"') {
+                inString = true;
+            } else if (c == openChar) {
+                depth++;
+            } else if (c == closeChar) {
+                if (--depth == 0) {
+                    return text.substring(start, i + 1);
+                }
+            }
+        }
+        return null;
+    }
     private static int indexOf(byte[] haystack, byte[] needle) {
         outer:
         for (int i = 0; i + needle.length <= haystack.length; i++) {
@@ -196,6 +277,17 @@ public final class BeeCheck {
                     System.out.println("BEE 実ファイル試験: Connector 部分を切り出しました（"
                             + connectorBytes.length + " バイト）");
                 }
+            }
+        }
+        if (!json.ok()) {
+            // 大きな埋め込み（数十 MB の base64 等）があると全体は読めない。
+            // 必要な部分（UniqueVersion・BasisBundleGenerated・MetaData）だけを取り出して読む。
+            String rebuilt = rebuildConnector(connectorBytes);
+            if (rebuilt != null) {
+                connectorBytes = rebuilt.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                json = Json.parse(connectorBytes);
+                System.out.println("BEE 実ファイル試験: 必要な項目だけを取り出しました（"
+                        + connectorBytes.length + " バイト）");
             }
         }
         System.out.println("BEE 実ファイル試験: JSON " + (json.ok() ? "OK" : "NG code=" + json.code()));
