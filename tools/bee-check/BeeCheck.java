@@ -85,6 +85,22 @@ public final class BeeCheck {
         }
     }
 
+
+    /** パディングを外して復号する（末尾の付加データを気にせず、先頭から読む）。 */
+    private static byte[] rawDecrypt(byte[] file, int from, int length, String password) {
+        try {
+            byte[] salt = java.util.Arrays.copyOfRange(file, from - 32, from - 16);
+            byte[] iv = java.util.Arrays.copyOfRange(file, from - 16, from);
+            byte[] key = BeeCipher.derive(password, salt);
+            javax.crypto.Cipher cipher = javax.crypto.Cipher.getInstance("AES/CBC/NoPadding");
+            cipher.init(javax.crypto.Cipher.DECRYPT_MODE,
+                    new javax.crypto.spec.SecretKeySpec(key, "AES"),
+                    new javax.crypto.spec.IvParameterSpec(iv));
+            return cipher.doFinal(java.util.Arrays.copyOfRange(file, from, from + length));
+        } catch (Throwable error) {
+            return null;
+        }
+    }
     private static int indexOf(byte[] haystack, byte[] needle) {
         outer:
         for (int i = 0; i + needle.length <= haystack.length; i++) {
@@ -141,44 +157,32 @@ public final class BeeCheck {
 
         System.out.println("BEE 実ファイル試験: 読み込み " + file.length + " バイト");
 
-        // 実ファイルは「ヘッダ + 暗号化ブロック + 末尾の付加データ」の形があり得るので、
-        // 先頭の数バイトと末尾の数バイトをずらしながら復号を試す（成功した組み合わせを記録する）。
-        int[] starts = {0, 4, 8, 16, 24, 32};
-        int[] trims = {0, 16, 32, 48, 64, 80, 96};
-        BeeCipher.Result opened = null;
+        // 実ファイルの並び: [8 バイトのヘッダ][salt 16][IV 16][暗号文…]。末尾には付加データが続くので、
+        // パディングを外して復号し、Connector の JSON を切り出して読む（末尾は捨てる）。
+        byte[] plain = null;
         int usedStart = -1;
-        int usedTrim = -1;
-        int attempts = 0;
-        for (int trim : trims) {
-            for (int s : starts) {
-                int available = file.length - s - trim;
-                int aligned = available / 16 * 16;
-                if (aligned < 48) {
-                    continue;
-                }
-                byte[] block = java.util.Arrays.copyOfRange(file, s, s + aligned);
-                attempts++;
-                BeeCipher.Result result = BeeCipher.decrypt(block, password);
-                if (result.ok()) {
-                    opened = result;
-                    usedStart = s;
-                    usedTrim = trim;
-                    break;
-                }
+        for (int s : new int[] {8, 0, 4, 16}) {
+            int from = s + 32;
+            int length = (file.length - from) / 16 * 16;
+            if (length < 512) {
+                continue;
             }
-            if (opened != null) {
+            byte[] candidate = rawDecrypt(file, from, length, password);
+            if (candidate == null) {
+                continue;
+            }
+            if (indexOf(candidate, "{\"Value\"".getBytes(java.nio.charset.StandardCharsets.UTF_8)) >= 0) {
+                plain = candidate;
+                usedStart = s;
                 break;
             }
         }
-        if (opened == null) {
-            System.out.println("BEE 実ファイル試験: NG（復号できません／試行 " + attempts + " 回）");
+        if (plain == null) {
+            System.out.println("BEE 実ファイル試験: NG（Connector を取り出せません）");
             System.exit(1);
         }
-        System.out.println("BEE 実ファイル試験: 復号 OK（先頭=" + usedStart + " バイト, 末尾=" + usedTrim
-                + " バイトを除く, 試行 " + attempts + " 回）");
-        byte[] plain = opened.plain();
-        System.out.println("BEE 実ファイル試験: 平文=" + plain.length + " バイト");
-
+        System.out.println("BEE 実ファイル試験: 復号 OK（先頭=" + usedStart + " バイト, 平文="
+                + plain.length + " バイト）");
         // 平文が大きい場合は Connector（`{"Value":` で始まる最初のオブジェクト）だけを取り出す。
         byte[] connectorBytes = plain;
         Json.Result json = Json.parse(plain);
