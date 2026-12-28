@@ -88,3 +88,11 @@ P3-5/P3-6 を 1.21.1 で作り、P3-8 で他ノードへ写す。
    なお **`Password` フィールドは読んでも保持・ログ出力しない**（仕様 §3.2 の注意）。
 2. **P3-2/P3-3**: アバター記述と `BoneSlot` 対応（ここまで CI だけで完結）
 3. **P3-5**: 1.21.1 で「アバターのメッシュを焼いて自己診断に出す」ところまで
+
+## ネイティブ同梱での駆動検査（2026-12-28）
+
+1.21.1 Fabric のクライアント起動試験で、`native` を `cargo build --release -p bmc-jni` して
+`BASISMC_NATIVE_LIB` に渡す（`expect_running: true`）。そのうえで
+`BasisMC 駆動の自己診断: OK（状態=RUNNING` を必須にした。ネイティブが読めない環境では
+`NATIVE_UNAVAILABLE` も正常として扱う（自己診断側で `NativeBridge.tryLoad()` を見て判定）。
+mod の run `52237948026` で 7/7 緑。
