@@ -178,3 +178,13 @@ CI は 3 ノード（1.20.1 Fabric / 1.21.1 Fabric / 1.21.1 NeoForge）で
 4. `AvatarMeshBuilder` の箱は既に `uvU/uvV` を持つので、`RenderType.entityCutout(id)` を
    モデルへ渡すだけで表示まで届く見込み。テクスチャの受け渡しは `SplitPlayerModel` の
    コンストラクタ引数に足す。
+
+### テクスチャの差し替え入口（1.21.1 Fabric、run `52280541940` で 7/7）
+
+- `client/AvatarTextures` に「表示に使う 1 枚」を置き、最初の tick で用意する
+  （仮の白 64×64。BEE から読んだ画像を貼るのは次の段でここを差し替えるだけ）。
+- `PlayerRendererMixin` に `getTextureLocation` の HEAD 注入を追加。`avatar` モードかつ
+  テクスチャが用意できているときだけ登録した識別子を返し、`split`/`vanilla` では何もしない
+  （＝バニラのスキンのまま）。未準備でも何もしないので落ちない。
+- **未検証**: 実際にプレイヤーを描かない起動試験では、この差し替えが画面に出るかは分からない。
+  注入が例外を出さずにロードされることまでを CI が見ている。目視確認は人の手で行う。
