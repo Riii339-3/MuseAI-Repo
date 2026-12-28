@@ -1,0 +1,69 @@
+import io.github.riiimc.basismc.bee.BeeBlock;
+import io.github.riiimc.basismc.bee.BeeCipher;
+import io.github.riiimc.basismc.bee.BeeConnector;
+import io.github.riiimc.basismc.bee.Json;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+/**
+ * 実ファイル 1 本で「復号 → Connector 読み取り」を通す検査（CI 専用）。
+ *
+ * <p>パスワードは環境変数からのみ受け取り、**標準出力にも例外にも出さない**。
+ * 使い方: `BeeCheck <file> <password-env-name>`。成功で終了コード 0。
+ */
+public final class BeeCheck {
+
+    public static void main(String[] args) throws Exception {
+        if (args.length < 2) {
+            System.out.println("使い方: BeeCheck <file> <password-env-name>");
+            System.exit(2);
+        }
+        Path path = Path.of(args[0]);
+        String password = System.getenv(args[1]);
+        if (password == null || password.isEmpty()) {
+            System.out.println("BEE 実ファイル試験: NG（パスワードが空）");
+            System.exit(1);
+        }
+        byte[] file = Files.readAllBytes(path);
+        System.out.println("BEE 実ファイル試験: 読み込み " + file.length + " バイト");
+
+        // 見込み 1: ファイル全体が 1 ブロック。見込み 2: ディスク形式の 4 バイトヘッダ付き。
+        BeeCipher.Result opened = BeeCipher.decrypt(file, password);
+        String shape = "全体";
+        if (!opened.ok() && file.length > 8) {
+            byte[] tail = java.util.Arrays.copyOfRange(file, 4, file.length);
+            if (BeeBlock.check(tail) == BeeBlock.OK) {
+                opened = BeeCipher.decrypt(tail, password);
+                shape = "4 バイトヘッダ付き";
+            }
+        }
+        if (!opened.ok()) {
+            System.out.println("BEE 実ファイル試験: NG（復号できません: code=" + opened.code() + "）");
+            System.exit(1);
+        }
+        byte[] plain = opened.plain();
+        System.out.println("BEE 実ファイル試験: 復号 OK（形=" + shape + ", 平文=" + plain.length + " バイト）");
+
+        Json.Result json = Json.parse(plain);
+        System.out.println("BEE 実ファイル試験: JSON " + (json.ok() ? "OK" : "NG code=" + json.code()));
+
+        BeeConnector.Result connector = BeeConnector.read(plain);
+        if (!connector.ok()) {
+            System.out.println("BEE 実ファイル試験: Connector NG（code=" + connector.code() + "）");
+            System.exit(1);
+        }
+        System.out.println("BEE 実ファイル試験: Connector OK（版=" + connector.uniqueVersion()
+                + ", Section=" + connector.sections().size() + "）");
+        for (BeeConnector.Section section : connector.sections()) {
+            System.out.println("  - platform=" + section.platform() + ", mode=" + section.assetMode()
+                    + ", endByte=" + section.endByte() + ", format=" + section.formatVersion());
+        }
+        if (connector.meta() != null) {
+            System.out.println("  MetaData: 骨=" + connector.meta().bonesCount()
+                    + ", 種類=" + connector.meta().contentKind()
+                    + ", 三角=" + connector.meta().trianglesCount()
+                    + ", 材質=" + connector.meta().materialCount());
+        }
+        System.out.println("BEE 実ファイル試験: OK（パスワードは表示も保存もしない）");
+    }
+}
