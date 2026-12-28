@@ -151,3 +151,30 @@ BasisMC 反映の自己診断: 左(x=-1.334,y=1.411,z=1.591) 右(x=-1.334,y=-1.4
 - デバッグ目標の**左右対称性**（xz 反転・y 一致。レスト姿勢の向きと揃っている）
 
 core は `tests=106`。
+
+## アバターのテクスチャ（2026-12-28、run `52272446106` で 7/7）
+
+実行時に登録する入口を `client/DynamicAvatarTexture` に置いた。バニラの `TextureManager` に
+`DynamicTexture` を登録するだけなので、loader を問わず同じ手順で動く（Fabric の
+`TextureRegistry` は 1.21.1 の api パッケージに見当たらず、依存を増やさない方針にも合う）。
+
+- `registerBlank(key, w, h, argb)` は空の画像を登録して識別子を返す（自己診断用）。
+- 識別子は `basismc:avatar/<key>`。名前に使えない文字は `_` に落とす。
+- 1.20.1 だけ `new ResourceLocation(ns, path)`、1.21 以降は `fromNamespaceAndPath`。
+
+**踏んだ罠**: Fabric の `onInitializeClient` から登録すると GL がまだ無く **SIGABRT で落ちる**
+（1.20.1 / 1.21.1 の起動試験が 134 で失敗）。最初のクライアント tick まで遅らせて解決した。
+NeoForge は `FMLClientSetupEvent` が遅いのでそのまま動く。
+
+CI は 3 ノード（1.20.1 Fabric / 1.21.1 Fabric / 1.21.1 NeoForge）で
+`BasisMC テクスチャの自己診断: OK（id=basismc:avatar/selftest）` を必須にした。
+
+### 次の設計（BEE の画像を実際に使う）
+
+1. `BeeConnector` で選んだ Section の範囲 → `BeeBlock` → （Phase 5 で復号）→ 画像バイト列。
+2. `NativeImage.read(InputStream)` で読む。読めない画像は 1 文のエラーにして**表示は諦める**
+   （落とさない・例外を出さない）。
+3. 64×64 以外は縮小せず、UV をそのまま使う（BEE の UV は画像内のピクセル座標）。
+4. `AvatarMeshBuilder` の箱は既に `uvU/uvV` を持つので、`RenderType.entityCutout(id)` を
+   モデルへ渡すだけで表示まで届く見込み。テクスチャの受け渡しは `SplitPlayerModel` の
+   コンストラクタ引数に足す。
