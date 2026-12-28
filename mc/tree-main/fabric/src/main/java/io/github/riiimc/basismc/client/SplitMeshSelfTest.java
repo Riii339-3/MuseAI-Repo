@@ -208,5 +208,35 @@ public final class SplitMeshSelfTest {
                     error.getClass().getName(), error.getMessage());
         }
     }
+
+    /** BEE 内の画像を実際に展開して登録できるかを確かめる（Phase 3）。 */
+    static void runImage() {
+        try {
+            java.awt.image.BufferedImage buffered =
+                    new java.awt.image.BufferedImage(64, 64, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+            for (int y = 0; y < 64; y++) {
+                for (int x = 0; x < 64; x++) {
+                    buffered.setRGB(x, y, (x < 32) ? 0xFFFF0000 : 0xFF0000FF);
+                }
+            }
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            if (!javax.imageio.ImageIO.write(buffered, "png", out)) {
+                LOGGER.error("BasisMC 画像の自己診断: NG（試験用の PNG を作れません）");
+                return;
+            }
+            byte[] png = out.toByteArray();
+            var info = io.github.riiimc.basismc.bee.BeeImage.inspect(png);
+            var id = AvatarTextures.setFromBytes(png, "selftest-image");
+            if (!info.ok() || id == null) {
+                LOGGER.error("BasisMC 画像の自己診断: NG（寸法={}, id={}）", info.code(), id);
+                return;
+            }
+            LOGGER.info("BasisMC 画像の自己診断: OK（寸法={}x{}, バイト={}, id={}）",
+                    info.width(), info.height(), png.length, id);
+        } catch (Throwable error) {
+            LOGGER.error("BasisMC 画像の自己診断に失敗しました: {}: {}",
+                    error.getClass().getName(), error.getMessage());
+        }
+    }
 }
 //?}
