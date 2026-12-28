@@ -146,7 +146,6 @@ public final class SplitMeshSelfTest {
                     error.getClass().getName(), error.getMessage());
         }
     }
-}
 
     /**
      * 求解の出力が部位へ入るかを確かめる（Phase 3 / 描画への反映）。
