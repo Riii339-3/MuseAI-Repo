@@ -22,10 +22,11 @@
 
 | 対象 | 状態 |
 | --- | --- |
-| `core` | `tests=112 skipped=0` |
-| `native` | 157 件 |
-| `mod` | 7/7 success（run `52290737161` 以降の系統） |
-| `bee` | 実ファイルで復号〜Connector 読み取り OK（`BEE 実ファイル試験: OK`） |
+| `core` | `tests=119 skipped=0`（run `52308555364`） |
+| `native` | success（run `52308555393`。ベクタ適合試験含む） |
+| `mod` | success（run `52308555331`） |
+| `bee` | 実ファイルで復号〜Connector 読み取り OK（run `52308555354`、ブロック単位復号の新しい `BeeCheck`） |
+| `vectors` | success（run `52308555405`、再生成一致含む） |
 
 ## 1.21.1 Fabric の起動試験が見ているもの（すべて必須）
 
@@ -48,15 +49,18 @@ GL 依存の診断は **20 tick 後**に実行する（起動直後は dt が溜
 - Connector は 2.4 MB で大きな埋め込みを含む。自前パーサの文字列上限は入力上限と同じ 64 MiB に
   引き上げ済みのため、`BeeCheck` は Connector ブロックだけを PKCS7 復号して直接読む
   （旧来の「全体 NoPadding 復号 + 3 項目だけ組み直す」回避策は廃止）
+- 新しい `BeeCheck` の実ファイル結果（run `52308555354`）: Section 6 件の範囲が
+  Connector 直後からファイル末尾（220,251,495）まで隙間なく並ぶことを確認。
+  全 Section とも `AssetBundleEndByte=0`（PSO サイドカー導入前の形式で、Section 全体がバンドル）、
+  `FormatVersion` は未記載（0 として扱う）。Generic(GLTF) は末尾の Section である
 - 外部情報: BasisVR 公式ドキュメント「BEE は複数プラットフォームのアセットを含む多アセットバンドル」
   （`https://docs.basisvr.org/docs/avatars/`, `https://docs.basisvr.org/en/docs/faq`）
 
 ## 次にやるべきこと（優先順）
 
-1. **今回の変更を CI で検証する**: `core`（新規 `BeeFileTest` 含む）/ `native`（`bmc-bee`）/
-   `bee`（新しい `BeeCheck` で実ファイルの Connector をブロック単位で復号）/
-   `vectors`（`assetbundle-endbyte` を上流形式で再生成済み）を緑にする。
-   サンドボックスに Java/cargo が無いため、ローカルでのコンパイル・実行は未検証である。
+1. （完了）BEE 是正変更の CI 検証: `core` tests=119 / `native` / `bee` / `vectors` / `mod` すべて success
+   （run `52308555364` 系統）。サンドボックスに Java/cargo が無くローカル実行はできないため、
+   検証は今後も CI で行う。
 2. **Section の切り出しと復号**: Java 側は `BeeFile`（`openRemote` / `sectionBlock` /
    `assetBundleBlock` / `decryptSection`）を実装済み。Rust `decrypt_section` と Python 参照実装も
    「暗号化側で切り出してから復号」に統一済み。
