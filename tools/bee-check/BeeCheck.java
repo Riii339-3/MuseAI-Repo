@@ -13,6 +13,46 @@ import java.nio.file.Path;
  */
 public final class BeeCheck {
 
+    private static int indexOf(byte[] haystack, byte[] needle) {
+        outer:
+        for (int i = 0; i + needle.length <= haystack.length; i++) {
+            for (int j = 0; j < needle.length; j++) {
+                if (haystack[i + j] != needle[j]) {
+                    continue outer;
+                }
+            }
+            return i;
+        }
+        return -1;
+    }
+
+    /** `{` から始まるオブジェクトの終わり（文字列とエスケープを考慮）。 */
+    private static int matchBrace(byte[] bytes, int start) {
+        int depth = 0;
+        boolean inString = false;
+        for (int i = start; i < bytes.length; i++) {
+            byte c = bytes[i];
+            if (inString) {
+                if (c == '\\') {
+                    i++;
+                } else if (c == '"') {
+                    inString = false;
+                }
+                continue;
+            }
+            if (c == '"') {
+                inString = true;
+            } else if (c == '{') {
+                depth++;
+            } else if (c == '}') {
+                if (--depth == 0) {
+                    return i;
+                }
+            }
+        }
+        return -1;
+    }
+
     public static void main(String[] args) throws Exception {
         if (args.length < 2) {
             System.out.println("使い方: BeeCheck <file> <password-env-name>");
@@ -44,10 +84,24 @@ public final class BeeCheck {
         byte[] plain = opened.plain();
         System.out.println("BEE 実ファイル試験: 復号 OK（形=" + shape + ", 平文=" + plain.length + " バイト）");
 
+        // 平文が大きい場合は Connector（`{"Value":` で始まる最初のオブジェクト）だけを取り出す。
+        byte[] connectorBytes = plain;
         Json.Result json = Json.parse(plain);
+        if (!json.ok()) {
+            int start = indexOf(plain, "{\"Value\"".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            if (start >= 0) {
+                int end = matchBrace(plain, start);
+                if (end > start) {
+                    connectorBytes = java.util.Arrays.copyOfRange(plain, start, end + 1);
+                    json = Json.parse(connectorBytes);
+                    System.out.println("BEE 実ファイル試験: Connector 部分を切り出しました（"
+                            + connectorBytes.length + " バイト）");
+                }
+            }
+        }
         System.out.println("BEE 実ファイル試験: JSON " + (json.ok() ? "OK" : "NG code=" + json.code()));
 
-        BeeConnector.Result connector = BeeConnector.read(plain);
+        BeeConnector.Result connector = BeeConnector.read(connectorBytes);
         if (!connector.ok()) {
             System.out.println("BEE 実ファイル試験: Connector NG（code=" + connector.code() + "）");
             System.exit(1);

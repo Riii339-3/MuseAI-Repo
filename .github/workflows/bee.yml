@@ -66,8 +66,14 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p /tmp/beecheck
-          javac -cp "core/build/libs/*" -d /tmp/beecheck tools/bee-check/BeeCheck.java
-          java -cp "/tmp/beecheck:core/build/libs/*" BeeCheck /tmp/sample.bee BASISMC_BEE_TEST_PASSWORD 2>&1 | tee /tmp/bee.log
+          jar=$(ls core/build/libs/*.jar | head -1)
+          if ! javac -cp "$jar" -d /tmp/beecheck tools/bee-check/BeeCheck.java > /tmp/bee.log 2>&1; then
+            echo "::error title=bee::検査ツールをコンパイルできませんでした"
+            sed -n '1,20p' /tmp/bee.log | sed 's/^/::error title=javac::/'
+            exit 1
+          fi
+          # 検体が大きいのでヒープを広げる（220 MB 級）。標準出力は注釈で読む。
+          java -Xmx3g -cp "/tmp/beecheck:$jar" BeeCheck /tmp/sample.bee BASISMC_BEE_TEST_PASSWORD 2>&1 | tee -a /tmp/bee.log
           # 出力は 1 行ずつ注釈にして、CI の画面から読めるようにする（パスワードは含まれない）。
           while IFS= read -r line; do
             echo "::notice title=bee::${line:0:900}"
