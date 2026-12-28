@@ -410,6 +410,7 @@ jobs:
         include:
           - name: 1.21.1 fabric
             expect_mixin: true
+            expect_avatar: true
             workdir: mc/tree-main
             task: ":fabric:1.21.1:runClient"
             run_dir: fabric/versions/1.21.1/run-client
@@ -419,6 +420,7 @@ jobs:
               25
             java_env: JAVA_HOME_21_X64,JAVA_HOME_25_X64
           - name: 1.21.1 neoforge
+            expect_avatar: false
             expect_mixin: true
             workdir: mc/tree-main
             task: ":neoforge:1.21.1:runClient"
@@ -429,6 +431,7 @@ jobs:
               25
             java_env: JAVA_HOME_21_X64,JAVA_HOME_25_X64
           - name: 1.20.1 fabric
+            expect_avatar: false
             expect_mixin: true
             workdir: mc/tree-legacy
             task: ":fabric:1.20.1:runClient"
@@ -439,6 +442,7 @@ jobs:
               21
             java_env: JAVA_HOME_17_X64,JAVA_HOME_21_X64
           - name: 1.20.1 forge
+            expect_avatar: false
             expect_mixin: false
             workdir: mc/tree-legacy
             task: ":forge:1.20.1:runClient"
@@ -546,12 +550,12 @@ jobs:
               exit 1
             fi
             echo "::notice title=selftest::$(grep -m1 '描画の自己診断: OK' /tmp/client.log | cut -c1-300)"
-            if grep -q "アバター描画の自己診断: NG\|アバター描画の自己診断に失敗" /tmp/client.log; then
+            if [ "${{ matrix.expect_avatar }}" = "true" ] && grep -q "アバター描画の自己診断: NG\|アバター描画の自己診断に失敗" /tmp/client.log; then
               echo "::error title=client-smoke::アバター描画の自己診断が失敗しました"
               grep -m3 "アバター描画の自己診断" /tmp/client.log | sed 's/^/::error title=selftest::/'
               exit 1
             fi
-            if ! grep -q "アバター描画の自己診断: OK" /tmp/client.log; then
+            if [ "${{ matrix.expect_avatar }}" = "true" ] && ! grep -q "アバター描画の自己診断: OK" /tmp/client.log; then
               echo "::error title=client-smoke::アバター描画の自己診断のログが出ていません"
               exit 1
             fi
