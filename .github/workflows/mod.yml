@@ -8,10 +8,13 @@ on:
     branches: ["**"]
     paths:
       - "mc/**"
+      # mc は core を includeBuild で取り込むので、core の変更でも回す。
+      - "core/**"
       - ".github/workflows/mod.yml"
   pull_request:
     paths:
       - "mc/**"
+      - "core/**"
       - ".github/workflows/mod.yml"
   workflow_dispatch:
 
