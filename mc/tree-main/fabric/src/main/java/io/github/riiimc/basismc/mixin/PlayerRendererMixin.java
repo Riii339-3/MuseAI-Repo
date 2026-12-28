@@ -37,12 +37,17 @@ public abstract class PlayerRendererMixin {
     @Inject(method = "<init>", at = @At("RETURN"))
     private void basismc$swapModel(EntityRendererProvider.Context context, boolean slim,
             CallbackInfo ci) {
+        var mode = io.github.riiimc.basismc.client.ClientSettings.displayMode();
+        if (mode == io.github.riiimc.basismc.avatar.AvatarDisplayMode.VANILLA) {
+            // 何もしない = 完全にバニラのモデル。
+            return;
+        }
         var root = SplitHumanoidMesh.definition().bakeRoot();
         this.model = new SplitPlayerModel(root, slim);
         if (!announced) {
             announced = true;
-            LOGGER.info("BasisMC の分割モデルを適用しました（部位数={}）",
-                    ((SplitPlayerModel) this.model).partCount());
+            LOGGER.info("BasisMC のモデルを適用しました（モード={}, 部位数={}）",
+                    mode.key(), ((SplitPlayerModel) this.model).partCount());
         }
     }
 }

@@ -83,6 +83,7 @@ public final class SplitMeshSelfTest {
                         model.partCount(), leftZ, rightZ);
             }
             runAvatar();
+            LOGGER.info("BasisMC 表示モード: {}", ClientSettings.displayMode().key());
         } catch (Throwable t) {
             LOGGER.error("BasisMC 描画の自己診断に失敗しました: {}: {}",
                     t.getClass().getName(), t.getMessage());
