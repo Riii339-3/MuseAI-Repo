@@ -115,7 +115,6 @@ public final class SplitMeshSelfTest {
             runInput();
             LOGGER.info("BasisMC 表示モード: {}", ClientSettings.displayMode().key());
             runDrive();
-            runReflect();
         } catch (Throwable t) {
             LOGGER.error("BasisMC 描画の自己診断に失敗しました: {}: {}",
                     t.getClass().getName(), t.getMessage());
@@ -184,15 +183,26 @@ public final class SplitMeshSelfTest {
         }
     }
 
-    /** テクスチャ登録は GL の準備後（最初の tick）に 1 度だけ行う。 */
+    /**
+     * GL 依存の診断（テクスチャ・画像・反映）は、ワールドも画面も無い起動直後には正しく測れない。
+     * 20 tick 待ってから 1 度だけ実行する。
+     */
     public static void runTextureOnce() {
         if (textureDone) {
+            return;
+        }
+        if (++ticksSeen < DEFERRED_TICKS) {
             return;
         }
         textureDone = true;
         runTexture();
         runImage();
+        runReflect();
     }
+
+    /** 遅延診断までの tick 数（20 tick = 約 1 秒）。 */
+    private static final int DEFERRED_TICKS = 20;
+    private static int ticksSeen;
 
     /** アバターのテクスチャを実行時に登録できるかを確かめる（Phase 3）。 */
     static void runTexture() {

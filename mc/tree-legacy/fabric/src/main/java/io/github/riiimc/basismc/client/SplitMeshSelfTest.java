@@ -17,6 +17,7 @@ public final class SplitMeshSelfTest {
     private static final Logger LOGGER = LoggerFactory.getLogger("basismc");
 
     private static boolean textureDone;
+    private static int ticksSeen;
 
     private SplitMeshSelfTest() {
     }
@@ -122,6 +123,9 @@ public final class SplitMeshSelfTest {
     /** テクスチャ登録は GL の準備後（最初の tick）に 1 度だけ行う。 */
     public static void runTextureOnce() {
         if (textureDone) {
+            return;
+        }
+        if (++ticksSeen < 20) {
             return;
         }
         textureDone = true;

@@ -606,8 +606,8 @@ jobs:
               exit 1
             fi
             if [ "${{ matrix.expect_running }}" = "true" ] && ! grep -q "BasisMC 画像の自己診断: OK" /tmp/client.log; then
-              # 画像の展開は GL の準備に依存するため、まだ必須にしない（調査中）。
-              echo "::warning title=client-smoke::画像の自己診断のログが出ていません（調査中）"
+              echo "::error title=client-smoke::画像の自己診断のログが出ていません"
+              exit 1
             fi
             if [ "${{ matrix.expect_avatar }}" = "true" ] && grep -q "テクスチャの自己診断: NG\|テクスチャの自己診断に失敗" /tmp/client.log; then
               echo "::error title=client-smoke::テクスチャの自己診断が失敗しました"
@@ -624,9 +624,9 @@ jobs:
             fi
             # 左右とも回っていること（片方だけ 0 なら骨格の添字か求解が壊れている）。
             if [ "${{ matrix.expect_running }}" = "true" ] && grep -qE "反映の自己診断: .*(左|右)\(x=-?0\.000,y=-?0\.000,z=-?0\.000\)" /tmp/client.log; then
-              # 起動直後の 1 フレーム目は dt が 0 に近く、姿勢が入らないことがある（助言に留める）。
-              echo "::warning title=client-smoke::前腕の値が 0 でした（タイミング依存の可能性）"
-              grep -m1 "反映の自己診断" /tmp/client.log | sed 's/^/::warning title=selftest::/'
+              echo "::error title=client-smoke::前腕が回っていません（左右とも非 0 を必須）"
+              grep -m1 "反映の自己診断" /tmp/client.log | sed 's/^/::error title=selftest::/'
+              exit 1
             fi
             if [ "${{ matrix.expect_running }}" = "true" ] && ! grep -q "BasisMC 駆動の自己診断: OK（状態=RUNNING" /tmp/client.log; then
               echo "::error title=client-smoke::ネイティブを積んだのに駆動が RUNNING になりません（状態=RUNNING を必須）"
