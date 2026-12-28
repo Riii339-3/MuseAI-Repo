@@ -16,6 +16,8 @@ public final class SplitMeshSelfTest {
 
     private static final Logger LOGGER = LoggerFactory.getLogger("basismc");
 
+    private static boolean textureDone;
+
     private SplitMeshSelfTest() {
     }
 
@@ -51,7 +53,6 @@ public final class SplitMeshSelfTest {
             runAvatar();
             runInput();
             LOGGER.info("BasisMC 表示モード: {}", ClientSettings.displayMode().key());
-            runTexture();
         } catch (Throwable t) {
             LOGGER.error("BasisMC 描画の自己診断に失敗しました: {}: {}",
                     t.getClass().getName(), t.getMessage());
@@ -116,6 +117,15 @@ public final class SplitMeshSelfTest {
             LOGGER.error("BasisMC 入力の自己診断に失敗しました: {}: {}",
                     error.getClass().getName(), error.getMessage());
         }
+    }
+
+    /** テクスチャ登録は GL の準備後（最初の tick）に 1 度だけ行う。 */
+    static void runTextureOnce() {
+        if (textureDone) {
+            return;
+        }
+        textureDone = true;
+        runTexture();
     }
 
     /** アバターのテクスチャを実行時に登録できるかを確かめる（Phase 3）。 */
