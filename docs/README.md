@@ -105,3 +105,8 @@
 **26.4.1 NeoForge は実装しない**（D-07。将来の実装想定。26.3 へのフォールバックもしない）。
 
 詳細は各資料と [`decisions/README.md`](decisions/README.md) を参照。
+
+## 引継ぎ
+
+別のエージェント・人へ作業を渡すときは **[handoff/AGENT-HANDOFF.md](handoff/AGENT-HANDOFF.md)** を最初に読む。
+環境の制約（CI のみでビルド）・緑の基準・確定した BEE の形式・次の優先順・触るときの罠をまとめてある。
