@@ -112,6 +112,7 @@ public final class SplitMeshSelfTest {
             runInput();
             LOGGER.info("BasisMC 表示モード: {}", ClientSettings.displayMode().key());
             runDrive();
+            runReflect();
         } catch (Throwable t) {
             LOGGER.error("BasisMC 描画の自己診断に失敗しました: {}: {}",
                     t.getClass().getName(), t.getMessage());
@@ -142,6 +143,35 @@ public final class SplitMeshSelfTest {
                     String.format("%.2f", loop.lastDeltaSeconds() * 1000.0));
         } catch (Throwable error) {
             LOGGER.error("BasisMC 駆動の自己診断に失敗しました: {}: {}",
+                    error.getClass().getName(), error.getMessage());
+        }
+    }
+}
+
+    /**
+     * 求解の出力が部位へ入るかを確かめる（Phase 3 / 描画への反映）。
+     *
+     * <p>実際のプレイヤーを描かない起動試験でも、`ClientAnimLoop.output()` →
+     * `SplitModelPose.applyIkOutput` の経路が通ることを数値で残す。
+     */
+    static void runReflect() {
+        try {
+            var loop = io.github.riiimc.basismc.fabric.BasisMCFabricClient.loop();
+            if (!loop.isRunning() || loop.output() == null) {
+                LOGGER.info("BasisMC 反映の自己診断: 休止（状態={}）", loop.state());
+                return;
+            }
+            ModelPart root = SplitHumanoidMesh.definition().bakeRoot();
+            SplitPlayerModel model = new SplitPlayerModel(root, false);
+            SplitModelPose.applyIkOutput(loop.output(), model);
+            ModelPart left = model.part(BoneSlot.LEFT_FOREARM);
+            ModelPart right = model.part(BoneSlot.RIGHT_FOREARM);
+            LOGGER.info("BasisMC 反映の自己診断: 前腕 zRot 左={} 右={}（部位数={}）",
+                    left == null ? "無し" : String.format("%.3f", left.zRot),
+                    right == null ? "無し" : String.format("%.3f", right.zRot),
+                    model.partCount());
+        } catch (Throwable error) {
+            LOGGER.error("BasisMC 反映の自己診断に失敗しました: {}: {}",
                     error.getClass().getName(), error.getMessage());
         }
     }
