@@ -147,6 +147,10 @@ public final class SplitMeshSelfTest {
         }
     }
 
+    private static String fmt(float value) {
+        return Float.isNaN(value) ? "NaN" : String.format("%.3f", value);
+    }
+
     /**
      * 求解の出力が部位へ入るかを確かめる（Phase 3 / 描画への反映）。
      *
@@ -165,9 +169,11 @@ public final class SplitMeshSelfTest {
             SplitModelPose.applyIkOutput(loop.output(), model);
             ModelPart left = model.part(BoneSlot.LEFT_FOREARM);
             ModelPart right = model.part(BoneSlot.RIGHT_FOREARM);
-            LOGGER.info("BasisMC 反映の自己診断: 前腕 zRot 左={} 右={}（部位数={}）",
-                    left == null ? "無し" : String.format("%.3f", left.zRot),
-                    right == null ? "無し" : String.format("%.3f", right.zRot),
+            LOGGER.info("BasisMC 反映の自己診断: 左(x={},y={},z={}) 右(x={},y={},z={})（部位数={}）",
+                    fmt(left == null ? Float.NaN : left.xRot), fmt(left == null ? Float.NaN : left.yRot),
+                    fmt(left == null ? Float.NaN : left.zRot),
+                    fmt(right == null ? Float.NaN : right.xRot), fmt(right == null ? Float.NaN : right.yRot),
+                    fmt(right == null ? Float.NaN : right.zRot),
                     model.partCount());
         } catch (Throwable error) {
             LOGGER.error("BasisMC 反映の自己診断に失敗しました: {}: {}",
