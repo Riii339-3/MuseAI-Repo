@@ -142,18 +142,18 @@ class BeeConnectorTest {
                 "{\"Value\":{\"BasisBundleGenerated\":[{\"EndByte\":100,\"AssetBundleEndByte\":101}]}}"
                         .getBytes(StandardCharsets.UTF_8)).code());
         // グラフィックス状態ペイロードの範囲は Section 全体を超えられない。
-        assertEquals(BeeConnector.ERR_FIELD, BeeConnector.read(
+        assertEquals(BeeConnector.ERR_FIELD, BeeConnector.read((
                 "{\"Value\":{\"BasisBundleGenerated\":[{\"EndByte\":100,"
-                        + "\"GraphicsStatePayloads\":[{\"Offset\":50,\"Length\":51}]}]}}"
+                        + "\"GraphicsStatePayloads\":[{\"Offset\":50,\"Length\":51}]}]}}")
                         .getBytes(StandardCharsets.UTF_8)).code());
-        assertEquals(BeeConnector.ERR_FIELD, BeeConnector.read(
+        assertEquals(BeeConnector.ERR_FIELD, BeeConnector.read((
                 "{\"Value\":{\"BasisBundleGenerated\":[{\"EndByte\":100,"
-                        + "\"GraphicsStatePayloads\":[{\"Offset\":-1,\"Length\":10}]}]}}"
+                        + "\"GraphicsStatePayloads\":[{\"Offset\":-1,\"Length\":10}]}]}}")
                         .getBytes(StandardCharsets.UTF_8)).code());
         // ペイロード一覧は配列でなければならない。
-        assertEquals(BeeConnector.ERR_SHAPE, BeeConnector.read(
+        assertEquals(BeeConnector.ERR_SHAPE, BeeConnector.read((
                 "{\"Value\":{\"BasisBundleGenerated\":[{\"EndByte\":100,"
-                        + "\"GraphicsStatePayloads\":{}}]}}"
+                        + "\"GraphicsStatePayloads\":{}}]}}")
                         .getBytes(StandardCharsets.UTF_8)).code());
         // 失敗時は文言が固定。
         assertEquals(BeeLayout.MESSAGE, BeeConnector.read(null).message());
