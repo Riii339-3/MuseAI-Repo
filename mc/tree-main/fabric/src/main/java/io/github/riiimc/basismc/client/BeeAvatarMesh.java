@@ -11,7 +11,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.DynamicTexture;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 
 /**
@@ -109,8 +108,8 @@ public final class BeeAvatarMesh {
      */
     public void render(PoseStack poseStack, MultiBufferSource bufferSource, int packedLight) {
         PoseStack.Pose pose = poseStack.last();
-        org.joml.Matrix4f matrix = pose.pose();
-        org.joml.Matrix3f normalMatrix = pose.normal();
+        org.joml.Matrix4f m = pose.pose();
+        org.joml.Matrix3f nm = pose.normal();
         for (Part part : parts) {
             ResourceLocation texture = part.texture() != null ? part.texture() : blankTexture();
             if (texture == null) {
@@ -125,13 +124,24 @@ public final class BeeAvatarMesh {
             for (int indexEntry : part.indices()) {
                 int vi = indexEntry * 3;
                 int ti = indexEntry * 2;
-                consumer.vertex(matrix, -positions[vi], positions[vi + 1], -positions[vi + 2])
-                        .color(part.red(), part.green(), part.blue(), part.alpha())
-                        .uv(uvs[ti], uvs[ti + 1])
-                        .overlayCoords(OverlayTexture.NO_OVERLAY)
-                        .uv2(packedLight)
-                        .normal(normalMatrix, -normals[vi], normals[vi + 1], -normals[vi + 2])
-                        .endVertex();
+                float px = -positions[vi];
+                float py = positions[vi + 1];
+                float pz = -positions[vi + 2];
+                float tx = m.m00 * px + m.m10 * py + m.m20 * pz + m.m30;
+                float ty = m.m01 * px + m.m11 * py + m.m21 * pz + m.m31;
+                float tz = m.m02 * px + m.m12 * py + m.m22 * pz + m.m32;
+                float nx = -normals[vi];
+                float ny = normals[vi + 1];
+                float nz = -normals[vi + 2];
+                float tnx = nm.m00 * nx + nm.m10 * ny + nm.m20 * nz;
+                float tny = nm.m01 * nx + nm.m11 * ny + nm.m21 * nz;
+                float tnz = nm.m02 * nx + nm.m12 * ny + nm.m22 * nz;
+                consumer.addVertex(tx, ty, tz)
+                        .setColor(part.red(), part.green(), part.blue(), part.alpha())
+                        .setUv(uvs[ti], uvs[ti + 1])
+                        .setUv1(0, 10)
+                        .setUv2(packedLight & 0xFFFF, (packedLight >> 16) & 0xFFFF)
+                        .setNormal(tnx, tny, tnz);
             }
         }
     }
