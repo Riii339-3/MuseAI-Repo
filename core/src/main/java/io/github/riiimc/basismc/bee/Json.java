@@ -251,23 +251,35 @@ public final class Json {
 
         private Double readNumber() {
             int start = index;
-            if (!atEnd() && (text.charAt(index) == '-' || text.charAt(index) == '+')) {
+            if (!atEnd() && text.charAt(index) == '-') {
                 index++;
             }
-            boolean digits = false;
-            while (!atEnd() && Character.isDigit(text.charAt(index))) {
+            // JSON は先頭 0 を許さない（`01` は不正）。
+            if (!atEnd() && text.charAt(index) == '0') {
                 index++;
-                digits = true;
+                if (!atEnd() && Character.isDigit(text.charAt(index))) {
+                    throw new SyntaxError(ERR_SYNTAX);
+                }
+            } else {
+                boolean intDigits = false;
+                while (!atEnd() && Character.isDigit(text.charAt(index))) {
+                    index++;
+                    intDigits = true;
+                }
+                if (!intDigits) {
+                    throw new SyntaxError(ERR_SYNTAX);
+                }
             }
             if (!atEnd() && text.charAt(index) == '.') {
                 index++;
+                boolean fraction = false;
                 while (!atEnd() && Character.isDigit(text.charAt(index))) {
                     index++;
-                    digits = true;
+                    fraction = true;
                 }
-            }
-            if (!digits) {
-                throw new SyntaxError(ERR_SYNTAX);
+                if (!fraction) {
+                    throw new SyntaxError(ERR_SYNTAX);
+                }
             }
             if (!atEnd() && (text.charAt(index) == 'e' || text.charAt(index) == 'E')) {
                 index++;
