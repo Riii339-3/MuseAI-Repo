@@ -5,7 +5,9 @@
   "plugin": "io.github.riiimc.basismc.mixin.BasisMixinPlugin",
   "compatibilityLevel": "JAVA_17",
   "client": [
-    "PlayerRendererMixin"
+    "PlayerRendererMixin",
+    "TitleScreenBeeMixin",
+    "LivingEntityBeeMixin"
   ],
   "injectors": {
     "defaultRequire": 1

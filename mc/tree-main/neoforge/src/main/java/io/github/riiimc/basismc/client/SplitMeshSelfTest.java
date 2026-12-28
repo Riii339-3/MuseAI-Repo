@@ -112,10 +112,34 @@ public final class SplitMeshSelfTest {
             runAvatar();
             runInput();
             LOGGER.info("BasisMC 表示モード: {}", ClientSettings.displayMode().key());
+            runBeeGlb();
             runTexture();
         } catch (Throwable t) {
             LOGGER.error("BasisMC 描画の自己診断に失敗しました: {}: {}",
                     t.getClass().getName(), t.getMessage());
+        }
+    }
+
+    /** 最小の GLB を解析して描画用メッシュにできるか確かめる（Phase 3 / BEE から描く入口）。 */
+    static void runBeeGlb() {
+        try {
+            // 頂点 3 個だけの最小 GLB（位置のみ・インデックスなし）。
+            byte[] glb = java.util.Base64.getDecoder().decode(
+                    "Z2xURgIAAAAsAQAA7AAAAEpTT057ImFzc2V0Ijp7InZlcnNpb24iOiIyLjAifSwibWVzaGVzIjpbeyJwcmltaXRpdmVzIjpbeyJhdHRyaWJ1dGVzIjp7IlBPU0lUSU9OIjowfX1dfV0sImJ1ZmZlcnMiOlt7ImJ5dGVMZW5ndGgiOjM2fV0sImJ1ZmZlclZpZXdzIjpbeyJidWZmZXIiOjAsImJ5dGVMZW5ndGgiOjM2fV0sImFjY2Vzc29ycyI6W3siYnVmZmVyVmlldyI6MCwiY29tcG9uZW50VHlwZSI6NTEyNiwiY291bnQiOjMsInR5cGUiOiJWRUMzIn1dfSQAAABCSU4AAAAAAAAAAAAAAAAAAAAAAAAAgD8AAAAAAACAPwAAAAAAAAAA");
+            var result = io.github.riiimc.basismc.glb.GlbParser.parse(glb);
+            if (!result.ok() || result.model() == null) {
+                LOGGER.error("BasisMC BEE描画の自己診断: NG（コード={}）", result.code());
+                return;
+            }
+            var mesh = BeeAvatarMesh.fromGlb(result.model(), false);
+            if (mesh.triangleCount() == 1) {
+                LOGGER.info("BasisMC BEE描画の自己診断: OK（三角形={}）", mesh.triangleCount());
+            } else {
+                LOGGER.error("BasisMC BEE描画の自己診断: NG（三角形={}）", mesh.triangleCount());
+            }
+        } catch (Throwable error) {
+            LOGGER.error("BasisMC BEE描画の自己診断に失敗しました: {}: {}",
+                    error.getClass().getName(), error.getMessage());
         }
     }
 
