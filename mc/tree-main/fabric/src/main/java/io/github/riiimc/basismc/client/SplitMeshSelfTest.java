@@ -182,7 +182,6 @@ public final class SplitMeshSelfTest {
                     error.getClass().getName(), error.getMessage());
         }
     }
-}
 
     /** アバターのテクスチャを実行時に登録できるかを確かめる（Phase 3）。 */
     static void runTexture() {
