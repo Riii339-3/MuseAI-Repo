@@ -1,0 +1,143 @@
+package io.github.riiimc.basismc.bee;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Connector（復号後の平文 JSON）の読み取り（Phase 3 / P3-1）。
+ *
+ * <p>読むのは Section 表（`BasisBundleGenerated[]`）と `MetaData` に限定する。
+ * **`Password` フィールドは読んでも保持しない**（仕様 §3.2 の注意。自動解錠・ログ出力に使わない）。
+ * 例外は投げず、失敗はコードで返す。
+ */
+public final class BeeConnector {
+
+    /** Section の本数の上限。 */
+    public static final int MAX_SECTIONS = BeeLayout.MAX_SECTIONS;
+
+    public static final int OK = 0;
+    /** JSON として読めない。 */
+    public static final int ERR_SYNTAX = -1;
+    /** `Value` ラッパーや配列の形が違う。 */
+    public static final int ERR_SHAPE = -2;
+    /** フィールドの型が違う。 */
+    public static final int ERR_FIELD = -3;
+    /** 本数が多すぎる。 */
+    public static final int ERR_COUNT = -4;
+
+    /** Section 1 件（`Password` は持たない）。 */
+    public record Section(int formatVersion, String assetMode, String platform, long endByte) {
+    }
+
+    /** `MetaData` のうち必要な項目だけ。 */
+    public record Meta(int bonesCount, String contentKind, int trianglesCount, int materialCount) {
+    }
+
+    /** 読み取り結果。 */
+    public record Result(int code, String uniqueVersion, List<Section> sections, Meta meta) {
+        public boolean ok() {
+            return code == OK;
+        }
+
+        public String message() {
+            return code == OK ? null : BeeLayout.MESSAGE;
+        }
+    }
+
+    private BeeConnector() {
+    }
+
+    /** Connector 平文（UTF-8 JSON）を読む。 */
+    public static Result read(byte[] utf8) {
+        Json.Result json = Json.parse(utf8);
+        if (!json.ok()) {
+            return fail(ERR_SYNTAX);
+        }
+        if (!(json.value() instanceof Map<?, ?> root)) {
+            return fail(ERR_SHAPE);
+        }
+        Object value = root.get("Value");
+        if (!(value instanceof Map<?, ?> connector)) {
+            return fail(ERR_SHAPE);
+        }
+        String uniqueVersion = connector.get("UniqueVersion") instanceof String text ? text : null;
+
+        List<Section> sections = new ArrayList<>();
+        Object generated = connector.get("BasisBundleGenerated");
+        if (generated != null) {
+            if (!(generated instanceof List<?> list)) {
+                return fail(ERR_SHAPE);
+            }
+            if (list.size() > MAX_SECTIONS) {
+                return fail(ERR_COUNT);
+            }
+            for (Object entry : list) {
+                if (!(entry instanceof Map<?, ?> map)) {
+                    return fail(ERR_SHAPE);
+                }
+                int formatVersion = intField(map, "FormatVersion", 0);
+                long endByte = longField(map, "EndByte", -1L);
+                if (endByte < 0L || endByte > BeeLayout.MAX_SECTION_BYTES) {
+                    return fail(ERR_FIELD);
+                }
+                sections.add(new Section(formatVersion,
+                        stringField(map, "AssetMode"),
+                        stringField(map, "Platform"),
+                        endByte));
+            }
+        }
+
+        Meta meta = null;
+        if (connector.get("MetaData") instanceof Map<?, ?> metaMap) {
+            meta = new Meta(intField(metaMap, "BonesCount", 0), stringField(metaMap, "ContentKind"),
+                    intField(metaMap, "TrianglesCount", 0), intField(metaMap, "MaterialCount", 0));
+        }
+        return new Result(OK, uniqueVersion, Collections.unmodifiableList(sections), meta);
+    }
+
+    /**
+     * プラットフォーム選択（仕様 §3.3）。
+     *
+     * <p>完全一致を優先し、無ければ `AssetMode == "GLTF"` かつ `Platform == "Generic"` へ落とす。
+     * 未知の `Platform` は単に一致しないものとして扱う。
+     */
+    public static Section select(List<Section> sections, List<String> platformNames) {
+        if (sections == null || platformNames == null) {
+            return null;
+        }
+        for (String name : platformNames) {
+            for (Section section : sections) {
+                if (name.equals(section.platform())) {
+                    return section;
+                }
+            }
+        }
+        for (Section section : sections) {
+            if ("Generic".equals(section.platform()) && "GLTF".equals(section.assetMode())) {
+                return section;
+            }
+        }
+        return null;
+    }
+
+    private static String stringField(Map<?, ?> map, String key) {
+        Object value = map.get(key);
+        return value instanceof String text ? text : null;
+    }
+
+    private static int intField(Map<?, ?> map, String key, int fallback) {
+        Object value = map.get(key);
+        return value instanceof Double number ? (int) Math.round(number) : fallback;
+    }
+
+    private static long longField(Map<?, ?> map, String key, long fallback) {
+        Object value = map.get(key);
+        return value instanceof Double number ? Math.round(number) : fallback;
+    }
+
+    private static Result fail(int code) {
+        return new Result(code, null, List.of(), null);
+    }
+}
