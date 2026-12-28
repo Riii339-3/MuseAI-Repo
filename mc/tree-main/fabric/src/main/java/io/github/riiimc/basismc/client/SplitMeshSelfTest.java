@@ -114,6 +114,7 @@ public final class SplitMeshSelfTest {
             LOGGER.info("BasisMC 表示モード: {}", ClientSettings.displayMode().key());
             runDrive();
             runReflect();
+            runTexture();
         } catch (Throwable t) {
             LOGGER.error("BasisMC 描画の自己診断に失敗しました: {}: {}",
                     t.getClass().getName(), t.getMessage());
@@ -178,6 +179,22 @@ public final class SplitMeshSelfTest {
                     model.partCount());
         } catch (Throwable error) {
             LOGGER.error("BasisMC 反映の自己診断に失敗しました: {}: {}",
+                    error.getClass().getName(), error.getMessage());
+        }
+    }
+}
+
+    /** アバターのテクスチャを実行時に登録できるかを確かめる（Phase 3）。 */
+    static void runTexture() {
+        try {
+            var id = DynamicAvatarTexture.registerBlank("selftest", 64, 64, 0xFFFFFFFF);
+            if (id == null) {
+                LOGGER.error("BasisMC テクスチャの自己診断: NG（登録できません）");
+                return;
+            }
+            LOGGER.info("BasisMC テクスチャの自己診断: OK（id={}）", id);
+        } catch (Throwable error) {
+            LOGGER.error("BasisMC テクスチャの自己診断に失敗しました: {}: {}",
                     error.getClass().getName(), error.getMessage());
         }
     }
