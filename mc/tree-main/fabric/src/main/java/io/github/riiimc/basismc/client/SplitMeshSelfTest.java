@@ -191,6 +191,7 @@ public final class SplitMeshSelfTest {
         }
         textureDone = true;
         runTexture();
+        runImage();
     }
 
     /** アバターのテクスチャを実行時に登録できるかを確かめる（Phase 3）。 */
