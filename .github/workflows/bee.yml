@@ -1,0 +1,78 @@
+name: bee
+
+# 実ファイル（BEE）1 本で「復号 → Connector 読み取り」を通す。
+# 検体の URL とパスワードはリポジトリのシークレットから受け取り、ログには絶対に出さない。
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "core/src/main/java/io/github/riiimc/basismc/bee/**"
+      - "tools/bee-check/**"
+      - ".github/workflows/bee.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bee-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  real-file:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: 検体とパスワードの有無
+        env:
+          URL: ${{ secrets.BASISMC_BEE_TEST_URL }}
+          PASSWORD: ${{ secrets.BASISMC_BEE_TEST_PASSWORD }}
+        run: |
+          if [ -z "$URL" ] || [ -z "$PASSWORD" ]; then
+            echo "::error title=bee::シークレット BASISMC_BEE_TEST_URL / BASISMC_BEE_TEST_PASSWORD が未設定です"
+            exit 1
+          fi
+          echo "::notice title=bee::検体の設定を確認しました（中身は表示しません）"
+
+      - name: core をビルド
+        working-directory: core
+        run: ./gradlew jar --no-daemon -x test
+
+      - name: 検体を取得
+        env:
+          URL: ${{ secrets.BASISMC_BEE_TEST_URL }}
+        run: |
+          # URL はシークレットなので、失敗時も値を出さない（curl の -s とエラー抑制）。
+          if ! curl -fsSL --retry 3 --retry-delay 5 -o /tmp/sample.bee "$URL"; then
+            echo "::error title=bee::検体を取得できませんでした（URL は表示しません）"
+            exit 1
+          fi
+          echo "::notice title=bee::検体を取得しました（$(stat -c%s /tmp/sample.bee) バイト）"
+
+      - name: 復号と読み取り
+        env:
+          BASISMC_BEE_TEST_PASSWORD: ${{ secrets.BASISMC_BEE_TEST_PASSWORD }}
+        run: |
+          set -o pipefail
+          mkdir -p /tmp/beecheck
+          javac -cp "core/build/libs/*" -d /tmp/beecheck tools/bee-check/BeeCheck.java
+          java -cp "/tmp/beecheck:core/build/libs/*" BeeCheck /tmp/sample.bee BASISMC_BEE_TEST_PASSWORD 2>&1 | tee /tmp/bee.log
+          # 出力は 1 行ずつ注釈にして、CI の画面から読めるようにする（パスワードは含まれない）。
+          while IFS= read -r line; do
+            echo "::notice title=bee::${line:0:900}"
+          done < /tmp/bee.log
+          if ! grep -q "BEE 実ファイル試験: OK" /tmp/bee.log; then
+            echo "::error title=bee::実ファイル試験が通りませんでした"
+            exit 1
+          fi
