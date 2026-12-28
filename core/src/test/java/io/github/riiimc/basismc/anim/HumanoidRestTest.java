@@ -29,12 +29,14 @@ class HumanoidRestTest {
         float[] rightHand = skeleton.position(8);
         float[] leftElbow = skeleton.position(4);
         float[] rightElbow = skeleton.position(7);
-        // 左右で x が反転し、y/z は同じ。
+        // 左手が正・右手が負（描画側の向きに合わせる）。左右で x が反転し、y は同じ。
         assertEquals(-rightHand[0], leftHand[0], 1e-6f);
         assertEquals(rightHand[1], leftHand[1], 1e-6f);
         assertEquals(-rightElbow[0], leftElbow[0], 1e-6f);
         assertEquals(rightElbow[1], leftElbow[1], 1e-6f);
         // 縮退していない（手が肩より下・外）。
+        assertTrue(leftHand[0] > 0f);
+        assertTrue(rightHand[0] < 0f);
         assertTrue(Math.abs(leftHand[0]) > Math.abs(leftElbow[0]));
         assertTrue(leftHand[1] < leftElbow[1]);
         // 回転は単位。

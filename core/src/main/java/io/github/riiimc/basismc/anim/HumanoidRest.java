@@ -39,16 +39,17 @@ public final class HumanoidRest {
         skeleton.setBone(0, 0f, 1f, 0f, 0f, 0f, 0f, 1f);          // HIPS
         skeleton.setBone(1, 0f, 1.15f, 0f, 0f, 0f, 0f, 1f);       // CHEST
         skeleton.setBone(2, 0f, 1.45f, 0f, 0f, 0f, 0f, 1f);       // HEAD
-        skeleton.setBone(3, -0.3f, 1.3f, 0f, 0f, 0f, 0f, 1f);     // LEFT_UPPER_ARM
-        skeleton.setBone(4, -0.5f, 1.05f, 0f, 0f, 0f, 0f, 1f);    // LEFT_FOREARM
-        skeleton.setBone(5, -0.7f, 0.8f, 0f, 0f, 0f, 0f, 1f);     // LEFT_HAND
-        skeleton.setBone(6, 0.3f, 1.3f, 0f, 0f, 0f, 0f, 1f);      // RIGHT_UPPER_ARM
-        skeleton.setBone(7, 0.5f, 1.05f, 0f, 0f, 0f, 0f, 1f);     // RIGHT_FOREARM
-        skeleton.setBone(8, 0.7f, 0.8f, 0f, 0f, 0f, 0f, 1f);      // RIGHT_HAND
-        skeleton.setBone(9, -0.15f, 0.9f, 0f, 0f, 0f, 0f, 1f);    // LEFT_UPPER_LEG
-        skeleton.setBone(10, -0.15f, 0.45f, 0f, 0f, 0f, 0f, 1f);  // LEFT_LOWER_LEG
-        skeleton.setBone(11, 0.15f, 0.9f, 0f, 0f, 0f, 0f, 1f);    // RIGHT_UPPER_LEG
-        skeleton.setBone(12, 0.15f, 0.45f, 0f, 0f, 0f, 0f, 1f);   // RIGHT_LOWER_LEG
+        // x は左手が正・右手が負（描画側の `OUT_LEFT = +x` に合わせる）。
+        skeleton.setBone(3, 0.3f, 1.3f, 0f, 0f, 0f, 0f, 1f);      // LEFT_UPPER_ARM
+        skeleton.setBone(4, 0.5f, 1.05f, 0f, 0f, 0f, 0f, 1f);     // LEFT_FOREARM
+        skeleton.setBone(5, 0.7f, 0.8f, 0f, 0f, 0f, 0f, 1f);      // LEFT_HAND
+        skeleton.setBone(6, -0.3f, 1.3f, 0f, 0f, 0f, 0f, 1f);     // RIGHT_UPPER_ARM
+        skeleton.setBone(7, -0.5f, 1.05f, 0f, 0f, 0f, 0f, 1f);    // RIGHT_FOREARM
+        skeleton.setBone(8, -0.7f, 0.8f, 0f, 0f, 0f, 0f, 1f);     // RIGHT_HAND
+        skeleton.setBone(9, 0.15f, 0.9f, 0f, 0f, 0f, 0f, 1f);     // LEFT_UPPER_LEG
+        skeleton.setBone(10, 0.15f, 0.45f, 0f, 0f, 0f, 0f, 1f);   // LEFT_LOWER_LEG
+        skeleton.setBone(11, -0.15f, 0.9f, 0f, 0f, 0f, 0f, 1f);   // RIGHT_UPPER_LEG
+        skeleton.setBone(12, -0.15f, 0.45f, 0f, 0f, 0f, 0f, 1f);  // RIGHT_LOWER_LEG
         return skeleton;
     }
 }
