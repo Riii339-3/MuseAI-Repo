@@ -600,6 +600,15 @@ jobs:
               exit 1
             fi
             echo "::notice title=reflect::$(grep -m1 'BasisMC 反映の自己診断' /tmp/client.log | cut -c1-300)"
+            if [ "${{ matrix.expect_avatar }}" = "true" ] && grep -q "テクスチャの自己診断: NG\|テクスチャの自己診断に失敗" /tmp/client.log; then
+              echo "::error title=client-smoke::テクスチャの自己診断が失敗しました"
+              grep -m3 "テクスチャの自己診断" /tmp/client.log | sed 's/^/::error title=selftest::/'
+              exit 1
+            fi
+            if [ "${{ matrix.expect_avatar }}" = "true" ] && ! grep -q "BasisMC テクスチャの自己診断: OK" /tmp/client.log; then
+              echo "::error title=client-smoke::テクスチャの自己診断のログが出ていません"
+              exit 1
+            fi
             if [ "${{ matrix.expect_running }}" = "true" ] && ! grep -q "BasisMC 反映の自己診断" /tmp/client.log; then
               echo "::error title=client-smoke::反映の自己診断のログが出ていません"
               exit 1
