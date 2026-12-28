@@ -13,6 +13,78 @@ import java.nio.file.Path;
  */
 public final class BeeCheck {
 
+
+    /**
+     * 形の手掛かりを出す（秘密は出さない）。先頭 1 MiB を暗号文として、KDF と鍵長の候補を試し、
+     * 平文らしさ（印字可能な ASCII の割合と `{` の有無）だけを報告する。
+     */
+    private static void probe(byte[] file, String password) {
+        System.out.println("BEE 実ファイル試験: 先頭の分類=" + classify(file));
+        int[] starts = {0, 4, 8, 16};
+        int[][] kdfs = {{10000, 256}, {10000, 128}, {1000, 256}, {2048, 256}};
+        String[] charsets = {"UTF-8", "UTF-16LE"};
+        String best = "なし";
+        int bestScore = -1;
+        for (String charset : charsets) {
+            for (int[] kdf : kdfs) {
+                for (int s : starts) {
+                    int from = s + 32;
+                    int length = Math.min(1 << 20, file.length - from) / 16 * 16;
+                    if (length < 512) {
+                        continue;
+                    }
+                    int score = scoreOf(file, from, length, kdf[0], kdf[1], charset, password);
+                    if (score > bestScore) {
+                        bestScore = score;
+                        best = charset + ", 反復=" + kdf[0] + ", 鍵=" + kdf[1] + ", 先頭=" + s
+                                + ", 印字率=" + score + "%";
+                    }
+                }
+            }
+        }
+        System.out.println("BEE 実ファイル試験: 手掛かり=" + best);
+    }
+
+    private static String classify(byte[] file) {
+        if (file.length > 4 && file[0] == 'P' && file[1] == 'K') {
+            return "ZIP";
+        }
+        if (file.length > 2 && (file[0] & 0xFF) == 0x1F && (file[1] & 0xFF) == 0x8B) {
+            return "GZIP";
+        }
+        if (file.length > 4 && file[0] == '{') {
+            return "JSON（暗号化されていない）";
+        }
+        return "不明（バイナリ）";
+    }
+
+    private static int scoreOf(byte[] file, int from, int length, int iterations, int keyBits,
+            String charset, String password) {
+        try {
+            byte[] salt = java.util.Arrays.copyOfRange(file, from - 32, from - 16);
+            byte[] iv = java.util.Arrays.copyOfRange(file, from - 16, from);
+            javax.crypto.spec.PBEKeySpec spec = new javax.crypto.spec.PBEKeySpec(
+                    password.toCharArray(), salt, iterations, keyBits);
+            byte[] key = javax.crypto.SecretKeyFactory.getInstance("PBKDF2WithHmacSHA1")
+                    .generateSecret(spec).getEncoded();
+            javax.crypto.Cipher cipher = javax.crypto.Cipher.getInstance("AES/CBC/NoPadding");
+            cipher.init(javax.crypto.Cipher.DECRYPT_MODE,
+                    new javax.crypto.spec.SecretKeySpec(key, "AES"),
+                    new javax.crypto.spec.IvParameterSpec(iv));
+            byte[] plain = cipher.doFinal(java.util.Arrays.copyOfRange(file, from, from + length));
+            int printable = 0;
+            for (byte b : plain) {
+                int c = b & 0xFF;
+                if ((c >= 0x20 && c < 0x7F) || c == '\n' || c == '\r' || c == '\t') {
+                    printable++;
+                }
+            }
+            return printable * 100 / plain.length;
+        } catch (Throwable error) {
+            return -1;
+        }
+    }
+
     private static int indexOf(byte[] haystack, byte[] needle) {
         outer:
         for (int i = 0; i + needle.length <= haystack.length; i++) {
@@ -65,6 +137,8 @@ public final class BeeCheck {
             System.exit(1);
         }
         byte[] file = Files.readAllBytes(path);
+        probe(file, password);
+
         System.out.println("BEE 実ファイル試験: 読み込み " + file.length + " バイト");
 
         // 実ファイルは「ヘッダ + 暗号化ブロック + 末尾の付加データ」の形があり得るので、
