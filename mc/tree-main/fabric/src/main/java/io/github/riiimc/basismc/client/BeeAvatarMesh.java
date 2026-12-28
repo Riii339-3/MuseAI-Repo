@@ -108,8 +108,10 @@ public final class BeeAvatarMesh {
      */
     public void render(PoseStack poseStack, MultiBufferSource bufferSource, int packedLight) {
         PoseStack.Pose pose = poseStack.last();
-        org.joml.Matrix4f m = pose.pose();
-        org.joml.Matrix3f nm = pose.normal();
+        float[] m = new float[16];
+        pose.pose().get(m);
+        float[] nm = new float[9];
+        pose.normal().get(nm);
         for (Part part : parts) {
             ResourceLocation texture = part.texture() != null ? part.texture() : blankTexture();
             if (texture == null) {
@@ -127,15 +129,15 @@ public final class BeeAvatarMesh {
                 float px = -positions[vi];
                 float py = positions[vi + 1];
                 float pz = -positions[vi + 2];
-                float tx = m.m00 * px + m.m10 * py + m.m20 * pz + m.m30;
-                float ty = m.m01 * px + m.m11 * py + m.m21 * pz + m.m31;
-                float tz = m.m02 * px + m.m12 * py + m.m22 * pz + m.m32;
+                float tx = m[0] * px + m[4] * py + m[8] * pz + m[12];
+                float ty = m[1] * px + m[5] * py + m[9] * pz + m[13];
+                float tz = m[2] * px + m[6] * py + m[10] * pz + m[14];
                 float nx = -normals[vi];
                 float ny = normals[vi + 1];
                 float nz = -normals[vi + 2];
-                float tnx = nm.m00 * nx + nm.m10 * ny + nm.m20 * nz;
-                float tny = nm.m01 * nx + nm.m11 * ny + nm.m21 * nz;
-                float tnz = nm.m02 * nx + nm.m12 * ny + nm.m22 * nz;
+                float tnx = nm[0] * nx + nm[3] * ny + nm[6] * nz;
+                float tny = nm[1] * nx + nm[4] * ny + nm[7] * nz;
+                float tnz = nm[2] * nx + nm[5] * ny + nm[8] * nz;
                 consumer.addVertex(tx, ty, tz)
                         .setColor(part.red(), part.green(), part.blue(), part.alpha())
                         .setUv(uvs[ti], uvs[ti + 1])
