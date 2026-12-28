@@ -2,6 +2,7 @@ package io.github.riiimc.basismc.bee;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.zip.CRC32;
 
 /**
  * リモート形式 BEE（Int64 LE ヘッダ）の切り出しと復号。
@@ -17,6 +18,9 @@ import java.util.List;
  * （Basis の `BasisEncryptionToData.AssetBundlePart` と同じ順序）。`AssetBundleEndByte`
  * は<b>暗号化後の</b> AssetBundle ブロックの長さであり、復号後の平文長ではない。
  * 後続するグラフィックス状態ペイロードは独立に暗号化されている。
+ * ペイロードは {@code GraphicsStatePayloads} の暗号化側オフセットで切り出し、
+ * 同じ手順で単独に復号できる（Minecraft では Unity 向け PSO として利用しないが、
+ * 切り分けと検証のために切り出し・復号を用意する）。
  *
  * <p>例外は投げない。失敗はコードで返し、利用者向け文言は {@link BeeLayout#MESSAGE} の
  * 1 文に固定する。ディスクキャッシュ形式（Int32 ヘッダ）はここでは扱わない。
@@ -38,6 +42,8 @@ public final class BeeFile {
     public static final int ERR_DECRYPT = -5;
     /** パスワードが空。 */
     public static final int ERR_PASSWORD = -6;
+    /** 宣言された CRC32 と復号結果が一致しない。 */
+    public static final int ERR_CRC = -7;
 
     /** `openRemote` の結果（失敗時は `connector` / `layout` は `null`）。 */
     public record Opened(int code, BeeConnector.Result connector, BeeLayout.Result layout) {
@@ -73,6 +79,30 @@ public final class BeeFile {
     /** 復号結果（失敗時は `plain` は空）。 */
     public record Result(int code, byte[] plain) {
         public Result {
+            plain = plain == null ? new byte[0] : plain.clone();
+        }
+
+        public boolean ok() {
+            return code == OK;
+        }
+
+        public String message() {
+            return code == OK ? null : BeeLayout.MESSAGE;
+        }
+
+        @Override
+        public byte[] plain() {
+            return plain.clone();
+        }
+    }
+
+    /**
+     * `loadSelected` の結果（失敗時は `connector` / `layout` は `null`、`plain` は空）。
+     * `sectionIndex` は成功時、復号した AssetBundle の Section の添字。
+     */
+    public record Loaded(int code, BeeConnector.Result connector, BeeLayout.Result layout,
+            int sectionIndex, byte[] plain) {
+        public Loaded {
             plain = plain == null ? new byte[0] : plain.clone();
         }
 
@@ -211,5 +241,116 @@ public final class BeeFile {
         }
         BeeConnector.Section section = opened.connector().sections().get(index);
         return decryptSectionBlock(block.bytes(), section, password);
+    }
+
+    /**
+     * 宣言された CRC32（`AssetBundleCRC`）と平文の一致を検証する。
+     * Basis は Unity のローダーに検証させるが、Unity の無い BasisMC では自前で検証する。
+     * CRC が `0`（宣言なし）の場合は検証せず成功とする。平文が `null` の場合は失敗とする。
+     */
+    public static int verifyAssetBundleCrc(BeeConnector.Section section, byte[] plain) {
+        if (section == null || plain == null) {
+            return ERR_SECTION;
+        }
+        long declared = section.assetBundleCrc();
+        if (declared == 0L) {
+            return OK;
+        }
+        CRC32 crc = new CRC32();
+        crc.update(plain, 0, plain.length);
+        return crc.getValue() == declared ? OK : ERR_CRC;
+    }
+
+    /**
+     * ファイルを開き、プラットフォーム選択で選ばれた Section の AssetBundle を復号する。
+     * ローダー側が最初に呼ぶ一括入口。選ばれる Section が無ければ `ERR_SECTION`。
+     */
+    public static Loaded loadSelected(byte[] file, String password, List<String> platformNames) {
+        Opened opened = openRemote(file, password);
+        if (!opened.ok()) {
+            return new Loaded(opened.code(), null, null, -1, new byte[0]);
+        }
+        int index = selectedIndex(opened, platformNames);
+        if (index < 0) {
+            return new Loaded(ERR_SECTION, opened.connector(), opened.layout(), -1, new byte[0]);
+        }
+        Result result = decryptSection(file, opened, index, password);
+        if (!result.ok()) {
+            return new Loaded(result.code(), opened.connector(), opened.layout(), index, new byte[0]);
+        }
+        return new Loaded(OK, opened.connector(), opened.layout(), index, result.plain());
+    }
+
+    /**
+     * グラフィックス状態ペイロードを選択する（Basis の
+     * `BasisEncryptionToData.TryGetEmbeddedGraphicsStatePart` と同じ規則）。
+     * `GraphicsAPI` と `RuntimePlatform` は大小を区別せず、`QualityLevelName` は区別する。
+     * `RuntimePlatform` / `QualityLevelName` が空欄の宣言はどの要求にも一致する。
+     * 一致する最初のものを返し、無ければ `null`。
+     */
+    public static BeeConnector.GraphicsStatePayload selectGraphicsStatePayload(
+            BeeConnector.Section section, String graphicsApi, String runtimePlatform,
+            String qualityLevelName) {
+        if (section == null || graphicsApi == null) {
+            return null;
+        }
+        for (BeeConnector.GraphicsStatePayload payload : section.graphicsStatePayloads()) {
+            if (payload == null || payload.length() <= 0
+                    || !graphicsApi.equalsIgnoreCase(payload.graphicsApi())) {
+                continue;
+            }
+            String platform = payload.runtimePlatform();
+            if (platform != null && !platform.isEmpty()
+                    && !platform.equalsIgnoreCase(runtimePlatform)) {
+                continue;
+            }
+            String quality = payload.qualityLevelName();
+            if (quality != null && !quality.isEmpty() && !quality.equals(qualityLevelName)) {
+                continue;
+            }
+            return payload;
+        }
+        return null;
+    }
+
+    /** 暗号化された Section からグラフィックス状態ペイロードを切り出す（コピーを返す）。 */
+    public static Slice graphicsStateBlock(byte[] encryptedSection,
+            BeeConnector.GraphicsStatePayload payload) {
+        if (encryptedSection == null || payload == null) {
+            return new Slice(ERR_SECTION, new byte[0]);
+        }
+        long offset = payload.offset();
+        long length = payload.length();
+        if (offset < 0L || length <= 0L || offset > encryptedSection.length
+                || length > (long) encryptedSection.length - offset) {
+            return new Slice(ERR_SECTION, new byte[0]);
+        }
+        byte[] block = Arrays.copyOfRange(encryptedSection, (int) offset, (int) (offset + length));
+        return new Slice(OK, block);
+    }
+
+    /** 暗号化された Section からグラフィックス状態ペイロードだけを切り出して復号する。 */
+    public static Result decryptGraphicsStateBlock(byte[] encryptedSection,
+            BeeConnector.GraphicsStatePayload payload, String password) {
+        Slice part = graphicsStateBlock(encryptedSection, payload);
+        if (!part.ok()) {
+            return new Result(ERR_SECTION, new byte[0]);
+        }
+        BeeCipher.Result cipher = BeeCipher.decrypt(part.bytes(), password);
+        if (!cipher.ok()) {
+            int code = cipher.code() == BeeCipher.ERR_PASSWORD ? ERR_PASSWORD : ERR_DECRYPT;
+            return new Result(code, new byte[0]);
+        }
+        return new Result(OK, cipher.plain());
+    }
+
+    /** ファイル内の Section からグラフィックス状態ペイロードを切り出して復号する。 */
+    public static Result decryptGraphicsState(byte[] file, Opened opened, int index,
+            BeeConnector.GraphicsStatePayload payload, String password) {
+        Slice block = sectionBlock(file, opened, index);
+        if (!block.ok()) {
+            return new Result(ERR_SECTION, new byte[0]);
+        }
+        return decryptGraphicsStateBlock(block.bytes(), payload, password);
     }
 }

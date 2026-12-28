@@ -214,6 +214,10 @@ class Section:
     asset_bundle_end_byte: int = 0
     # AssetBundle の後に続くサイドカー。各要素が独立に暗号化されて追記される。
     sidecar_payloads: list[bytes] = field(default_factory=list)
+    # グラフィックス状態ペイロード。各辞書は
+    # {"graphics_api", "runtime_platform", "quality_level_name", "payload", "variant_count"} を持つ。
+    # 独立に暗号化されて追記され、Connector には暗号化側の Offset / Length が記録される。
+    graphics_state_payloads: list[dict[str, Any]] = field(default_factory=list)
 
 
 def build_bee(
@@ -231,22 +235,30 @@ def build_bee(
     戻り値はリモート形式（Int64 LE ヘッダ）。
     """
     if salt_iv is None:
+        block_count = 1 + sum(1 + len(s.sidecar_payloads) + len(s.graphics_state_payloads)
+                              for s in sections)
         salt_iv = [(hashlib.sha256(f"s{i}".encode()).digest()[:16],
-                    hashlib.sha256(f"v{i}".encode()).digest()[:16]) for i in range(len(sections) + 1)]
+                    hashlib.sha256(f"v{i}".encode()).digest()[:16]) for i in range(block_count)]
 
     encrypted_sections: list[bytes] = []
     generated: list[dict[str, Any]] = []
     cursor = 1  # salt_iv[0] は Connector 用。Section の各ブロックが続く。
     for sec in sections:
-        payloads = [sec.payload, *sec.sidecar_payloads]
+        payloads = [sec.payload, *sec.sidecar_payloads,
+                    *[gp["payload"] for gp in sec.graphics_state_payloads]]
         blocks: list[bytes] = []
+        offsets: list[int] = []
+        at = 0
         for payload in payloads:
             salt, iv = salt_iv[cursor]
             cursor += 1
-            blocks.append(encrypt_block(payload, password, salt, iv))
+            encrypted = encrypt_block(payload, password, salt, iv)
+            offsets.append(at)
+            at += len(encrypted)
+            blocks.append(encrypted)
         block = b"".join(blocks)
         abe = sec.asset_bundle_end_byte
-        if sec.sidecar_payloads:
+        if sec.sidecar_payloads or sec.graphics_state_payloads:
             # AssetBundleEndByte は復号後の平文長ではなく暗号化ブロック長。
             if abe == 0:
                 abe = len(blocks[0])
@@ -269,6 +281,19 @@ def build_bee(
             "GraphicsAPIs": sec.graphics_apis or None,
             "GenericAvatarDataJson": sec.generic_avatar_data_json,
         }
+        if sec.graphics_state_payloads:
+            base = 1 + len(sec.sidecar_payloads)
+            entry["GraphicsStatePayloads"] = [
+                {
+                    "GraphicsAPI": gp.get("graphics_api"),
+                    "RuntimePlatform": gp.get("runtime_platform"),
+                    "QualityLevelName": gp.get("quality_level_name"),
+                    "Offset": offsets[base + j],          # 暗号化 Section 先頭からの位置
+                    "Length": len(blocks[base + j]),      # 暗号化後の長さ（平文長ではない）
+                    "VariantCount": gp.get("variant_count", 0),
+                }
+                for j, gp in enumerate(sec.graphics_state_payloads)
+            ]
         generated.append(entry)
 
     full = dict(connector)
@@ -364,6 +389,46 @@ def decrypt_section(entry: dict[str, Any], encrypted: bytes, password: str) -> b
             raise BeeError("AssetBundleEndByte が暗号化 Section を超えている")
         encrypted = encrypted[:end]
     return decrypt_block(encrypted, password)
+
+
+def select_graphics_state_payload(
+    entry: dict[str, Any],
+    graphics_api: str,
+    runtime_platform: str | None = None,
+    quality_level_name: str | None = None,
+) -> dict[str, Any] | None:
+    """グラフィックス状態ペイロードを選択する（上流 `TryGetEmbeddedGraphicsStatePart` と同じ規則）.
+
+    `GraphicsAPI` と `RuntimePlatform` は大小を区別せず、`QualityLevelName` は区別する。
+    後2つが空欄または欠落した宣言はどの要求にも一致する。一致する最初のものを返す。
+    """
+    for payload in entry.get("GraphicsStatePayloads") or []:
+        if not payload.get("Length"):
+            continue
+        api = payload.get("GraphicsAPI") or ""
+        if api.lower() != graphics_api.lower():
+            continue
+        platform = payload.get("RuntimePlatform") or ""
+        if platform and platform.lower() != (runtime_platform or "").lower():
+            continue
+        quality = payload.get("QualityLevelName") or ""
+        if quality and quality != (quality_level_name or ""):
+            continue
+        return payload
+    return None
+
+
+def decrypt_graphics_state(payload: dict[str, Any], encrypted: bytes, password: str) -> bytes:
+    """グラフィックス状態ペイロードを切り出して復号する。
+
+    `Offset` / `Length` は暗号化された Section 先頭からの位置であり、
+    ペイロード本体も独立に暗号化されている。
+    """
+    offset = payload.get("Offset") or 0
+    length = payload.get("Length") or 0
+    if offset < 0 or length <= 0 or offset > len(encrypted) or length > len(encrypted) - offset:
+        raise BeeError("グラフィックス状態ペイロードの範囲が不正")
+    return decrypt_block(encrypted[offset:offset + length], password)
 
 
 # ============================================================================

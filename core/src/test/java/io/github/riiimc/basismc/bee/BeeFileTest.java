@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
+import java.util.zip.CRC32;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -61,12 +62,19 @@ class BeeFileTest {
         byte[] block1 = concat(block1Bundle, block1Sidecar);
         byte[] block2 = BeeCipher.encryptForTest(payload2, PASSWORD, filled(7), filled(8));
 
+        CRC32 crc = new CRC32();
+        crc.update(bundle1, 0, bundle1.length);
         String connector = "{\"Value\":{\"UniqueVersion\":\"v1\",\"BasisBundleGenerated\":["
                 + "{\"FormatVersion\":1,\"AssetMode\":\"GameObject\","
                 + "\"Platform\":\"StandaloneWindows64\",\"EndByte\":" + block0.length + "},"
                 + "{\"FormatVersion\":1,\"AssetMode\":\"GameObject\",\"Platform\":\"Minecraft\","
                 + "\"EndByte\":" + block1.length
-                + ",\"AssetBundleEndByte\":" + block1Bundle.length + "},"
+                + ",\"AssetBundleEndByte\":" + block1Bundle.length
+                + ",\"AssetBundleCRC\":" + crc.getValue()
+                + ",\"GraphicsStatePayloads\":[{\"GraphicsAPI\":\"Vulkan\","
+                + "\"RuntimePlatform\":\"StandaloneWindows64\",\"QualityLevelName\":\"High\","
+                + "\"Offset\":" + block1Bundle.length
+                + ",\"Length\":" + block1Sidecar.length + ",\"VariantCount\":2}]},"
                 + "{\"FormatVersion\":1,\"AssetMode\":\"GameObject\","
                 + "\"Platform\":\"StandaloneWindows64\",\"EndByte\":" + block2.length + "}],"
                 + "\"MetaData\":{\"BonesCount\":3,\"ContentKind\":\"Avatar\"}}}";
@@ -111,6 +119,68 @@ class BeeFileTest {
         assertTrue(result.ok());
         // サイドカーを含めず、バンドル平文だけが返る。
         assertArrayEquals("BUNDLE-1".getBytes(StandardCharsets.UTF_8), result.plain());
+
+        // 宣言 CRC と平文が一致する。
+        CRC32 crc = new CRC32();
+        crc.update(result.plain(), 0, result.plain().length);
+        assertEquals(crc.getValue(), section.assetBundleCrc());
+        assertEquals(BeeFile.OK, BeeFile.verifyAssetBundleCrc(section, result.plain()));
+        assertEquals(BeeFile.ERR_CRC,
+                BeeFile.verifyAssetBundleCrc(section, "BUNDLE-2".getBytes(StandardCharsets.UTF_8)));
+    }
+
+    @Test
+    void graphicsStatePayloadIsSlicedAndDecryptedIndependently() throws Exception {
+        byte[] file = sampleFile();
+        BeeFile.Opened opened = BeeFile.openRemote(file, PASSWORD);
+        assertTrue(opened.ok());
+
+        BeeConnector.Section section = opened.connector().sections().get(1);
+        assertEquals(1, section.graphicsStatePayloads().size());
+        BeeConnector.GraphicsStatePayload payload = section.graphicsStatePayloads().get(0);
+        assertEquals("Vulkan", payload.graphicsApi());
+        assertEquals(2, payload.variantCount());
+        // オフセットは暗号化 AssetBundle ブロックの直後を示す。
+        assertEquals(section.assetBundleEndByte(), payload.offset());
+
+        BeeFile.Result result = BeeFile.decryptGraphicsState(file, opened, 1, payload, PASSWORD);
+        assertTrue(result.ok());
+        assertArrayEquals("SIDECAR".getBytes(StandardCharsets.UTF_8), result.plain());
+
+        // 選択規則: API とプラットフォームは大小無視、品質名は区別する。
+        assertEquals(payload, BeeFile.selectGraphicsStatePayload(
+                section, "vulkan", "standalonewindows64", "High"));
+        assertEquals(null, BeeFile.selectGraphicsStatePayload(
+                section, "Direct3D11", "StandaloneWindows64", "High"));
+        assertEquals(null, BeeFile.selectGraphicsStatePayload(
+                section, "Vulkan", "StandaloneWindows64", "high"));
+
+        // 空欄の宣言はどの要求にも一致する（上流の TryGetEmbeddedGraphicsStatePart と同じ）。
+        BeeConnector.Section wildcard = new BeeConnector.Section(1, "GameObject", "P", 128, 64, 0,
+                List.of(new BeeConnector.GraphicsStatePayload("Vulkan", "", "", 64, 64, 0)));
+        assertEquals(wildcard.graphicsStatePayloads().get(0), BeeFile.selectGraphicsStatePayload(
+                wildcard, "Vulkan", "AnythingPlayer", "Whatever"));
+    }
+
+    @Test
+    void loadSelectedOpensSelectsAndDecryptsInOneCall() throws Exception {
+        byte[] file = sampleFile();
+
+        BeeFile.Loaded loaded = BeeFile.loadSelected(file, PASSWORD, List.of("Minecraft"));
+        assertTrue(loaded.ok());
+        assertEquals(1, loaded.sectionIndex());
+        assertArrayEquals("BUNDLE-1".getBytes(StandardCharsets.UTF_8), loaded.plain());
+        // CRC 宣言がある Section は、そのまま検証まで通る。
+        assertEquals(BeeFile.OK, BeeFile.verifyAssetBundleCrc(
+                loaded.connector().sections().get(loaded.sectionIndex()), loaded.plain()));
+
+        // 選ばれる Section が無い（Generic も無い）場合は ERR_SECTION。
+        assertEquals(BeeFile.ERR_SECTION,
+                BeeFile.loadSelected(file, PASSWORD, List.of("Nope")).code());
+        assertEquals(BeeFile.ERR_CONNECTOR,
+                BeeFile.loadSelected(file, "wrong", List.of("Minecraft")).code());
+        assertEquals(BeeFile.ERR_FILE,
+                BeeFile.loadSelected(null, PASSWORD, List.of("Minecraft")).code());
     }
 
     @Test
@@ -133,8 +203,16 @@ class BeeFileTest {
         assertEquals(BeeLayout.MESSAGE, BeeFile.decryptSection(file, opened, 99, PASSWORD).message());
 
         // AssetBundleEndByte が Section より大きい不正な宣言は切り出しで弾く。
-        BeeConnector.Section broken = new BeeConnector.Section(1, "GameObject", "P", 48, 1_000, 0);
+        BeeConnector.Section broken = new BeeConnector.Section(1, "GameObject", "P", 48, 1_000, 0, List.of());
         assertEquals(BeeFile.ERR_SECTION,
                 BeeFile.decryptSectionBlock(new byte[48], broken, PASSWORD).code());
+
+        // ペイロード範囲が Section を超える宣言も弾く。
+        BeeConnector.GraphicsStatePayload outOfRange =
+                new BeeConnector.GraphicsStatePayload("Vulkan", "", "", 40, 64, 0);
+        assertEquals(BeeFile.ERR_SECTION,
+                BeeFile.decryptGraphicsStateBlock(new byte[48], outOfRange, PASSWORD).code());
+        assertEquals(BeeFile.ERR_SECTION,
+                BeeFile.decryptGraphicsStateBlock(new byte[48], null, PASSWORD).code());
     }
 }

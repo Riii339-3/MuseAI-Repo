@@ -54,6 +54,34 @@ class BeeConnectorTest {
     }
 
     @Test
+    void readsGraphicsStatePayloads() {
+        String text = "{\"Value\":{\"BasisBundleGenerated\":[{"
+                + "\"Platform\":\"StandaloneWindows64\",\"EndByte\":2048,\"AssetBundleEndByte\":1024,"
+                + "\"GraphicsStatePayloads\":["
+                + "{\"GraphicsAPI\":\"Vulkan\",\"RuntimePlatform\":\"StandaloneWindows64\","
+                + "\"QualityLevelName\":\"High\",\"Offset\":1024,\"Length\":512,\"VariantCount\":3},"
+                + "{\"GraphicsAPI\":\"Direct3D12\",\"Offset\":1536,\"Length\":512}]}]}}";
+        BeeConnector.Result result = BeeConnector.read(text.getBytes(StandardCharsets.UTF_8));
+        assertTrue(result.ok());
+        List<BeeConnector.GraphicsStatePayload> payloads =
+                result.sections().get(0).graphicsStatePayloads();
+        assertEquals(2, payloads.size());
+        assertEquals("Vulkan", payloads.get(0).graphicsApi());
+        assertEquals("StandaloneWindows64", payloads.get(0).runtimePlatform());
+        assertEquals("High", payloads.get(0).qualityLevelName());
+        assertEquals(1024, payloads.get(0).offset());
+        assertEquals(512, payloads.get(0).length());
+        assertEquals(3, payloads.get(0).variantCount());
+        // 省略された任意項目は null / 0 として扱う。
+        assertNull(payloads.get(1).runtimePlatform());
+        assertEquals(0, payloads.get(1).variantCount());
+        // ペイロードが無い Section は空リスト。
+        String bare = "{\"Value\":{\"BasisBundleGenerated\":[{\"Platform\":\"Generic\",\"EndByte\":16}]}}";
+        assertTrue(BeeConnector.read(bare.getBytes(StandardCharsets.UTF_8))
+                .sections().get(0).graphicsStatePayloads().isEmpty());
+    }
+
+    @Test
     void doesNotExposePassword() {
         // Section は Password を持たない（記録も露出もしない）。
         var components = BeeConnector.Section.class.getRecordComponents();
@@ -112,6 +140,20 @@ class BeeConnectorTest {
         // AssetBundleEndByte は Section 全体を超えられない。
         assertEquals(BeeConnector.ERR_FIELD, BeeConnector.read(
                 "{\"Value\":{\"BasisBundleGenerated\":[{\"EndByte\":100,\"AssetBundleEndByte\":101}]}}"
+                        .getBytes(StandardCharsets.UTF_8)).code());
+        // グラフィックス状態ペイロードの範囲は Section 全体を超えられない。
+        assertEquals(BeeConnector.ERR_FIELD, BeeConnector.read(
+                "{\"Value\":{\"BasisBundleGenerated\":[{\"EndByte\":100,"
+                        + "\"GraphicsStatePayloads\":[{\"Offset\":50,\"Length\":51}]}]}}"
+                        .getBytes(StandardCharsets.UTF_8)).code());
+        assertEquals(BeeConnector.ERR_FIELD, BeeConnector.read(
+                "{\"Value\":{\"BasisBundleGenerated\":[{\"EndByte\":100,"
+                        + "\"GraphicsStatePayloads\":[{\"Offset\":-1,\"Length\":10}]}]}}"
+                        .getBytes(StandardCharsets.UTF_8)).code());
+        // ペイロード一覧は配列でなければならない。
+        assertEquals(BeeConnector.ERR_SHAPE, BeeConnector.read(
+                "{\"Value\":{\"BasisBundleGenerated\":[{\"EndByte\":100,"
+                        + "\"GraphicsStatePayloads\":{}}]}}"
                         .getBytes(StandardCharsets.UTF_8)).code());
         // 失敗時は文言が固定。
         assertEquals(BeeLayout.MESSAGE, BeeConnector.read(null).message());

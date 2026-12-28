@@ -394,6 +394,63 @@ pub fn decrypt_section(
     decrypt_block(part, secret)
 }
 
+/// グラフィックス状態ペイロードを選択する。
+///
+/// Basis の `BasisEncryptionToData.TryGetEmbeddedGraphicsStatePart` と同じ規則:
+/// `GraphicsAPI` と `RuntimePlatform` は大小を区別せず、`QualityLevelName` は区別する。
+/// `RuntimePlatform` / `QualityLevelName` が空欄または欠落した宣言はどの要求にも一致する。
+/// 一致する最初のペイロードを返す。
+pub fn select_graphics_state_payload<'a>(
+    entry: &'a Value,
+    graphics_api: &str,
+    runtime_platform: &str,
+    quality_level_name: &str,
+) -> Option<&'a Value> {
+    let payloads = entry.get("GraphicsStatePayloads")?.as_array()?;
+    payloads.iter().find(|payload| {
+        let length = payload.get("Length").and_then(|v| v.as_i64()).unwrap_or(0);
+        if length <= 0 {
+            return false;
+        }
+        let api_ok = payload
+            .get("GraphicsAPI")
+            .and_then(|v| v.as_str())
+            .map_or(false, |api| api.eq_ignore_ascii_case(graphics_api));
+        if !api_ok {
+            return false;
+        }
+        let platform = payload.get("RuntimePlatform").and_then(|v| v.as_str());
+        let platform_ok = platform.map_or(true, |p| {
+            p.is_empty() || p.eq_ignore_ascii_case(runtime_platform)
+        });
+        if !platform_ok {
+            return false;
+        }
+        let quality = payload.get("QualityLevelName").and_then(|v| v.as_str());
+        quality.map_or(true, |q| q.is_empty() || q == quality_level_name)
+    })
+}
+
+/// グラフィックス状態ペイロードを復号する。
+///
+/// `Offset` / `Length` は暗号化された Section 先頭からの位置であり、
+/// ペイロード本体も独立に暗号化されている。範囲が Section を超える場合は失敗する。
+pub fn decrypt_graphics_state(
+    payload: &Value,
+    encrypted_section: &[u8],
+    secret: &Secret,
+) -> Result<Vec<u8>, BeeError> {
+    let offset = payload.get("Offset").and_then(|v| v.as_i64()).unwrap_or(-1);
+    let length = payload.get("Length").and_then(|v| v.as_i64()).unwrap_or(0);
+    if offset < 0 || length <= 0 || offset as usize > encrypted_section.len()
+        || length as usize > encrypted_section.len() - offset as usize
+    {
+        return Err(BeeError::SectionOutOfRange);
+    }
+    let start = offset as usize;
+    decrypt_block(&encrypted_section[start..start + length as usize], secret)
+}
+
 /// AssetBundle の CRC32 を検証する。
 ///
 /// Basis は `AssetBundle.LoadFromMemoryAsync(bytes, crc)` で Unity に検証させるが、
@@ -564,5 +621,47 @@ mod tests {
         // 宣言なし（0）は検証しない
         let none = json!({ "AssetBundleCRC": 0 });
         assert!(verify_asset_bundle_crc(&none, plain).is_ok());
+    }
+
+    #[test]
+    fn graphics_state_payload_is_sliced_and_decrypted_independently() {
+        let secret = secret();
+        let bundle_block =
+            encrypt_block(b"BUNDLE", &secret, &[11u8; SALT_SIZE], &[12u8; IV_SIZE])
+                .expect("encrypt bundle");
+        let sidecar_block =
+            encrypt_block(b"SIDECAR", &secret, &[13u8; SALT_SIZE], &[14u8; IV_SIZE])
+                .expect("encrypt sidecar");
+        let mut section = bundle_block.clone();
+        section.extend_from_slice(&sidecar_block);
+
+        let entry = json!({
+            "GraphicsStatePayloads": [{
+                "GraphicsAPI": "Vulkan",
+                "RuntimePlatform": "StandaloneWindows64",
+                "QualityLevelName": "High",
+                "Offset": bundle_block.len(),
+                "Length": sidecar_block.len(),
+                "VariantCount": 2,
+            }],
+        });
+
+        // 選択規則: API とプラットフォームは大小無視、品質名は区別する。
+        let payload = select_graphics_state_payload(
+            &entry, "vulkan", "standalonewindows64", "High",
+        )
+        .expect("payload selected");
+        assert_eq!(
+            decrypt_graphics_state(payload, &section, &secret).expect("decrypt sidecar"),
+            b"SIDECAR"
+        );
+        assert!(select_graphics_state_payload(&entry, "Direct3D11", "StandaloneWindows64", "High")
+            .is_none());
+        assert!(select_graphics_state_payload(&entry, "Vulkan", "StandaloneWindows64", "high")
+            .is_none());
+
+        // 範囲が Section を超える宣言は失敗する。
+        let out_of_range = json!({ "Offset": section.len(), "Length": 16 });
+        assert!(decrypt_graphics_state(&out_of_range, &section, &secret).is_err());
     }
 }

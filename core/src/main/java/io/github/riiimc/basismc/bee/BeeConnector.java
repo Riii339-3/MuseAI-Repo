@@ -17,6 +17,9 @@ public final class BeeConnector {
     /** Section の本数の上限。 */
     public static final int MAX_SECTIONS = BeeLayout.MAX_SECTIONS;
 
+    /** 1 Section が持つグラフィックス状態ペイロードの本数の上限（防御）。 */
+    public static final int MAX_GRAPHICS_STATE_PAYLOADS = 128;
+
     public static final int OK = 0;
     /** JSON として読めない。 */
     public static final int ERR_SYNTAX = -1;
@@ -36,9 +39,26 @@ public final class BeeConnector {
      *        独立に暗号化されてこの長さの後ろに付く（Basis の `AssetBundlePart` は
      *        暗号化側の先頭部分を切り出してから復号する）
      * @param assetBundleCrc 宣言された CRC32（uint）。`0` は「宣言なし」
+     * @param graphicsStatePayloads PSO プリウォーム用サイドカー（暗号化側の位置）。無ければ空
      */
     public record Section(int formatVersion, String assetMode, String platform, long endByte,
-            long assetBundleEndByte, long assetBundleCrc) {
+            long assetBundleEndByte, long assetBundleCrc,
+            List<GraphicsStatePayload> graphicsStatePayloads) {
+        public Section {
+            graphicsStatePayloads = graphicsStatePayloads == null
+                    ? List.of() : List.copyOf(graphicsStatePayloads);
+        }
+    }
+
+    /**
+     * グラフィックス状態ペイロード 1 件（Basis の `BasisGraphicsStatePayload`）。
+     *
+     * <p>`offset` / `length` は暗号化された Section 先頭からの位置であり、ペイロード本体も
+     * 独立に暗号化されている（長さは暗号化後）。Minecraft では Unity 向け PSO として
+     * 利用しないが、AssetBundle 部分と切り分けて復号できるよう保持する。
+     */
+    public record GraphicsStatePayload(String graphicsApi, String runtimePlatform,
+            String qualityLevelName, long offset, long length, int variantCount) {
     }
 
     /** `MetaData` のうち必要な項目だけ。 */
@@ -101,12 +121,41 @@ public final class BeeConnector {
                 if (assetBundleCrc < 0L || assetBundleCrc > 0xFFFF_FFFFL) {
                     return fail(ERR_FIELD);
                 }
+                List<GraphicsStatePayload> payloads = List.of();
+                Object payloadEntries = map.get("GraphicsStatePayloads");
+                if (payloadEntries != null) {
+                    if (!(payloadEntries instanceof List<?> payloadList)) {
+                        return fail(ERR_SHAPE);
+                    }
+                    if (payloadList.size() > MAX_GRAPHICS_STATE_PAYLOADS) {
+                        return fail(ERR_COUNT);
+                    }
+                    List<GraphicsStatePayload> parsed = new ArrayList<>();
+                    for (Object payloadEntry : payloadList) {
+                        if (!(payloadEntry instanceof Map<?, ?> payloadMap)) {
+                            return fail(ERR_SHAPE);
+                        }
+                        long offset = longField(payloadMap, "Offset", -1L);
+                        long length = longField(payloadMap, "Length", -1L);
+                        if (offset < 0L || length <= 0L || offset > endByte
+                                || length > endByte - offset) {
+                            return fail(ERR_FIELD);
+                        }
+                        parsed.add(new GraphicsStatePayload(
+                                stringField(payloadMap, "GraphicsAPI"),
+                                stringField(payloadMap, "RuntimePlatform"),
+                                stringField(payloadMap, "QualityLevelName"),
+                                offset, length, intField(payloadMap, "VariantCount", 0)));
+                    }
+                    payloads = Collections.unmodifiableList(parsed);
+                }
                 sections.add(new Section(formatVersion,
                         stringField(map, "AssetMode"),
                         stringField(map, "Platform"),
                         endByte,
                         assetBundleEndByte,
-                        assetBundleCrc));
+                        assetBundleCrc,
+                        payloads));
             }
         }
 

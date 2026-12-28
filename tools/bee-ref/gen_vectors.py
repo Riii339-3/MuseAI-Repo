@@ -170,8 +170,16 @@ def gen_assetbundle_endbyte() -> None:
     """
     bundle = b"UNITY-BUNDLE-PAYLOAD"
     sidecar = b"PSO-SIDECAR-DATA" * 3
-    sec = bee.Section("StandaloneWindows64", "GameObject", "prefab", bundle,
-                      sidecar_payloads=[sidecar])
+    sec = bee.Section(
+        "StandaloneWindows64", "GameObject", "prefab", bundle,
+        graphics_state_payloads=[{
+            "graphics_api": "Vulkan",
+            "runtime_platform": "StandaloneWindows64",
+            "quality_level_name": "High",
+            "payload": sidecar,
+            "variant_count": 2,
+        }],
+    )
     data = bee.build_bee(_connector("v-endbyte", "endbyte"), [sec], PASSWORD,
                          salt_iv=[_salt_iv("eb-conn"), _salt_iv("eb-bundle"),
                                   _salt_iv("eb-sidecar")])
@@ -184,8 +192,15 @@ def gen_assetbundle_endbyte() -> None:
         # 生成器が埋めた暗号化ブロック長（平文長ではない）
         "asset_bundle_end_byte": sec.asset_bundle_end_byte,
         "payload_utf8": bundle.decode(),
+        "graphics_state_payload": {
+            "graphics_api": "Vulkan",
+            "runtime_platform": "StandaloneWindows64",
+            "quality_level_name": "High",
+            "payload_utf8": sidecar.decode(),
+        },
         "note": "暗号化側の先頭 AssetBundleEndByte バイトが AssetBundle ブロック。"
-                "サイドカーは独立暗号化ブロックとして後続する",
+                "グラフィックス状態ペイロードは独立暗号化ブロックとして後続し、"
+                "Offset / Length は暗号化側の位置と長さ",
     })
 
 

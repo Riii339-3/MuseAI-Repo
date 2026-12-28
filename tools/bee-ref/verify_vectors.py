@@ -115,6 +115,24 @@ def verify_positive(name: str) -> None:
         got = bee.decrypt_block_chunked(part, password, chunks)
         check(got == full, f"{name}: chunked decrypt (n={chunks})")
 
+    # グラフィックス状態ペイロード（独立暗号化サイドカー）
+    gp_exp = exp.get("graphics_state_payload")
+    if gp_exp:
+        payload = bee.select_graphics_state_payload(
+            entry, gp_exp["graphics_api"], gp_exp["runtime_platform"],
+            gp_exp["quality_level_name"])
+        check(payload is not None, f"{name}: graphics state payload selected")
+        if payload is not None:
+            # Offset は暗号化 AssetBundle ブロックの直後でなければならない。
+            check(payload["Offset"] == entry["AssetBundleEndByte"],
+                  f"{name}: graphics state offset", str(payload["Offset"]))
+            gp_plain = bee.decrypt_graphics_state(payload, encrypted, password)
+            check(gp_plain.decode("utf-8", "replace") == gp_exp["payload_utf8"],
+                  f"{name}: graphics state payload", gp_plain[:40].hex())
+        check(bee.select_graphics_state_payload(
+            entry, "Direct3D11", gp_exp["runtime_platform"], gp_exp["quality_level_name"]) is None,
+            f"{name}: graphics state api mismatch")
+
     # フォールバック（§3.3）
     probe = exp.get("fallback_probe")
     if probe:

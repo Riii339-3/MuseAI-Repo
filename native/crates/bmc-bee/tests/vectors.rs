@@ -193,6 +193,40 @@ fn verify_ok(name: &str, data: &[u8], secret: &Secret, expected: &Value, platfor
         );
     }
 
+    // グラフィックス状態ペイロード（独立暗号化サイドカー）
+    if let Some(gp) = expected.get("graphics_state_payload") {
+        let payload = bee::select_graphics_state_payload(
+            entry,
+            s(gp, "graphics_api"),
+            s(gp, "runtime_platform"),
+            s(gp, "quality_level_name"),
+        )
+        .unwrap_or_else(|| panic!("[{name}] グラフィックス状態ペイロードが選択されません"));
+        // Offset は暗号化 AssetBundle ブロックの直後でなければならない。
+        assert_eq!(
+            payload.get("Offset").and_then(|v| v.as_u64()),
+            entry.get("AssetBundleEndByte").and_then(|v| v.as_u64()),
+            "[{name}] グラフィックス状態ペイロードの Offset"
+        );
+        let gp_plain = bee::decrypt_graphics_state(payload, encrypted_section, secret)
+            .unwrap_or_else(|e| panic!("[{name}] ペイロード復号に失敗: {e}"));
+        assert_eq!(
+            String::from_utf8_lossy(&gp_plain),
+            s(gp, "payload_utf8"),
+            "[{name}] グラフィックス状態ペイロードの平文"
+        );
+        assert!(
+            bee::select_graphics_state_payload(
+                entry,
+                "Direct3D11",
+                s(gp, "runtime_platform"),
+                s(gp, "quality_level_name"),
+            )
+            .is_none(),
+            "[{name}] 一致しない API では選択されないこと"
+        );
+    }
+
     // Generic へのフォールバック
     if let Some(probe) = expected.get("fallback_probe") {
         let probe_platform = s(probe, "platform");

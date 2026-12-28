@@ -6,5 +6,11 @@
   "section_count": 1,
   "asset_bundle_end_byte": 64,
   "payload_utf8": "UNITY-BUNDLE-PAYLOAD",
-  "note": "暗号化側の先頭 AssetBundleEndByte バイトが AssetBundle ブロック。サイドカーは独立暗号化ブロックとして後続する"
+  "graphics_state_payload": {
+    "graphics_api": "Vulkan",
+    "runtime_platform": "StandaloneWindows64",
+    "quality_level_name": "High",
+    "payload_utf8": "PSO-SIDECAR-DATAPSO-SIDECAR-DATAPSO-SIDECAR-DATA"
+  },
+  "note": "暗号化側の先頭 AssetBundleEndByte バイトが AssetBundle ブロック。グラフィックス状態ペイロードは独立暗号化ブロックとして後続し、Offset / Length は暗号化側の位置と長さ"
 }
