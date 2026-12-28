@@ -64,9 +64,16 @@ jobs:
         env:
           BASISMC_BEE_TEST_PASSWORD: ${{ secrets.BASISMC_BEE_TEST_PASSWORD }}
         run: |
-          set -o pipefail
+          set +e
+          echo "::notice title=bee::復号ステップ開始"
           mkdir -p /tmp/beecheck
-          jar=$(ls core/build/libs/*.jar | head -1)
+          jar=$(ls core/build/libs/*.jar 2>/dev/null | head -1)
+          echo "::notice title=bee::jar=$jar"
+          if [ -z "$jar" ]; then
+            echo "::error title=bee::core の jar が見つかりません"
+            ls -la core/build/libs || true
+            exit 1
+          fi
           if ! javac -cp "$jar" -d /tmp/beecheck tools/bee-check/BeeCheck.java > /tmp/bee.log 2>&1; then
             echo "::error title=bee::検査ツールをコンパイルできませんでした"
             sed -n '1,20p' /tmp/bee.log | sed 's/^/::error title=javac::/'
