@@ -82,7 +82,7 @@ public final class BeeCipher {
     }
 
     /** パスワードと salt から鍵を作る（呼び出し側で使い捨てる）。 */
-    static byte[] derive(String password, byte[] salt) throws GeneralSecurityException {
+    public static byte[] derive(String password, byte[] salt) throws GeneralSecurityException {
         PBEKeySpec spec = new PBEKeySpec(password.toCharArray(), salt, ITERATIONS, KEY_BITS);
         try {
             SecretKeyFactory factory = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA1");
