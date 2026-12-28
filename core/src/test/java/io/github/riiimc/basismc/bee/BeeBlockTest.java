@@ -35,8 +35,10 @@ class BeeBlockTest {
         assertEquals(BeeBlock.ERR_SHORT, BeeBlock.check(null));
         assertEquals(BeeBlock.ERR_SHORT, BeeBlock.check(new byte[0]));
         assertEquals(BeeBlock.ERR_SHORT, BeeBlock.check(new byte[BeeBlock.MIN_BYTES - 1]));
-        assertEquals(BeeBlock.ERR_ALIGN, BeeBlock.check(block(15)));
-        assertEquals(BeeBlock.ERR_ALIGN, BeeBlock.check(block(1)));
+        // 最小長は超えるが 16 の倍数でない（15/1 は最小長に満たないので SHORT になる）。
+        assertEquals(BeeBlock.ERR_ALIGN, BeeBlock.check(block(17)));
+        assertEquals(BeeBlock.ERR_ALIGN, BeeBlock.check(block(31)));
+        assertEquals(BeeBlock.ERR_SHORT, BeeBlock.check(block(15)));
         // 切り出しは不正な外枠で例外（利用者向け文言は固定）。
         IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
                 () -> BeeBlock.salt(new byte[3]));
