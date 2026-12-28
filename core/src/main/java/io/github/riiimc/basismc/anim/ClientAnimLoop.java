@@ -123,22 +123,9 @@ public final class ClientAnimLoop {
             return;
         }
         runtime = AnimRuntime.builder().withSpine(3).withArms().build();
-        input = new AnimSkeleton(16);
-        output = new AnimSkeleton(16);
-        // 脊椎 3 本（骨盤・胸・頭）と左腕。部位との対応は描画側を繋ぐときに決める。
-        input.setBone(0, 0f, 1f, 0f, 0f, 0f, 0f, 1f);
-        input.setBone(1, 0f, 1.15f, 0f, 0f, 0f, 0f, 1f);
-        input.setBone(2, 0f, 1.45f, 0f, 0f, 0f, 0f, 1f);
-        input.setBone(3, 0.3f, 1.3f, 0f, 0f, 0f, 0f, 1f);
-        input.setBone(4, 0.5f, 1.05f, 0.1f, 0f, 0f, 0f, 1f);
-        input.setBone(5, 0.7f, 0.8f, 0.2f, 0f, 0f, 0f, 1f);
-        SkeletonBinding binding = new SkeletonBinding()
-                .bind(BoneSlot.HIPS, 0)
-                .bind(BoneSlot.CHEST, 1)
-                .bind(BoneSlot.HEAD, 2)
-                .bind(BoneSlot.LEFT_UPPER_ARM, 3)
-                .bind(BoneSlot.LEFT_FOREARM, 4)
-                .bind(BoneSlot.LEFT_HAND, 5);
+        input = HumanoidRest.input();
+        output = new AnimSkeleton(HumanoidRest.CAPACITY);
+        SkeletonBinding binding = HumanoidRest.binding();
         driver = new SkeletonDriver(runtime, binding).setSpineChain(0, 1, 2).setTargets(targets);
         driver.bindRest(input);
         state = State.RUNNING;
