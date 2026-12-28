@@ -569,6 +569,15 @@ jobs:
               echo "::error title=client-smoke::入力の自己診断のログが出ていません"
               exit 1
             fi
+            if [ "${{ matrix.expect_drive }}" = "true" ] && grep -q "駆動の自己診断: NG\|駆動の自己診断に失敗" /tmp/client.log; then
+              echo "::error title=client-smoke::駆動の自己診断が失敗しました"
+              grep -m3 "駆動の自己診断" /tmp/client.log | sed 's/^/::error title=selftest::/'
+              exit 1
+            fi
+            if [ "${{ matrix.expect_drive }}" = "true" ] && ! grep -q "BasisMC 駆動の自己診断: OK" /tmp/client.log; then
+              echo "::error title=client-smoke::駆動の自己診断のログが出ていません"
+              exit 1
+            fi
             if [ "${{ matrix.expect_avatar }}" = "true" ] && ! grep -q "BasisMC 表示モード: " /tmp/client.log; then
               echo "::error title=client-smoke::表示モードのログが出ていません"
               exit 1

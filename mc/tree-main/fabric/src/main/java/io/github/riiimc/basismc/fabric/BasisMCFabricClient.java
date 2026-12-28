@@ -1,6 +1,9 @@
 package io.github.riiimc.basismc.fabric;
 
 import io.github.riiimc.basismc.anim.ClientAnimLoop;
+import io.github.riiimc.basismc.anim.DebugTargets;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 
@@ -12,7 +15,12 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
  */
 public final class BasisMCFabricClient implements ClientModInitializer {
 
+    private static final Logger LOGGER = LoggerFactory.getLogger("basismc");
     private static final ClientAnimLoop LOOP = new ClientAnimLoop();
+    /** デバッグ入力（`-Dbasismc.input=debug`）で IK の目標を毎フレーム与える。 */
+    private static final boolean DEBUG_INPUT =
+            "debug".equalsIgnoreCase(System.getProperty("basismc.input"));
+    private static boolean announced;
 
     /** 描画側から状態を見るための入口。 */
     public static ClientAnimLoop loop() {
@@ -21,7 +29,16 @@ public final class BasisMCFabricClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
-        ClientTickEvents.END_CLIENT_TICK.register(client -> LOOP.tick(System.nanoTime()));
+        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            long ticks = client.level == null ? 0L : client.level.getGameTime();
+            LOOP.setTargets(DEBUG_INPUT ? DebugTargets.hands(ticks) : DebugTargets.none());
+            LOOP.tick(System.nanoTime());
+            if (!announced) {
+                announced = true;
+                LOGGER.info("BasisMC 駆動: 状態={}（目標={}, 入力={}）",
+                        LOOP.state(), LOOP.hasTargets() ? "あり" : "なし", DEBUG_INPUT ? "debug" : "なし");
+            }
+        });
         // 起動時に 1 度だけ描画経路を診断する（プレイヤーを描かなくても入口の健全性が分かる）。
 //? if <26.1 {
         io.github.riiimc.basismc.client.SplitMeshSelfTest.run();

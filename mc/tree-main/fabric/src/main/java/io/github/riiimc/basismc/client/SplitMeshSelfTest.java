@@ -111,9 +111,35 @@ public final class SplitMeshSelfTest {
             runAvatar();
             runInput();
             LOGGER.info("BasisMC 表示モード: {}", ClientSettings.displayMode().key());
+            runDrive();
         } catch (Throwable t) {
             LOGGER.error("BasisMC 描画の自己診断に失敗しました: {}: {}",
                     t.getClass().getName(), t.getMessage());
+        }
+    }
+
+    /** 毎フレーム駆動が「落ちずに回る」ことを確かめる（Phase 3 / 入力の実配線）。 */
+    static void runDrive() {
+        try {
+            var loop = io.github.riiimc.basismc.fabric.BasisMCFabricClient.loop();
+            loop.setTargets(io.github.riiimc.basismc.anim.DebugTargets.hands(0));
+            for (int i = 0; i < 3; i++) {
+                loop.tick(System.nanoTime());
+            }
+            var state = loop.state();
+            boolean acceptable = state == io.github.riiimc.basismc.anim.ClientAnimLoop.State.RUNNING
+                    || state == io.github.riiimc.basismc.anim.ClientAnimLoop.State.NATIVE_UNAVAILABLE;
+            if (!acceptable) {
+                LOGGER.error("BasisMC 駆動の自己診断: NG（状態={}, 原因={}）", state,
+                        loop.failure() == null ? "なし" : loop.failure().getClass().getSimpleName());
+                return;
+            }
+            LOGGER.info("BasisMC 駆動の自己診断: OK（状態={}, 目標={}, dt={}ms）", state,
+                    loop.hasTargets() ? "あり" : "なし",
+                    String.format("%.2f", loop.lastDeltaSeconds() * 1000.0));
+        } catch (Throwable error) {
+            LOGGER.error("BasisMC 駆動の自己診断に失敗しました: {}: {}",
+                    error.getClass().getName(), error.getMessage());
         }
     }
 }
