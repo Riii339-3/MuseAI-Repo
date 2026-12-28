@@ -1,11 +1,11 @@
 # 引継ぎ（別エージェント用・毎回更新）
 
-最終更新: 2026-12-28 / ブランチ `arena/9f1a6805-museai-repo`（基点 `main` `f4298d1e`）
+最終更新: 2026-12-28 / ブランチ `arena/3259c717-museai-repo`（基点 `4b1b50b`）
 
 ## 最初に読む
 
 1. `docs/phase3/01-avatar-and-input.md`（Phase 3 の設計・到達点・実測）
-2. `docs/reference/bee-format.md`（BEE 仕様の理解。下の「実測で確定したこと」で上書きされる部分あり）
+2. `docs/reference/bee-format.md`（BEE 仕様の理解。下の「実測で確定したこと」の訂正を含む）
 3. `docs/architecture/02-java-native-bridge.md`（描画の検証基盤）
 
 ## 環境の制約（重要）
@@ -35,22 +35,36 @@ GL 依存の診断は **20 tick 後**に実行する（起動直後は dt が溜
 
 ## 実測で確定したこと（実ファイル 220,251,496 バイト）
 
-- 並び: **先頭 8 バイトのヘッダ** → `[salt 16][IV 16][暗号文]`（`BeeLayout` の「リモート 8 バイト」）
-- CBC は**単一ストリーム**。平文長 = 暗号文長（220,251,456）で **PKCS7 のパディングは付かない**
-  （`BeeCipher.decrypt` の PKCS7 前提は実ファイルでは失敗する。検査ツールは NoPadding で復号）
+- 並び: **先頭 8 バイトのヘッダ** → Connector ブロック → Section ブロック群。
+  各ブロックは `[salt 16][IV 16][AES-256-CBC/PKCS7 暗号文]` で**独立に暗号化**されている
+  （上流 `881ebff4e6dd` で確認。ファイル全体を 1 本の CBC ストリームとして復号してはならない）
+- 旧記述の「単一ストリーム / PKCS7 なし / 平文長 = 暗号文長」は**誤りとして取り下げた**。
+  全体を NoPadding で復号すれば長さが一致するのは自明であり、末尾で PKCS7 検査が通らなかったのは
+  後続が別ブロックであるため。Connector の平文が読めたのは先頭ブロック分が一致しただけである
+  （詳細: `docs/phase3/01-avatar-and-input.md` の訂正節）
 - KDF は仕様どおり PBKDF2-HMAC-SHA1 10,000 / 256 bit / UTF-8
-- 平文は**複数プラットフォームの Unity AssetBundle の連結**。各 Section の `EndByte` は平文内の終端
-- Connector は 2.4 MB で大きな埋め込みを含む（自前パーサの文字列 1 MiB 上限に当たる）。
-  検査では `UniqueVersion` / `BasisBundleGenerated` / `MetaData` だけ取り出して `BeeConnector` に渡す
+- 各 Section の `EndByte` は**暗号化後の長さ**。`AssetBundleEndByte` は暗号化された
+  AssetBundle ブロックの長さであり、復号前に暗号化側を切り出す（平文を切るのではない）
+- Connector は 2.4 MB で大きな埋め込みを含む。自前パーサの文字列上限は入力上限と同じ 64 MiB に
+  引き上げ済みのため、`BeeCheck` は Connector ブロックだけを PKCS7 復号して直接読む
+  （旧来の「全体 NoPadding 復号 + 3 項目だけ組み直す」回避策は廃止）
 - 外部情報: BasisVR 公式ドキュメント「BEE は複数プラットフォームのアセットを含む多アセットバンドル」
   （`https://docs.basisvr.org/docs/avatars/`, `https://docs.basisvr.org/en/docs/faq`）
 
 ## 次にやるべきこと（優先順）
 
-1. **`BeeCipher` の実ファイル対応**: パディング有無を自動判別（まず NoPadding で復号し、
-   末尾が 0x01..0x10 の妥当な PKCS7 なら剥がす）。テストは既存の往復を維持
-2. **Section の切り出し**: 平文 + `EndByte` から各プラットフォームの AssetBundle を取り出す
-   （`BeeLayout` の Section 表と突き合わせる）
+1. **今回の変更を CI で検証する**: `core`（新規 `BeeFileTest` 含む）/ `native`（`bmc-bee`）/
+   `bee`（新しい `BeeCheck` で実ファイルの Connector をブロック単位で復号）/
+   `vectors`（`assetbundle-endbyte` を上流形式で再生成済み）を緑にする。
+   サンドボックスに Java/cargo が無いため、ローカルでのコンパイル・実行は未検証である。
+2. **Section の切り出しと復号**: Java 側は `BeeFile`（`openRemote` / `sectionBlock` /
+   `assetBundleBlock` / `decryptSection`）を実装済み。Rust `decrypt_section` と Python 参照実装も
+   「暗号化側で切り出してから復号」に統一済み。
+   ただし `BeeFile` はまだ実際のローダーから呼ばれていない（配線は未了）。
+   `GraphicsStatePayloads` サイドカーの復号は未実装（Minecraft では不要な Unity 向け PSO のため、
+   当面は切り飛ばす。サイドカーの位置情報自体も `BeeConnector` では保持しない）。
+   パディングの自動判別（PKCS7/NoPadding 併用）は**実装しない**。切り出し位置の誤りを
+   パディング検査で検出できなくなるため（`BeeCipher` の javadoc 参照）。
 3. **アバターの見た目**: AssetBundle（Unity）をそのまま読むのは非現実的なので、
    BEE から**メッシュ・テクスチャに相当する情報**を取り出す道筋を決める（要相談）
 4. **26.x 描画**（`PlayerRenderer` 不在、`basismc.mixins.json` のバージョン分け）— 指示により最後

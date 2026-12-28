@@ -173,22 +173,22 @@ fn verify_ok(name: &str, data: &[u8], secret: &Secret, expected: &Value, platfor
     bee::verify_asset_bundle_crc(entry, &plain)
         .unwrap_or_else(|e| panic!("[{name}] CRC 検証に失敗: {e}"));
 
-    // 並列復号の等価性（Basis と同じ方式）
+    // 並列復号の等価性（Basis と同じ方式）。
+    // AssetBundle 部分は暗号化側で切り出してから復号するため、chunked も同じ部分に適用する。
+    let encrypted_section = &parsed.sections[idx].1;
+    let encrypted_part: &[u8] = if let Some(end) = expected
+        .get("asset_bundle_end_byte")
+        .and_then(|v| v.as_u64())
+    {
+        &encrypted_section[..end as usize]
+    } else {
+        encrypted_section.as_slice()
+    };
     for chunks in [1usize, 2, 3, 4, 7] {
-        let got = bee::decrypt_block_chunked(&parsed.sections[idx].1, secret, chunks)
+        let got = bee::decrypt_block_chunked(encrypted_part, secret, chunks)
             .unwrap_or_else(|e| panic!("[{name}] chunked({chunks}) 失敗: {e}"));
-        let expected_plain = if expected.get("asset_bundle_end_byte").is_some() {
-            let end = expected
-                .get("asset_bundle_end_byte")
-                .and_then(|v| v.as_u64())
-                .unwrap() as usize;
-            got[..end].to_vec()
-        } else {
-            got
-        };
         assert_eq!(
-            expected_plain,
-            plain,
+            got, plain,
             "[{name}] chunked({chunks}) が全体復号と一致しません"
         );
     }

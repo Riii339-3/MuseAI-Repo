@@ -102,16 +102,17 @@ def verify_positive(name: str) -> None:
     check(plain.decode("utf-8", "replace") == exp["payload_utf8"],
           f"{name}: payload", plain[:40].hex())
 
-    # 並列復号の等価性（§2.1）
-    full = bee.decrypt_block(encrypted, password)
+    # 並列復号の等価性（§2.1）。
+    # AssetBundleEndByte は暗号化側の長さなので、先に切り出してから復号・比較する。
+    part = encrypted
     if entry.get("AssetBundleEndByte"):
-        full = full[: entry["AssetBundleEndByte"]]
+        part = encrypted[: entry["AssetBundleEndByte"]]
+    full = bee.decrypt_block(part, password)
+    check(full == plain, f"{name}: decrypt_section equals block decrypt")
     for chunks in (1, 2, 3, 4, 7):
-        if (len(encrypted) - bee.SALT_SIZE - bee.IV_SIZE) // bee.AES_BLOCK < chunks:
+        if (len(part) - bee.SALT_SIZE - bee.IV_SIZE) // bee.AES_BLOCK < chunks:
             continue
-        got = bee.decrypt_block_chunked(encrypted, password, chunks)
-        if entry.get("AssetBundleEndByte"):
-            got = got[: entry["AssetBundleEndByte"]]
+        got = bee.decrypt_block_chunked(part, password, chunks)
         check(got == full, f"{name}: chunked decrypt (n={chunks})")
 
     # フォールバック（§3.3）

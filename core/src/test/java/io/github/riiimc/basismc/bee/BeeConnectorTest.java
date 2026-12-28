@@ -33,10 +33,24 @@ class BeeConnectorTest {
         assertEquals("GameObject", first.assetMode());
         assertEquals("StandaloneWindows64", first.platform());
         assertEquals(1024, first.endByte());
+        assertEquals(0, first.assetBundleEndByte());
+        assertEquals(0, first.assetBundleCrc());
         assertEquals(64, result.meta().bonesCount());
         assertEquals("Avatar", result.meta().contentKind());
         assertEquals(12000, result.meta().trianglesCount());
         assertEquals(7, result.meta().materialCount());
+    }
+
+    @Test
+    void readsAssetBundleFields() {
+        String text = "{\"Value\":{\"BasisBundleGenerated\":[{"
+                + "\"Platform\":\"StandaloneWindows64\",\"EndByte\":2048,"
+                + "\"AssetBundleEndByte\":1024,\"AssetBundleCRC\":3735928559}]}}";
+        BeeConnector.Result result = BeeConnector.read(text.getBytes(StandardCharsets.UTF_8));
+        assertTrue(result.ok());
+        assertEquals(1024, result.sections().get(0).assetBundleEndByte());
+        // CRC は uint。符号付き 32bit には収まらない値も保持できる。
+        assertEquals(3735928559L, result.sections().get(0).assetBundleCrc());
     }
 
     @Test
@@ -57,10 +71,25 @@ class BeeConnectorTest {
         // 未知の値は一致しないだけ（読み飛ばし）。
         assertEquals("StandaloneWindows64",
                 BeeConnector.select(sections, List.of("LinuxPlayer", "StandaloneWindows64")).platform());
-        // 一致が無ければ Generic + GLTF へ。
+        // 一致が無ければ Generic へ（AssetMode は条件にしない）。
         assertEquals("Generic", BeeConnector.select(sections, List.of("Nope")).platform());
         assertNull(BeeConnector.select(List.of(), List.of("Nope")));
         assertNull(BeeConnector.select(null, List.of("Nope")));
+    }
+
+    @Test
+    void duplicatePlatformSelectsTheLastMatchAndGenericTheFirst() {
+        String text = "{\"Value\":{\"BasisBundleGenerated\":["
+                + "{\"Platform\":\"StandaloneWindows64\",\"EndByte\":100},"
+                + "{\"Platform\":\"StandaloneWindows64\",\"EndByte\":200},"
+                + "{\"Platform\":\"Generic\",\"AssetMode\":\"GameObject\",\"EndByte\":300},"
+                + "{\"Platform\":\"Generic\",\"AssetMode\":\"GLTF\",\"EndByte\":400}]}}";
+        List<BeeConnector.Section> sections =
+                BeeConnector.read(text.getBytes(StandardCharsets.UTF_8)).sections();
+        // Basis のダウンロード経路は一致しても上書きし続けるため後勝ち。
+        assertEquals(200, BeeConnector.select(sections, List.of("StandaloneWindows64")).endByte());
+        // Generic 候補はダウンロード経路が最初に見つけたものを保持するため先勝ち。
+        assertEquals(300, BeeConnector.select(sections, List.of("Nope")).endByte());
     }
 
     @Test
@@ -77,6 +106,13 @@ class BeeConnectorTest {
                 "{\"Value\":{\"BasisBundleGenerated\":[{\"Platform\":\"A\"}]}}".getBytes(StandardCharsets.UTF_8)).code());
         assertEquals(BeeConnector.ERR_FIELD, BeeConnector.read(
                 "{\"Value\":{\"BasisBundleGenerated\":[{\"EndByte\":-5}]}}".getBytes(StandardCharsets.UTF_8)).code());
+        // EndByte = 0 は Basis のダウンロード経路でも拒否される。
+        assertEquals(BeeConnector.ERR_FIELD, BeeConnector.read(
+                "{\"Value\":{\"BasisBundleGenerated\":[{\"EndByte\":0}]}}".getBytes(StandardCharsets.UTF_8)).code());
+        // AssetBundleEndByte は Section 全体を超えられない。
+        assertEquals(BeeConnector.ERR_FIELD, BeeConnector.read(
+                "{\"Value\":{\"BasisBundleGenerated\":[{\"EndByte\":100,\"AssetBundleEndByte\":101}]}}"
+                        .getBytes(StandardCharsets.UTF_8)).code());
         // 失敗時は文言が固定。
         assertEquals(BeeLayout.MESSAGE, BeeConnector.read(null).message());
     }

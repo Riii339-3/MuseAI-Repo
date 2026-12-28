@@ -27,7 +27,7 @@ class BeeLayoutTest {
     void remoteLayoutFollowsTheSpec() {
         byte[] header = remoteHeader(100);
         // Connector は 8..107。Section は 108 から。長さ 10 と 20。
-        BeeLayout.Result result = BeeLayout.readRemote(header, 200, new int[] {10, 20});
+        BeeLayout.Result result = BeeLayout.readRemote(header, 200, new long[] {10, 20});
         assertTrue(result.ok());
         assertEquals(100, result.connectorLength());
         assertEquals(8, result.connectorStart());
@@ -43,7 +43,7 @@ class BeeLayoutTest {
 
     @Test
     void diskCacheUsesFourByteHeader() {
-        BeeLayout.Result result = BeeLayout.readDisk(diskHeader(50), 100, new int[] {5});
+        BeeLayout.Result result = BeeLayout.readDisk(diskHeader(50), 100, new long[] {5});
         assertTrue(result.ok());
         assertEquals(50, result.connectorLength());
         assertEquals(4, result.connectorStart());
@@ -57,7 +57,26 @@ class BeeLayoutTest {
         BeeLayout.Result result = BeeLayout.readRemote(remoteHeader(10), 18, null);
         assertTrue(result.ok());
         assertEquals(0, result.sections().length);
-        assertTrue(BeeLayout.readRemote(remoteHeader(10), 18, new int[0]).ok());
+        assertTrue(BeeLayout.readRemote(remoteHeader(10), 18, new long[0]).ok());
+    }
+
+    @Test
+    void longSectionLengthsBeyondIntRangeAreHandled() {
+        // EndByte の上限は 4 GiB。int[] では表現できない長さも long[] で扱える。
+        BeeLayout.Result result = BeeLayout.readRemote(
+                remoteHeader(100), 10_000_000_000L, new long[] {3_000_000_000L});
+        assertTrue(result.ok());
+        assertEquals(3_000_000_000L, result.sections()[0].length());
+        assertEquals(108L + 3_000_000_000L - 1, result.sections()[0].end());
+
+        // 0 長は不正（Basis の DownloadBEEEx と同じ）。
+        assertEquals(BeeLayout.ERR_SECTION, BeeLayout.readRemote(
+                remoteHeader(100), 200, new long[] {0}).code());
+        assertEquals(BeeLayout.ERR_SECTION, BeeLayout.readRemote(
+                remoteHeader(100), 200, new long[] {0}).code());
+        // 上限（4 GiB）超え。
+        assertEquals(BeeLayout.ERR_SECTION, BeeLayout.readRemote(
+                remoteHeader(100), 10_000_000_000L, new long[] {BeeLayout.MAX_SECTION_BYTES + 1}).code());
     }
 
     @Test
@@ -73,17 +92,17 @@ class BeeLayoutTest {
         // Connector がファイルより長い
         assertEquals(BeeLayout.ERR_CONNECTOR, BeeLayout.readRemote(remoteHeader(100), 50, null).code());
         // Section 長が負 / 上限超え
-        assertEquals(BeeLayout.ERR_SECTION, BeeLayout.readRemote(remoteHeader(100), 200, new int[] {-1}).code());
+        assertEquals(BeeLayout.ERR_SECTION, BeeLayout.readRemote(remoteHeader(100), 200, new long[] {-1}).code());
         // Section がファイル長を超える
         // Connector 100 → 108..117 が Section。ファイルが 110 バイトなら足りない。
-        assertEquals(BeeLayout.ERR_RANGE, BeeLayout.readRemote(remoteHeader(100), 110, new int[] {10}).code());
+        assertEquals(BeeLayout.ERR_RANGE, BeeLayout.readRemote(remoteHeader(100), 110, new long[] {10}).code());
         // 117 まで入っていれば通る（境界）。
-        assertTrue(BeeLayout.readRemote(remoteHeader(100), 118, new int[] {10}).ok());
+        assertTrue(BeeLayout.readRemote(remoteHeader(100), 118, new long[] {10}).ok());
         // ファイル長がヘッダ未満
         assertEquals(BeeLayout.ERR_RANGE, BeeLayout.readRemote(remoteHeader(1), 4, null).code());
         // 件数が多すぎる
         assertEquals(BeeLayout.ERR_COUNT,
-                BeeLayout.readRemote(remoteHeader(100), 10_000_000_000L, new int[5000]).code());
+                BeeLayout.readRemote(remoteHeader(100), 10_000_000_000L, new long[5000]).code());
         // 失敗時は文言が固定で、値は無効
         BeeLayout.Result failed = BeeLayout.readRemote(new byte[7], 100, null);
         assertFalse(failed.ok());

@@ -306,12 +306,15 @@ fn platform_of(entry: &Value) -> Option<&str> {
     entry.get("Platform").and_then(|p| p.as_str())
 }
 
-/// Platform 選択規則（Basis の `GetPlatform` と同じ）。
+/// Platform 選択規則（Basis のダウンロード経路 `DownloadBEEEx` に合わせる）。
 ///
 /// * 完全一致を優先し、無ければ `Generic`。
-/// * 一致が複数ある場合は **最後の一致** を採る。
-///   Basis の `BasisIOManagement` は一致しても `break` せず上書きし続けるため
-///   （`docs/reference/bee-format.md` §5「last match wins」、E2: ソース確認済み）。
+/// * 完全一致が複数ある場合は **最後の一致** を採る。
+///   `DownloadBEEEx` は一致しても `break` せず上書きし続けるため。
+/// * `Generic` は `DownloadBEEEx` が最初に見つけた候補を保持するため **先の一致** を採る。
+///   `Platform` の比較は Basis の `IsGenericBundle` と同じく大小を区別しない。
+///   なお上流の `GetPlatform` は完全一致も先勝ちであり、Basis 内部で規則が食い違う
+///   （`docs/reference/bee-format.md` §4）。
 pub fn select_section<'a>(connector: &'a Value, platform: &str) -> Option<&'a Value> {
     let all = connector.get("BasisBundleGenerated")?.as_array()?;
     let idx = entry_index(connector, platform)?;
@@ -323,7 +326,10 @@ pub fn entry_index(connector: &Value, platform: &str) -> Option<usize> {
     let all = connector.get("BasisBundleGenerated")?.as_array()?;
     all.iter()
         .rposition(|e| platform_of(e) == Some(platform))
-        .or_else(|| all.iter().rposition(|e| platform_of(e) == Some("Generic")))
+        .or_else(|| {
+            all.iter()
+                .position(|e| platform_of(e).map_or(false, |p| p.eq_ignore_ascii_case("Generic")))
+        })
 }
 
 /// リモート形式の BEE を読む。`docs/reference/bee-format.md` §4 の検証を行う。
@@ -365,21 +371,27 @@ pub fn parse_bee(data: &[u8], secret: &Secret, platform: &str) -> Result<ParsedB
     })
 }
 
-/// Section を復号する。`AssetBundleEndByte > 0` ならバンドル部分だけを返す。
+/// Section を復号し、AssetBundle 平文だけを返す。
+///
+/// `AssetBundleEndByte` は**暗号化された** AssetBundle ブロックの長さであり、
+/// 復号後の平文長ではない。Basis の `BasisEncryptionToData.AssetBundlePart` と同じく、
+/// 先に暗号化側の先頭部分を切り出してから復号する。後続のグラフィックス状態ペイロードは
+/// 独立に暗号化されているため、平文を切り取る方式では復号自体が壊れる。
 pub fn decrypt_section(
     entry: &Value,
     encrypted: &[u8],
     secret: &Secret,
 ) -> Result<Vec<u8>, BeeError> {
-    let plain = decrypt_block(encrypted, secret)?;
     let end = entry.get("AssetBundleEndByte").and_then(|v| v.as_i64()).unwrap_or(0);
-    if end > 0 {
-        if end as usize > plain.len() {
+    let part: &[u8] = if end > 0 {
+        if end as usize > encrypted.len() {
             return Err(BeeError::SectionOutOfRange);
         }
-        return Ok(plain[..end as usize].to_vec());
-    }
-    Ok(plain)
+        &encrypted[..end as usize]
+    } else {
+        encrypted
+    };
+    decrypt_block(part, secret)
 }
 
 /// AssetBundle の CRC32 を検証する。

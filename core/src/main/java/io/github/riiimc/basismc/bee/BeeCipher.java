@@ -8,12 +8,17 @@ import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.IvParameterSpec;
 import javax.crypto.spec.PBEKeySpec;
 import javax.crypto.spec.SecretKeySpec;
+import java.util.Arrays;
 
 /**
  * 暗号化ブロックの復号（Phase 5 の最小部分 / 仕様 §2）。
  *
  * <p>`[salt 16][IV 16][ciphertext]` を、UTF-8 のパスワードから
  * PBKDF2-HMAC-SHA1（10,000 回、256 bit）で作った鍵と AES-256-CBC/PKCS7 で開ける。
+ *
+ * <p>ブロックはファイル全体ではなく、{@link BeeLayout} で切り出した 1 ブロック分を渡すこと。
+ * パディング有無の自動判別（NoPadding で開いて末尾の PKCS7 風バイトを剥がす処理）はしない。
+ * 平文末尾が偶然その形でも壊れるうえ、切り出し位置の誤りを検出できなくなるためである。
  *
  * <p><b>パスワードは保持しない・ログに出さない。</b>失敗はコードで返し、例外は投げない。
  */
@@ -70,26 +75,33 @@ public final class BeeCipher {
         if (password == null || password.isEmpty()) {
             return new Result(ERR_PASSWORD, new byte[0]);
         }
+        byte[] key = null;
         try {
-            byte[] key = derive(password, BeeBlock.salt(block));
+            key = derive(password, BeeBlock.salt(block));
             Cipher cipher = Cipher.getInstance("AES/CBC/PKCS5Padding");
             cipher.init(Cipher.DECRYPT_MODE, new SecretKeySpec(key, "AES"),
                     new IvParameterSpec(BeeBlock.iv(block)));
             return new Result(OK, cipher.doFinal(BeeBlock.ciphertext(block)));
         } catch (GeneralSecurityException | RuntimeException e) {
             return new Result(ERR_DECRYPT, new byte[0]);
+        } finally {
+            if (key != null) {
+                Arrays.fill(key, (byte) 0);
+            }
         }
     }
 
     /** パスワードと salt から鍵を作る（呼び出し側で使い捨てる）。 */
     public static byte[] derive(String password, byte[] salt) throws GeneralSecurityException {
-        PBEKeySpec spec = new PBEKeySpec(password.toCharArray(), salt, ITERATIONS, KEY_BITS);
+        char[] passwordChars = password.toCharArray();
+        PBEKeySpec spec = new PBEKeySpec(passwordChars, salt, ITERATIONS, KEY_BITS);
         try {
             SecretKeyFactory factory = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA1");
             SecretKey key = factory.generateSecret(spec);
             return key.getEncoded();
         } finally {
             spec.clearPassword();
+            Arrays.fill(passwordChars, '\0');
         }
     }
 
@@ -100,6 +112,7 @@ public final class BeeCipher {
         Cipher cipher = Cipher.getInstance("AES/CBC/PKCS5Padding");
         cipher.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(key, "AES"), new IvParameterSpec(iv));
         byte[] body = cipher.doFinal(plain);
+        Arrays.fill(key, (byte) 0);
         byte[] block = new byte[BeeBlock.SALT_BYTES + BeeBlock.IV_BYTES + body.length];
         System.arraycopy(salt, 0, block, 0, BeeBlock.SALT_BYTES);
         System.arraycopy(iv, 0, block, BeeBlock.SALT_BYTES, BeeBlock.IV_BYTES);

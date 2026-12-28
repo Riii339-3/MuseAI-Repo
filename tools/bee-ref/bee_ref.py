@@ -209,8 +209,11 @@ class Section:
     asset_bundle_hash: str = ""
     graphics_apis: list[str] = field(default_factory=list)
     generic_avatar_data_json: str | None = None
-    # 0 以外なら「Section 先頭からこの長さまでが AssetBundle、以降はサイドカー」
+    # 0 以外なら「暗号化された AssetBundle ブロックの長さ。続くサイドカーは含まない」
+    # （平文長ではない。Basis の BasisEncryptionToData.AssetBundlePart 参照）。
     asset_bundle_end_byte: int = 0
+    # AssetBundle の後に続くサイドカー。各要素が独立に暗号化されて追記される。
+    sidecar_payloads: list[bytes] = field(default_factory=list)
 
 
 def build_bee(
@@ -233,8 +236,24 @@ def build_bee(
 
     encrypted_sections: list[bytes] = []
     generated: list[dict[str, Any]] = []
-    for i, sec in enumerate(sections):
-        block = encrypt_block(sec.payload, password, salt_iv[i + 1][0], salt_iv[i + 1][1])
+    cursor = 1  # salt_iv[0] は Connector 用。Section の各ブロックが続く。
+    for sec in sections:
+        payloads = [sec.payload, *sec.sidecar_payloads]
+        blocks: list[bytes] = []
+        for payload in payloads:
+            salt, iv = salt_iv[cursor]
+            cursor += 1
+            blocks.append(encrypt_block(payload, password, salt, iv))
+        block = b"".join(blocks)
+        abe = sec.asset_bundle_end_byte
+        if sec.sidecar_payloads:
+            # AssetBundleEndByte は復号後の平文長ではなく暗号化ブロック長。
+            if abe == 0:
+                abe = len(blocks[0])
+            elif abe != len(blocks[0]):
+                raise ValueError(
+                    "AssetBundleEndByte は暗号化 AssetBundle ブロック長でなければなりません")
+        sec.asset_bundle_end_byte = abe
         encrypted_sections.append(block)
         entry = {
             "FormatVersion": 1,
@@ -282,16 +301,21 @@ def section_ranges(connector: dict[str, Any], connector_len: int) -> list[tuple[
 
 
 def select_section(connector: dict[str, Any], platform: str) -> dict[str, Any] | None:
-    """Platform 選択規則（Basis の `GetPlatform` と同じ方針）。
+    """Platform 選択規則（Basis のダウンロード経路 `DownloadBEEEx` に合わせる）。
 
     完全一致を優先し、無ければ Generic にフォールバックする。
+    完全一致は最後の一致、Generic は最初に見つけた候補（大小無視）を採る。
+    なお上流 `GetPlatform` は完全一致も先勝ちであり、Basis 内部で規則が食い違う。
     """
     entries = connector["BasisBundleGenerated"]
+    found = None
     for e in entries:
         if e["Platform"] == platform:
-            return e
+            found = e
+    if found is not None:
+        return found
     for e in entries:
-        if e["Platform"] == "Generic":
+        if str(e["Platform"]).lower() == "generic":
             return e
     return None
 
@@ -326,14 +350,20 @@ def parse_bee(data: bytes, password: str, platform: str = "Minecraft") -> Parsed
 
 
 def decrypt_section(entry: dict[str, Any], encrypted: bytes, password: str) -> bytes:
-    plain = decrypt_block(encrypted, password)
+    """AssetBundle 平文だけを返す。
+
+    `AssetBundleEndByte` は復号後の平文長ではなく、暗号化された AssetBundle
+    ブロックの長さである。そのため平文を切り取るのではなく、先に暗号化側を
+    切り出してから復号する（Basis の `AssetBundlePart` と同じ）。
+    後続サイドカーは独立に暗号化されているため、全体を 1 ストリームとして
+    復号した上で平文を切る方式では復号自体が壊れる。
+    """
     end = entry.get("AssetBundleEndByte") or 0
     if end > 0:
-        # AssetBundle の後ろに PSO サイドカー等が続く形式。バンドル部分だけ返す。
-        if end > len(plain):
-            raise BeeError("AssetBundleEndByte が復号結果を超えている")
-        plain = plain[:end]
-    return plain
+        if end > len(encrypted):
+            raise BeeError("AssetBundleEndByte が暗号化 Section を超えている")
+        encrypted = encrypted[:end]
+    return decrypt_block(encrypted, password)
 
 
 # ============================================================================

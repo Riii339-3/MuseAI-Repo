@@ -162,22 +162,30 @@ def gen_keygrant() -> None:
 
 
 def gen_assetbundle_endbyte() -> None:
-    """AssetBundleEndByte > 0（AssetBundle の後ろにサイドカーが続く形式）."""
+    """AssetBundleEndByte > 0（AssetBundle の後ろに独立暗号化サイドカーが続く形式）.
+
+    上流 Basis と同じく、AssetBundle とサイドカーはそれぞれ独立に暗号化され、
+    `AssetBundleEndByte` には**暗号化された** AssetBundle ブロック長が入る。
+    復号時は暗号化側をその長さで切り出してから復号する（平文を切るのではない）。
+    """
     bundle = b"UNITY-BUNDLE-PAYLOAD"
     sidecar = b"PSO-SIDECAR-DATA" * 3
-    sec = bee.Section("StandaloneWindows64", "GameObject", "prefab", bundle + sidecar,
-                      asset_bundle_end_byte=len(bundle))
+    sec = bee.Section("StandaloneWindows64", "GameObject", "prefab", bundle,
+                      sidecar_payloads=[sidecar])
     data = bee.build_bee(_connector("v-endbyte", "endbyte"), [sec], PASSWORD,
-                         salt_iv=[_salt_iv("eb-conn"), _salt_iv("eb-sec0")])
+                         salt_iv=[_salt_iv("eb-conn"), _salt_iv("eb-bundle"),
+                                  _salt_iv("eb-sidecar")])
     write("assetbundle-endbyte", data, {
         "outcome": "ok",
         "platform": "StandaloneWindows64",
         "selected_platform": "StandaloneWindows64",
         "unique_version": "v-endbyte",
         "section_count": 1,
-        "asset_bundle_end_byte": len(bundle),
+        # 生成器が埋めた暗号化ブロック長（平文長ではない）
+        "asset_bundle_end_byte": sec.asset_bundle_end_byte,
         "payload_utf8": bundle.decode(),
-        "note": "復号結果の先頭 AssetBundleEndByte バイトだけがバンドル（サイドカーは切り捨て）",
+        "note": "暗号化側の先頭 AssetBundleEndByte バイトが AssetBundle ブロック。"
+                "サイドカーは独立暗号化ブロックとして後続する",
     })
 
 

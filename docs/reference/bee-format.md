@@ -195,10 +195,15 @@ BasisMC のモデル保護設計（`docs/phase0/04-security-licensing.md`）は�
 | `Password` | string | この Section 用パスワード（**平文で入り得る**） |
 | `Platform` | string | `StandaloneWindows64` / `Android` / `Generic` など |
 | `EndByte` | long | **暗号化された** Section 長 |
-| `AssetBundleEndByte` | long | Section 先頭から AssetBundle が終わる位置（0 なら Section 全体） |
+| `AssetBundleEndByte` | long | **暗号化された** AssetBundle ブロックの長さ（Section 先頭からの暗号化バイト数。0 なら Section 全体） |
 | `GraphicsStatePayloads` | array | PSO プリウォーム用サイドカーの位置 |
 | `GraphicsAPIs` | string[] | `Direct3D11` / `Vulkan` 等 |
 | `GenericAvatarDataJson` | string | Generic(GLTF) Section のみ。リグ・表情の配線情報 |
+
+`AssetBundleEndByte` は復号後の平文長ではない。上流 `BasisEncryptionToData.AssetBundlePart` は
+暗号化された Section をこの長さで切り出してから復号する（ビルダ側は暗号化ファイル長を先に固定し、
+その後に独立暗号化されたグラフィックス状態ペイロードを追記して `EndByte` を更新する）[V]。
+したがって平文を先頭 N バイト切り取る実装は、サイドカー付き Section では復号自体が壊れる。
 
 > `Password` フィールドが Connector に存在することに注意（[V]）。Basis は通常 `UnlockPassword`
 > （読み込み要求側が持つ値）を使うが、**Connector にパスワードが埋め込まれた BEE も表現可能**である。
@@ -207,12 +212,23 @@ BasisMC のモデル保護設計（`docs/phase0/04-security-licensing.md`）は�
 
 ### 3.3 プラットフォーム選択規則 [V]
 
-`[SRC] BasisBundleConnector.GetPlatform` / `PlatformMatch`
+上流には経路ごとに規則が 2 つある（Basis `881ebff4e6dd` で確認）。
 
-- `Platform` は Unity の `BuildTarget` 名 → `RuntimePlatform` 集合へマップされる
-  （例 `StandaloneWindows64` → {WindowsEditor, WindowsPlayer, WindowsServer}）
-- 完全一致する Section が優先。
-- 一致が無い場合のみ `Platform == "Generic"` の Section（`AssetMode == "GLTF"`、中身は暗号化 `.glb`）へフォールバック。
+- `[SRC] BasisBundleConnector.GetPlatform` / `PlatformMatch`:
+  `Platform` は Unity の `BuildTarget` 名 → `RuntimePlatform` 集合へマップされる
+  （例 `StandaloneWindows64` → {WindowsEditor, WindowsPlayer, WindowsServer}）。
+  完全一致は**最初の一致**、無ければ最初の Generic。
+- `[SRC] BasisIOManagement.DownloadBEEEx` / `ReadRemoteBeeFromDiskEx`（実際に Section を取得する経路）:
+  完全一致は走査中に上書きされ続けるため**最後の一致**が採用される。
+  Generic 候補は最初に見つけたものだけを保持する（`genericStart < 0` の間だけ記録）。
+  `IsGenericBundle` は `Platform` が `Generic` かどうか（大小無視）だけを見て、
+  `AssetMode` は条件にしない。
+
+BasisMC はリモートから対象 Section だけを取得する実装のため、後者（ダウンロード経路）に合わせる。
+
+- 完全一致する Section が優先され、複数ある場合は最後の一致を採る。
+- 一致が無い場合のみ、最初に見つけた `Platform == "Generic"`（大小無視）の Section へフォールバックする。
+  中身は暗号化 `.glb` であることが多いが、`AssetMode == "GLTF"` はフォールバックの条件ではない。
 - **未知の `Platform` 値は単に「一致しない」として読み飛ばされる。** [V]
 
 → これが BasisMC にとって決定的に重要: **`Platform` に新しい値（例 `"Minecraft"`）を追加しても、
@@ -237,9 +253,11 @@ BasisMC のモデル保護設計（`docs/phase0/04-security-licensing.md`）は�
 補足 [V]:
 - 同一プラットフォームに複数一致した場合、走査は最後まで続き、**最後に一致した Section が採用される**（後勝ち）。
   一致するたびに取得が走るため、複数一致する BEE は無駄なダウンロードが発生する。
-  → BasisMC では「最初の一致のみ取得し、残りはオフセット計算のためだけに走査する」実装にする
-  （結果は同じで、通信量が減る）。この差分は意図的であり、採用 Section は Basis と一致する。
-- Generic フォールバック候補は走査中に覚えておき、プラットフォーム一致が 1 つも無かった場合のみ取得する。
+  → BasisMC では走査を最後まで行って最後の一致を特定してから、その Section だけを取得する
+  （採用結果は同じで、通信量が減る）。この差分は意図的であり、採用 Section は Basis と一致する。
+  なお「最初の一致だけを取得する」実装は採用結果が変わるため採用しない（DEV-003 はこの意味である）。
+- Generic フォールバック候補は、走査中に最初に見つけたものだけを覚えておき（§3.3 のダウンロード経路）、
+  プラットフォーム一致が 1 つも無かった場合のみ取得する。
 - バリデータ（ETag / Last-Modified）はヘッダ取得時のレスポンスから取得し、再検証に使う。
 
 ---

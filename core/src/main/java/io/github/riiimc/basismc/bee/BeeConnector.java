@@ -27,8 +27,18 @@ public final class BeeConnector {
     /** 本数が多すぎる。 */
     public static final int ERR_COUNT = -4;
 
-    /** Section 1 件（`Password` は持たない）。 */
-    public record Section(int formatVersion, String assetMode, String platform, long endByte) {
+    /**
+     * Section 1 件（`Password` は持たない）。
+     *
+     * @param endByte 暗号化後の Section 全体の長さ（Basis の `EndByte`）
+     * @param assetBundleEndByte 暗号化された AssetBundle ブロックの長さ（Section 先頭からの長さ）。
+     *        `0` の場合は Section 全体が AssetBundle。後続のグラフィックス状態ペイロードは
+     *        独立に暗号化されてこの長さの後ろに付く（Basis の `AssetBundlePart` は
+     *        暗号化側の先頭部分を切り出してから復号する）
+     * @param assetBundleCrc 宣言された CRC32（uint）。`0` は「宣言なし」
+     */
+    public record Section(int formatVersion, String assetMode, String platform, long endByte,
+            long assetBundleEndByte, long assetBundleCrc) {
     }
 
     /** `MetaData` のうち必要な項目だけ。 */
@@ -79,13 +89,24 @@ public final class BeeConnector {
                 }
                 int formatVersion = intField(map, "FormatVersion", 0);
                 long endByte = longField(map, "EndByte", -1L);
-                if (endByte < 0L || endByte > BeeLayout.MAX_SECTION_BYTES) {
+                // Basis の DownloadBEEEx は EndByte <= 0 を拒否する。
+                if (endByte <= 0L || endByte > BeeLayout.MAX_SECTION_BYTES) {
+                    return fail(ERR_FIELD);
+                }
+                long assetBundleEndByte = longField(map, "AssetBundleEndByte", 0L);
+                if (assetBundleEndByte < 0L || assetBundleEndByte > endByte) {
+                    return fail(ERR_FIELD);
+                }
+                long assetBundleCrc = longField(map, "AssetBundleCRC", 0L);
+                if (assetBundleCrc < 0L || assetBundleCrc > 0xFFFF_FFFFL) {
                     return fail(ERR_FIELD);
                 }
                 sections.add(new Section(formatVersion,
                         stringField(map, "AssetMode"),
                         stringField(map, "Platform"),
-                        endByte));
+                        endByte,
+                        assetBundleEndByte,
+                        assetBundleCrc));
             }
         }
 
@@ -100,22 +121,34 @@ public final class BeeConnector {
     /**
      * プラットフォーム選択（仕様 §3.3）。
      *
-     * <p>完全一致を優先し、無ければ `AssetMode == "GLTF"` かつ `Platform == "Generic"` へ落とす。
+     * <p>要求名の優先順位で完全一致を探し、無ければ `Platform == "Generic"`
+     * （Basis の `IsGenericBundle` は大小無視で `Generic` を見るだけ。`AssetMode` は条件にしない）
+     * へ落とす。Generic はダウンロード経路が「最初に見つけた候補を保持する」ため先勝ちにする。
      * 未知の `Platform` は単に一致しないものとして扱う。
+     *
+     * <p>同一名が複数ある場合は<b>最後の一致</b>を採る。Basis のダウンロード経路
+     * （`BasisIOManagement.DownloadBEEEx`）は一致しても走査を続け、後勝ちで上書きするため、
+     * そちらに合わせる（Rust 側 `entry_index` と同じ規則）。
+     * なお上流の `GetPlatform` は先勝ちであり、Basis 内部で規則が食い違うことは
+     * `docs/reference/bee-format.md` §4 に記録してある。
      */
     public static Section select(List<Section> sections, List<String> platformNames) {
         if (sections == null || platformNames == null) {
             return null;
         }
         for (String name : platformNames) {
+            Section found = null;
             for (Section section : sections) {
-                if (name.equals(section.platform())) {
-                    return section;
+                if (section != null && name != null && name.equals(section.platform())) {
+                    found = section;
                 }
+            }
+            if (found != null) {
+                return found;
             }
         }
         for (Section section : sections) {
-            if ("Generic".equals(section.platform()) && "GLTF".equals(section.assetMode())) {
+            if (section != null && "Generic".equalsIgnoreCase(section.platform())) {
                 return section;
             }
         }

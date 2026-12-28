@@ -18,7 +18,11 @@ import java.util.Map;
 public final class Json {
 
     public static final int MAX_DEPTH = 32;
-    public static final int MAX_STRING_BYTES = 1 << 20;
+    /**
+     * 1 文字列の上限。実 Connector にはサムネイル等の大きな埋め込み文字列が入るため
+     * 入力上限（64 MiB）と同じ値にする。全体は {@link #MAX_INPUT_BYTES} で抑えられる。
+     */
+    public static final int MAX_STRING_BYTES = 64 * 1024 * 1024;
     public static final int MAX_INPUT_BYTES = 64 * 1024 * 1024;
 
     public static final int OK = 0;

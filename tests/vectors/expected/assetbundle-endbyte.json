@@ -4,7 +4,7 @@
   "selected_platform": "StandaloneWindows64",
   "unique_version": "v-endbyte",
   "section_count": 1,
-  "asset_bundle_end_byte": 20,
+  "asset_bundle_end_byte": 64,
   "payload_utf8": "UNITY-BUNDLE-PAYLOAD",
-  "note": "復号結果の先頭 AssetBundleEndByte バイトだけがバンドル（サイドカーは切り捨て）"
+  "note": "暗号化側の先頭 AssetBundleEndByte バイトが AssetBundle ブロック。サイドカーは独立暗号化ブロックとして後続する"
 }

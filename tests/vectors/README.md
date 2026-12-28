@@ -29,7 +29,7 @@ E4（実装間の一致検証）には**達していない**。
 | `minimal.bee` | 最小構成（1 Section）。ヘッダ・Connector・Section の基本往復 |
 | `multi-platform.bee` | 3 Section（`StandaloneWindows64` / `Generic` / `Minecraft`）。<br>Platform 選択と **Generic フォールバック**（§3.3） |
 | `keygrant.bee` | **鍵グラント方式**。パスワードを渡さずに復号できる（§2.2）。<br>パスワード方式との等価性も検証 |
-| `assetbundle-endbyte.bee` | `AssetBundleEndByte > 0`。復号結果の先頭 N バイトだけがバンドルで、後続はサイドカー |
+| `assetbundle-endbyte.bee` | `AssetBundleEndByte > 0`。暗号化側の先頭 N バイトがバンドルブロックで、後続は独立暗号化サイドカー |
 
 ### ネガティブ（すべて同じ公開メッセージで失敗すること）
 

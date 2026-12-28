@@ -63,6 +63,17 @@ class JsonTest {
     }
 
     @Test
+    void acceptsLongEmbeddedStrings() {
+        // 実 Connector のサムネイル等の埋め込みは 1 MiB を超える。入力上限で抑えるため拒否しない。
+        String embedded = "a".repeat((1 << 20) + 1);
+        Json.Result result = Json.parse("{\"ImageBase64\":\"" + embedded + "\"}");
+        assertTrue(result.ok());
+        @SuppressWarnings("unchecked")
+        Map<String, Object> map = (Map<String, Object>) result.value();
+        assertEquals(embedded.length(), ((String) map.get("ImageBase64")).length());
+    }
+
+    @Test
     void rejectsDeepNesting() {
         StringBuilder builder = new StringBuilder();
         for (int i = 0; i < Json.MAX_DEPTH + 2; i++) {

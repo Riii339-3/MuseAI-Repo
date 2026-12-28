@@ -95,20 +95,24 @@ public final class BeeLayout {
     /**
      * リモート形式のレイアウトを計算する。
      *
+     * <p>{@code EndByte} の上限は 4 GiB であり、{@code int} では表現できない値もあり得るため
+     * `long[]` で受ける。Basis の `DownloadBEEEx` は `EndByte <= 0` を不正として拒否する。
+     * Connector だけを検証したい場合は `sectionEndBytes` に `null` を渡す。
+     *
      * @param header   先頭 8 バイト以上
      * @param fileLength ファイル全体のバイト数
      * @param sectionEndBytes Connector に並ぶ Section の長さ（暗号化後）
      */
-    public static Result readRemote(byte[] header, long fileLength, int[] sectionEndBytes) {
+    public static Result readRemote(byte[] header, long fileLength, long[] sectionEndBytes) {
         return read(header, fileLength, sectionEndBytes, REMOTE_HEADER_BYTES);
     }
 
     /** ディスクキャッシュ形式のレイアウトを計算する。 */
-    public static Result readDisk(byte[] header, long fileLength, int[] sectionEndBytes) {
+    public static Result readDisk(byte[] header, long fileLength, long[] sectionEndBytes) {
         return read(header, fileLength, sectionEndBytes, DISK_HEADER_BYTES);
     }
 
-    private static Result read(byte[] header, long fileLength, int[] sectionEndBytes, int headerBytes) {
+    private static Result read(byte[] header, long fileLength, long[] sectionEndBytes, int headerBytes) {
         if (header == null || header.length < headerBytes) {
             return fail(ERR_SHORT);
         }
@@ -133,8 +137,9 @@ public final class BeeLayout {
         Range[] ranges = new Range[sectionEndBytes.length];
         long cursor = connectorEnd;
         for (int i = 0; i < sectionEndBytes.length; i++) {
-            int length = sectionEndBytes[i];
-            if (length < 0 || length > MAX_SECTION_BYTES) {
+            long length = sectionEndBytes[i];
+            // Basis の DownloadBEEEx は EndByte <= 0 を拒否する（0 長の Section は存在しない）。
+            if (length <= 0 || length > MAX_SECTION_BYTES) {
                 return fail(ERR_SECTION);
             }
             long start = cursor + 1;
