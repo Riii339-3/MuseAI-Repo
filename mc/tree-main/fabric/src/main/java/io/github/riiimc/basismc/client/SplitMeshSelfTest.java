@@ -54,6 +54,32 @@ public final class SplitMeshSelfTest {
         }
     }
 
+    /** デバッグ入力から目標が変わることを確かめる（Phase 3 / P3-7）。 */
+    static void runInput() {
+        try {
+            io.github.riiimc.basismc.anim.IkTargets first = io.github.riiimc.basismc.anim.DebugTargets.hands(0);
+            io.github.riiimc.basismc.anim.IkTargets second = io.github.riiimc.basismc.anim.DebugTargets.hands(
+                    io.github.riiimc.basismc.anim.DebugTargets.oppositePhase(0));
+            float firstLeft = first.leftHand()[0];
+            float secondLeft = second.leftHand()[0];
+            if (!first.hasHands() || !second.hasHands()) {
+                LOGGER.error("BasisMC 入力の自己診断: NG（目標がありません）");
+                return;
+            }
+            if (Math.abs(firstLeft - secondLeft) < 1e-3f) {
+                LOGGER.error("BasisMC 入力の自己診断: NG（半周しても目標が変わりません: {}）", firstLeft);
+                return;
+            }
+            LOGGER.info("BasisMC 入力の自己診断: OK（左手 x={} → {}, 右手 x={} → {}）",
+                    String.format("%.3f", firstLeft), String.format("%.3f", secondLeft),
+                    String.format("%.3f", first.rightHand()[0]),
+                    String.format("%.3f", second.rightHand()[0]));
+        } catch (Throwable error) {
+            LOGGER.error("BasisMC 入力の自己診断に失敗しました: {}: {}",
+                    error.getClass().getName(), error.getMessage());
+        }
+    }
+
     /** 診断を実行する（例外は投げない）。 */
     public static void run() {
         try {
@@ -83,6 +109,7 @@ public final class SplitMeshSelfTest {
                         model.partCount(), leftZ, rightZ);
             }
             runAvatar();
+            runInput();
             LOGGER.info("BasisMC 表示モード: {}", ClientSettings.displayMode().key());
         } catch (Throwable t) {
             LOGGER.error("BasisMC 描画の自己診断に失敗しました: {}: {}",
