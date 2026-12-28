@@ -604,6 +604,12 @@ jobs:
               echo "::error title=client-smoke::反映の自己診断のログが出ていません"
               exit 1
             fi
+            # 左右とも回っていること（片方だけ 0 なら骨格の添字か求解が壊れている）。
+            if [ "${{ matrix.expect_running }}" = "true" ] && grep -qE "反映の自己診断: .*(左|右)\(x=-?0\.000,y=-?0\.000,z=-?0\.000\)" /tmp/client.log; then
+              echo "::error title=client-smoke::前腕が回っていません（左右とも非 0 を必須）"
+              grep -m1 "反映の自己診断" /tmp/client.log | sed 's/^/::error title=selftest::/'
+              exit 1
+            fi
             if [ "${{ matrix.expect_running }}" = "true" ] && ! grep -q "BasisMC 駆動の自己診断: OK（状態=RUNNING" /tmp/client.log; then
               echo "::error title=client-smoke::ネイティブを積んだのに駆動が RUNNING になりません（状態=RUNNING を必須）"
               grep -m3 "駆動の自己診断\|Native" /tmp/client.log | sed 's/^/::error title=selftest::/'
