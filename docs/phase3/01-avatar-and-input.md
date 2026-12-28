@@ -96,3 +96,25 @@ P3-5/P3-6 を 1.21.1 で作り、P3-8 で他ノードへ写す。
 `BasisMC 駆動の自己診断: OK（状態=RUNNING` を必須にした。ネイティブが読めない環境では
 `NATIVE_UNAVAILABLE` も正常として扱う（自己診断側で `NativeBridge.tryLoad()` を見て判定）。
 mod の run `52237948026` で 7/7 緑。
+
+## 求解の出力 → 部位の反映（2026-12-28）
+
+`SplitPlayerModel.setupAnim` は `ClientAnimLoop.isRunning() && hasTargets()` のときだけ
+`SplitModelPose.applyIkOutput(loop.output(), this)` を呼ぶ（目標が無ければ完全バニラ）。
+起動試験でも同じ経路を通し、前腕の 3 軸をログに残すようにした（run `52246161120`、7/7 緑）。
+
+実測（`-Dbasismc.input=debug` 相当の目標、ネイティブ同梱）:
+
+```
+BasisMC 反映の自己診断: 左(x=2.334,y=0.270,z=0.770) 右(x=0.000,y=0.000,z=0.000)（部位数=11）
+```
+
+**左は回り、右は完全に 0**。`SkeletonDriver` は左右とも `writeArm`/`readArmBack` を通し、
+`SplitModelPose.binding()` の添字（左前腕 4・右前腕 6）も `ClientAnimLoop` の既定と同じなので、
+差分は「右手の求解が解けずに既定値のまま返る」可能性が高い（入力骨格が全 0 のため
+右腕の初期姿勢が縮退している、など）。次はここを切り分ける:
+
+1. 入力骨格に左右の腕のレスト姿勢（肩・肘・手）を入れてから求解する（自己診断の入力を作る）
+2. `writeArm` の `restElbow`/`restHand` が右で 0 になっていないか確認
+3. 左右で同じ目標を与えたときに `arm.read()` の出力が一致するかを core のテストで見る
+   （ネイティブが要るので CI のネイティブ同梱ジョブで回す）
