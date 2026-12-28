@@ -420,7 +420,7 @@ jobs:
               25
             java_env: JAVA_HOME_21_X64,JAVA_HOME_25_X64
           - name: 1.21.1 neoforge
-            expect_avatar: false
+            expect_avatar: true
             expect_mixin: true
             workdir: mc/tree-main
             task: ":neoforge:1.21.1:runClient"
@@ -431,7 +431,7 @@ jobs:
               25
             java_env: JAVA_HOME_21_X64,JAVA_HOME_25_X64
           - name: 1.20.1 fabric
-            expect_avatar: false
+            expect_avatar: true
             expect_mixin: true
             workdir: mc/tree-legacy
             task: ":fabric:1.20.1:runClient"
