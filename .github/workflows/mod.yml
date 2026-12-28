@@ -409,6 +409,7 @@ jobs:
       matrix:
         include:
           - name: 1.21.1 fabric
+            expect_running: true
             expect_mixin: true
             expect_avatar: true
             workdir: mc/tree-main
@@ -420,6 +421,7 @@ jobs:
               25
             java_env: JAVA_HOME_21_X64,JAVA_HOME_25_X64
           - name: 1.21.1 neoforge
+            expect_running: false
             expect_avatar: true
             expect_mixin: true
             workdir: mc/tree-main
@@ -431,6 +433,7 @@ jobs:
               25
             java_env: JAVA_HOME_21_X64,JAVA_HOME_25_X64
           - name: 1.20.1 fabric
+            expect_running: false
             expect_avatar: true
             expect_mixin: true
             workdir: mc/tree-legacy
@@ -442,6 +445,7 @@ jobs:
               21
             java_env: JAVA_HOME_17_X64,JAVA_HOME_21_X64
           - name: 1.20.1 forge
+            expect_running: false
             expect_avatar: false
             expect_mixin: false
             workdir: mc/tree-legacy
@@ -470,6 +474,24 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             xvfb libgl1 libglx-mesa0 libgl1-mesa-dri libxi6 libxcursor1 libxrandr2
+
+      - name: Rust（駆動の検査用）
+        if: matrix.expect_running
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Native（駆動の検査用）
+        if: matrix.expect_running
+        working-directory: native
+        shell: bash
+        run: |
+          cargo build --release -p bmc-jni
+          lib="$PWD/target/release/libbmc_jni.so"
+          if [ ! -f "$lib" ]; then
+            echo "::error title=native::$lib が見つかりません"
+            exit 1
+          fi
+          echo "BASISMC_NATIVE_LIB=$lib" >> "$GITHUB_ENV"
+          echo "::notice title=native::ネイティブを同梱します（$lib）"
 
       - name: クライアント起動試験
         working-directory: ${{ matrix.workdir }}
@@ -572,6 +594,11 @@ jobs:
             if [ "${{ matrix.expect_drive }}" = "true" ] && grep -q "駆動の自己診断: NG\|駆動の自己診断に失敗" /tmp/client.log; then
               echo "::error title=client-smoke::駆動の自己診断が失敗しました"
               grep -m3 "駆動の自己診断" /tmp/client.log | sed 's/^/::error title=selftest::/'
+              exit 1
+            fi
+            if [ "${{ matrix.expect_running }}" = "true" ] && ! grep -q "BasisMC 駆動の自己診断: OK（状態=RUNNING" /tmp/client.log; then
+              echo "::error title=client-smoke::ネイティブを積んだのに駆動が RUNNING になりません（状態=RUNNING を必須）"
+              grep -m3 "駆動の自己診断\|Native" /tmp/client.log | sed 's/^/::error title=selftest::/'
               exit 1
             fi
             if [ "${{ matrix.expect_drive }}" = "true" ] && ! grep -q "BasisMC 駆動の自己診断: OK" /tmp/client.log; then

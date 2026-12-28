@@ -127,8 +127,11 @@ public final class SplitMeshSelfTest {
                 loop.tick(System.nanoTime());
             }
             var state = loop.state();
+            // ネイティブが読めるなら RUNNING を必須にする（読めない環境では休止も正常）。
+            boolean nativeAvailable = io.github.riiimc.basismc.nativebridge.NativeBridge.tryLoad();
             boolean acceptable = state == io.github.riiimc.basismc.anim.ClientAnimLoop.State.RUNNING
-                    || state == io.github.riiimc.basismc.anim.ClientAnimLoop.State.NATIVE_UNAVAILABLE;
+                    || (!nativeAvailable
+                        && state == io.github.riiimc.basismc.anim.ClientAnimLoop.State.NATIVE_UNAVAILABLE);
             if (!acceptable) {
                 LOGGER.error("BasisMC 駆動の自己診断: NG（状態={}, 原因={}）", state,
                         loop.failure() == null ? "なし" : loop.failure().getClass().getSimpleName());
