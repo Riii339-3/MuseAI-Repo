@@ -120,7 +120,7 @@ public final class SplitMeshSelfTest {
     }
 
     /** テクスチャ登録は GL の準備後（最初の tick）に 1 度だけ行う。 */
-    static void runTextureOnce() {
+    public static void runTextureOnce() {
         if (textureDone) {
             return;
         }

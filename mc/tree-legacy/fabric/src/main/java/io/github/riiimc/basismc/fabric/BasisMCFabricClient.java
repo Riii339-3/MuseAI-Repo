@@ -22,12 +22,14 @@ public final class BasisMCFabricClient implements ClientModInitializer {
     public void onInitializeClient() {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             LOOP.tick(System.nanoTime());
+//? if <26.1 {
             // テクスチャは GL の準備後（最初の tick）に登録する。起動初期だと GL が無く落ちる。
             try {
                 io.github.riiimc.basismc.client.SplitMeshSelfTest.runTextureOnce();
             } catch (Throwable ignored) {
                 // 診断の失敗でクライアントを落とさない。
             }
+//?}
         });
         io.github.riiimc.basismc.client.SplitMeshSelfTest.run();
     }

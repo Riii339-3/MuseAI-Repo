@@ -33,12 +33,14 @@ public final class BasisMCFabricClient implements ClientModInitializer {
             long ticks = client.level == null ? 0L : client.level.getGameTime();
             LOOP.setTargets(DEBUG_INPUT ? DebugTargets.hands(ticks) : DebugTargets.none());
             LOOP.tick(System.nanoTime());
+//? if <26.1 {
             // テクスチャは GL の準備後（最初の tick）に登録する。起動初期だと GL が無く落ちる。
             try {
                 io.github.riiimc.basismc.client.SplitMeshSelfTest.runTextureOnce();
             } catch (Throwable ignored) {
                 // 診断の失敗でクライアントを落とさない。
             }
+//?}
             if (!announced) {
                 announced = true;
                 LOGGER.info("BasisMC 駆動: 状態={}（目標={}, 入力={}）",
