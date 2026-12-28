@@ -22,7 +22,7 @@
 
 | 対象 | 状態 |
 | --- | --- |
-| `core` | `tests=122 skipped=0`（run `52312013620`） |
+| `core` | `tests=125 skipped=0`（run `52338084335`） |
 | `native` | success（run `52308555393`。ベクタ適合試験含む） |
 | `mod` | success（run `52308555331`） |
 | `bee` | 実ファイルで復号〜Connector 読み取り OK（run `52308555354`、ブロック単位復号の新しい `BeeCheck`） |
@@ -58,9 +58,9 @@ GL 依存の診断は **20 tick 後**に実行する（起動直後は dt が溜
 
 ## 次にやるべきこと（優先順）
 
-1. （完了）BEE 是正変更とコア側の残作業の CI 検証: `core` tests=122 / `native` / `bee` /
-   `vectors` / `mod` すべて success（run `52312013620` 系統。`bee` はテストのみの変更のため
-   直前の run `52311597642` の成功が適用される）。サンドボックスに Java/cargo が無く
+1. （完了）BEE 是正変更とコア側の残作業、GUI から描画までの配線の CI 検証:
+   `core` tests=125 / `native` / `bee` / `vectors` / `mod` すべて success
+   （`core` run `52338084335`、`mod` run `52357355623`）。サンドボックスに Java/cargo が無く
    ローカル実行はできないため、検証は今後も CI で行う。
 2. **Section の切り出しと復号（コア側は完了）**: Java `BeeFile` は `openRemote` / `sectionBlock` /
    `assetBundleBlock` / `decryptSection` に加え、一括入口 `loadSelected`（開く→選択→復号）、
@@ -68,31 +68,38 @@ GL 依存の診断は **20 tick 後**に実行する（起動直後は dt が溜
    選択・切り出し・復号（`GraphicsStatePayloads[].Offset/Length` は暗号化側。Rust `bmc-bee` と
    Python 参照実装にも同じ API を追加し、`assetbundle-endbyte` ベクタで固定済み）。
    Minecraft では Unity 向け PSO として利用しないが、切り分け自体は可能になった。
-   ただし `BeeFile` はまだ Minecraft 側のローダーから呼ばれていない（配線は未了。下の設計判断参照）。
    パディングの自動判別（PKCS7/NoPadding 併用）は**実装しない**。切り出し位置の誤りを
    パディング検査で検出できなくなるため（`BeeCipher` の javadoc 参照）。
-### Minecraft 側ローダー配線の設計判断（要相談・未決定）
+### Minecraft 側ローダー配線（決定・実装済み）
 
-`BeeFile.loadSelected` をゲームから呼ぶには、入力の与え方と復号後データの扱いを決める必要がある。
-次の 2 点は人間の判断が要るため、勝手に実装していない（FIRST-PLAN の冒頭の規則に従う）。
+ユーザーの決定により、入力は**案C（GUI のファイル選択）**、範囲は**描画まで**とした。
+tree-main の 1.21.1（Fabric / NeoForge の両方）に実装済みで、CI のビルドと
+クライアント起動試験（mod run `52357355623`）まで成功している。
 
-1. **ファイルとパスワードの与え方**:
-   - 案A（推奨・最小）: 開発用にシステムプロパティ `-Dbasismc.bee=<path>` でローカルファイルを指定し、
-     パスワードは環境変数から読む（プロパティやチャットにパスワードを書かない）。
-     起動時に Connector の要約・選択 Section・復号長・CRC 結果だけをログに出し、内容は表示しない。
-   - 案B: ゲーム内コマンド（クライアントコマンド）でその場で読み込む。対話的だがチャット入力に
-     パスワードを書く経路の設計が要る。
-   - 案C: GUI のファイル選択。OS ごとに差があり工数が大きい。
-   まず案Aを 1.21.1 Fabric のみに実装し、問題なければ NeoForge / 旧ツリーへ展開するのが安全。
-2. **復号した Section の用途**: Unity AssetBundle は Minecraft では描画できない。
-   実際に使えるのは Generic(GLTF) の GLB か、D-01 の Minecraft Section（GLB＋MC 用メタ JSON）であり、
-   GLB → メッシュ変換はロードマップ 3.7 の別作業になる。配線の第一歩は「読めた・検証できた」までの
-   到達点とし、表示は 3.7 以降とする。
+- タイトル画面の左下に「BasisMC: BEEを開く…」ボタンを追加（`TitleScreenBeeMixin`）。
+- ファイルは OS のダイアログ（`BeeGuiLoader`）、パスワードは Swing の
+ パスワード欄で聞く。パスワードは画面・ログに出さず、読み込み後に保持しない。
+- 復号は `BeeFile.loadSelected`（プラットフォーム優先順位 `Minecraft` → `Generic`）で、
+  宣言 CRC（`verifyAssetBundleCrc`）も検証する。
+- 復号結果が GLB の場合だけ、core の `GlbParser`（位置・法線・UV・インデックス・
+  ノード変換・埋め込み画像）で解析し、`BeeAvatarMesh` としてローカルプレイヤーに描く
+  （`LivingEntityBeeMixin` がバニラ描画を差し替え、体の向きだけ合わせる）。
+- スキニングは未適用のため、メッシュはバインドポーズのまま剛体として付く。
+  Unity AssetBundle の Section は GLB でないため描画せず、理由をログに出す。
+- 26.x と legacy ツリーへの配線はまだ無い（後方互換のため `<26.1` で条件化）。
 
-3. **アバターの見た目**: AssetBundle（Unity）をそのまま読むのは非現実的なので、
-   BEE から**メッシュ・テクスチャに相当する情報**を取り出す道筋を決める（要相談）
+1.21.1 の描画 API の注意点: `VertexConsumer` は `addVertex` / `setColor` / `setUv` /
+`setUv1` / `setUv2` / `setNormal` が抽象メソッドで、`vertex(...)` 系や `endVertex()` は無い。
+行列要素は JOML フィールドが非公開のため `get(float[])` で取り出して手計算する
+（`BeeAvatarMesh.render` 参照。試行錯誤の経緯はコミット履歴 `6afd768`〜`d45e3ef`）。
+
+3. **アバターの見た目の残り**: Generic(GLTF) の GLB はバインドポーズで描けるようになった。
+   次はスキニング（`JOINTS_0`/`WEIGHTS_0` と `skin`）の適用と、D-01 の Minecraft Section
+   （GLB＋MC 用メタ JSON）の解釈。Unity AssetBundle の直接変換は扱わない方針のまま。
 4. **26.x 描画**（`PlayerRenderer` 不在、`basismc.mixins.json` のバージョン分け）— 指示により最後
-5. **目視確認**（人が実施）: `-Dbasismc.display=avatar` で白テクスチャ／分割モデルが見えるか
+5. **目視確認**（人が実施）: `-Dbasismc.display=avatar` で白テクスチャ／分割モデルが見えるか。
+   併せて、タイトル画面の「BasisMC: BEEを開く…」から GLB 入り BEE を開いて、
+   自分のモデルがバインドポーズで描かれるか（向き・大きさ・テクスチャ）を確認する。
 
 ## 触るときの注意
 
