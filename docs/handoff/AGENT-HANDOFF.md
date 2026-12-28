@@ -22,7 +22,7 @@
 
 | 対象 | 状態 |
 | --- | --- |
-| `core` | `tests=119 skipped=0`（run `52308555364`） |
+| `core` | `tests=122 skipped=0`（run `52312013620`） |
 | `native` | success（run `52308555393`。ベクタ適合試験含む） |
 | `mod` | success（run `52308555331`） |
 | `bee` | 実ファイルで復号〜Connector 読み取り OK（run `52308555354`、ブロック単位復号の新しい `BeeCheck`） |
@@ -58,9 +58,10 @@ GL 依存の診断は **20 tick 後**に実行する（起動直後は dt が溜
 
 ## 次にやるべきこと（優先順）
 
-1. （完了）BEE 是正変更の CI 検証: `core` tests=119 / `native` / `bee` / `vectors` / `mod` すべて success
-   （run `52308555364` 系統）。サンドボックスに Java/cargo が無くローカル実行はできないため、
-   検証は今後も CI で行う。
+1. （完了）BEE 是正変更とコア側の残作業の CI 検証: `core` tests=122 / `native` / `bee` /
+   `vectors` / `mod` すべて success（run `52312013620` 系統。`bee` はテストのみの変更のため
+   直前の run `52311597642` の成功が適用される）。サンドボックスに Java/cargo が無く
+   ローカル実行はできないため、検証は今後も CI で行う。
 2. **Section の切り出しと復号（コア側は完了）**: Java `BeeFile` は `openRemote` / `sectionBlock` /
    `assetBundleBlock` / `decryptSection` に加え、一括入口 `loadSelected`（開く→選択→復号）、
    `verifyAssetBundleCrc`（宣言 CRC の検証）、グラフィックス状態ペイロードの
