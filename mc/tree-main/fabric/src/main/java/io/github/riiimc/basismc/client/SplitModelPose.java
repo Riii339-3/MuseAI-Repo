@@ -23,20 +23,9 @@ public final class SplitModelPose {
     private SplitModelPose() {
     }
 
-    /** 役割 → 骨格の添字。`SplitPlayerModel.part(BoneSlot)` の並びと一致させる。 */
+    /** 役割 → 骨格の添字。正本は core の `HumanoidRest`（求解側と同じ表を使う）。 */
     public static SkeletonBinding binding() {
-        return new SkeletonBinding()
-                .bind(BoneSlot.HIPS, 0)
-                .bind(BoneSlot.CHEST, 1)
-                .bind(BoneSlot.HEAD, 2)
-                .bind(BoneSlot.LEFT_UPPER_ARM, 3)
-                .bind(BoneSlot.LEFT_FOREARM, 4)
-                .bind(BoneSlot.RIGHT_UPPER_ARM, 5)
-                .bind(BoneSlot.RIGHT_FOREARM, 6)
-                .bind(BoneSlot.LEFT_UPPER_LEG, 7)
-                .bind(BoneSlot.LEFT_LOWER_LEG, 8)
-                .bind(BoneSlot.RIGHT_UPPER_LEG, 9)
-                .bind(BoneSlot.RIGHT_LOWER_LEG, 10);
+        return io.github.riiimc.basismc.anim.HumanoidRest.binding();
     }
 
     /** 骨格の回転を部位へ反映する。腕・脚の IK 出力はここへ流し込む。 */

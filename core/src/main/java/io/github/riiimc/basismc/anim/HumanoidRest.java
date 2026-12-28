@@ -26,7 +26,11 @@ public final class HumanoidRest {
                 .bind(BoneSlot.LEFT_HAND, 5)
                 .bind(BoneSlot.RIGHT_UPPER_ARM, 6)
                 .bind(BoneSlot.RIGHT_FOREARM, 7)
-                .bind(BoneSlot.RIGHT_HAND, 8);
+                .bind(BoneSlot.RIGHT_HAND, 8)
+                .bind(BoneSlot.LEFT_UPPER_LEG, 9)
+                .bind(BoneSlot.LEFT_LOWER_LEG, 10)
+                .bind(BoneSlot.RIGHT_UPPER_LEG, 11)
+                .bind(BoneSlot.RIGHT_LOWER_LEG, 12);
     }
 
     /** レスト姿勢（x は左手が負・右手が正、`SkeletonBinding` の添字に一致）。 */
@@ -41,6 +45,10 @@ public final class HumanoidRest {
         skeleton.setBone(6, 0.3f, 1.3f, 0f, 0f, 0f, 0f, 1f);      // RIGHT_UPPER_ARM
         skeleton.setBone(7, 0.5f, 1.05f, 0f, 0f, 0f, 0f, 1f);     // RIGHT_FOREARM
         skeleton.setBone(8, 0.7f, 0.8f, 0f, 0f, 0f, 0f, 1f);      // RIGHT_HAND
+        skeleton.setBone(9, -0.15f, 0.9f, 0f, 0f, 0f, 0f, 1f);    // LEFT_UPPER_LEG
+        skeleton.setBone(10, -0.15f, 0.45f, 0f, 0f, 0f, 0f, 1f);  // LEFT_LOWER_LEG
+        skeleton.setBone(11, 0.15f, 0.9f, 0f, 0f, 0f, 0f, 1f);    // RIGHT_UPPER_LEG
+        skeleton.setBone(12, 0.15f, 0.45f, 0f, 0f, 0f, 0f, 1f);   // RIGHT_LOWER_LEG
         return skeleton;
     }
 }

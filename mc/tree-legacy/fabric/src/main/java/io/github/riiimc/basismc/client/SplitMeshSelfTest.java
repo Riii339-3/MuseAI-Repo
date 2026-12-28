@@ -30,7 +30,8 @@ public final class SplitMeshSelfTest {
             float c = (float) Math.cos(Math.PI / 4.0);
             AnimSkeleton skeleton = new AnimSkeleton(SplitModelPose.BONE_COUNT);
             skeleton.setBone(4, 0f, 0f, 0f, 0f, 0f, s, c);   // LEFT_FOREARM
-            skeleton.setBone(6, 0f, 0f, 0f, 0f, 0f, s, c);   // RIGHT_FOREARM
+            skeleton.setBone(io.github.riiimc.basismc.anim.HumanoidRest.binding()
+                    .indexOf(BoneSlot.RIGHT_FOREARM), 0f, 0f, 0f, 0f, 0f, s, c);   // RIGHT_FOREARM
             SplitModelPose.applyIkOutput(skeleton, model);
 
             ModelPart left = model.part(BoneSlot.LEFT_FOREARM);
