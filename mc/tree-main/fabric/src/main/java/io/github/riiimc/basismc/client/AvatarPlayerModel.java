@@ -60,6 +60,19 @@ public final class AvatarPlayerModel extends SplitPlayerModel {
         super.renderToBuffer(poseStack, buffer, light, overlay, color);
     }
 
+    /**
+     * 面の向きを色で見る表示（診断用）。`-Dbasismc.debugNormals=true` のときだけ有効。
+     * 法線の x を赤、y を緑、z を青に写す（上向きは緑、前向きは青、横向きは赤）。
+     */
+    private static final boolean DEBUG_NORMAL_COLORS = Boolean.getBoolean("basismc.debugNormals");
+
+    private static int normalColor(float x, float y, float z) {
+        int r = Math.round((x * 0.5f + 0.5f) * 255f);
+        int g = Math.round((y * 0.5f + 0.5f) * 255f);
+        int b = Math.round((z * 0.5f + 0.5f) * 255f);
+        return 0xFF000000 | (r << 16) | (g << 8) | b;
+    }
+
     /** 頂点を書く（三角形の順に、法線・UV・ライトを付ける）。 */
     static void emit(RenderMesh mesh, PoseStack.Pose pose, VertexConsumer out, int light, int overlay,
             int color) {
@@ -72,7 +85,7 @@ public final class AvatarPlayerModel extends SplitPlayerModel {
             int o3 = 3 * v;
             int o2 = 2 * v;
             out.addVertex(pose, p[o3], p[o3 + 1], p[o3 + 2])
-                    .setColor(color)
+                    .setColor(DEBUG_NORMAL_COLORS ? normalColor(n[o3], n[o3 + 1], n[o3 + 2]) : color)
                     .setUv(uv[o2], uv[o2 + 1])
                     .setOverlay(overlay)
                     .setLight(light)
