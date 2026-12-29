@@ -12,9 +12,9 @@ out/
 *.class
 
 # --- Minecraft 開発実行ディレクトリ ---
-run/
-logs/
-crash-reports/
+*run/
+*logs/
+*crash-reports/
 
 # --- IDE ---
 .idea/
