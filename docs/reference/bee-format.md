@@ -218,6 +218,10 @@ BasisMC のモデル保護設計（`docs/phase0/04-security-licensing.md`）は�
 
 `[SRC] BasisBundleConnector.GetPlatform` / `PlatformMatch`
 
+**実機確認（2026-12-29, CI `bee` 手動実行, 結果コードのみ）**: Connector の復号と読み取り、全 Section の PKCS7 復号、
+Generic（glTF）Section の GLB 読み取りがいずれも OK。Generic の GLB は**宣言長の後ろに追加データ（サイドカー）**を持つ
+（`GlbModel` は宣言長までを GLB として読む）。
+
 - `Platform` は Unity の `BuildTarget` 名 → `RuntimePlatform` 集合へマップされる
   （例 `StandaloneWindows64` → {WindowsEditor, WindowsPlayer, WindowsServer}）
 - 完全一致する Section が優先。

@@ -35,6 +35,9 @@ GL 依存の診断は **20 tick 後**に実行する（起動直後は dt が溜
 
 ## 実ファイルについて（2026-12-29 に訂正）
 
+**最新（2026-12-29）**: CI `bee`（手動）が OK。Connector・全 Section の PKCS7 復号・Generic GLB の読み取りが通った。
+次の段階は GLB のメッシュ・スキン・テクスチャを **1.21.1 Fabric の描画へ載せる**こと（D-10 / D-11、`roadmap/01-phases.md` Phase 3.10〜3.15）。
+
 **重要な訂正**: 旧版の「単一 CBC ストリーム・PKCS7 は付かない・EndByte は平文内の終端・平文は AssetBundle の連結」は**誤り**。
 実ファイル全体を 1 本の CBC として復号した検査の誤読だった。Basis のソース（`881ebff4e6dd`）で次を確認済み:
 - 暗号ブロックは **Connector と Section ごと**（各々先頭に salt16 + IV16）。PKCS7 はブロック単位で正しい。
