@@ -110,8 +110,8 @@ jobs:
             exit 1
           fi
           # Fabric のレポートは tests 属性を持たないため、testcase 要素を数える。
-          # 期待するテスト数（BasisMCGameTest の 2 件）に満たなければ失敗とする。
-          expected=2
+          # 期待するテスト数（BasisMCGameTest の 3 件）に満たなければ失敗とする。
+          expected=3
           # レポートの <testcase> 数はバージョンで揺れる（26.1.2 は 3 件、26.4.1 は 1 件と観測）ので、
           # ログの「N GAME TESTS COMPLETE」「All N required tests passed」も併用して大きい方を採る。
           report_tests=$(grep -o '<testcase' "$report" | wc -l | tr -d ' ')
@@ -131,6 +131,8 @@ jobs:
           if grep -qE '<failure|<error' "$report"; then
             echo "::error title=gametest::失敗したテストがあります"
             grep -oE '<testcase name="[^"]+"' "$report" | tr '\n' ' ' | head -c 800 | sed 's/^/::error title=gametest cases::/'
+            # 失敗の中身（テスト名と message）を注釈に出す。検体由来の値は含まれない想定（テスト内の文字列のみ）。
+            tr '\n' ' ' < "$report" | grep -oE '<testcase name="[^"]+"[^>]*>[[:space:]]*<(failure|error)[^>]{0,700}' | head -c 1200 | sed 's/^/::error title=gametest failure::/' || true
             exit 1
           fi
 
