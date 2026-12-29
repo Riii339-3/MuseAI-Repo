@@ -110,7 +110,8 @@ public final class BeeConnector {
         }
         Section chosen = null;
         for (Section section : sections) {
-            if (platformNames.contains(section.platform())) {
+            // Generic は一致の対象ではなくフォールバック専用（Basis の IsGenericBundle と同じ扱い）。
+            if (!"Generic".equals(section.platform()) && platformNames.contains(section.platform())) {
                 chosen = section;
             }
         }
