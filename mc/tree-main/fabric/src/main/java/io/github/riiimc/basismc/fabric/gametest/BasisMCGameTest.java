@@ -25,6 +25,13 @@ public class BasisMCGameTest implements FabricGameTest {
         GameTestChecks.assertConstants();
         helper.succeed();
     }
+
+    /** 分割モデルの面の向きと、左腕の UV の範囲（数値検査）。 */
+    @GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+    public void splitMeshGeometryIsSane(GameTestHelper helper) {
+        SplitMeshGeometryChecks.run();
+        helper.succeed();
+    }
 }
 //?} else {
 /*import net.fabricmc.fabric.api.gametest.v1.GameTest;
