@@ -13,5 +13,7 @@
   "screen.basismc.status.loading": "Avatar: loading…",
   "screen.basismc.status.ready": "Avatar: loaded",
   "screen.basismc.status.failed": "Avatar: failed to load (code %s)",
-  "screen.basismc.invalid_source": "Invalid location (code %s)"
+  "screen.basismc.invalid_source": "Invalid location (code %s)",
+  "screen.basismc.label.loading": "Loading",
+  "screen.basismc.label.failed": "Failed"
 }
