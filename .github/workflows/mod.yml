@@ -130,10 +130,8 @@ jobs:
           fi
           if grep -qE '<failure|<error' "$report"; then
             echo "::error title=gametest::失敗したテストがあります"
-            grep -oE '<testcase name="[^"]+"' "$report" | tr '\n' ' ' | head -c 800 | sed 's/^/::error title=gametest cases::/'
-            # 失敗の中身（テスト名と message）を注釈に出す。検体由来の値は含まれない想定（テスト内の文字列のみ）。
-            # 失敗付近の行をそのまま出す（テスト名・メッセージ・スタックの先頭）。
-            grep -n -E '<testcase|<failure|<error' -A2 "$report" | cut -c1-500 | head -30 | sed 's/^/::error title=gametest report::/' || true
+            # 失敗付近の行を注釈に出す（テスト名・メッセージ）。grep の不一致で止まらないよう || true。
+            grep -n -E '<testcase|<failure|<error' -A3 "$report" 2>/dev/null | cut -c1-400 | head -40 | sed 's/^/::error title=gametest report::/' || true
             exit 1
           fi
 
