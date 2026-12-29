@@ -307,6 +307,132 @@ public final class GlbModel {
         return components == 0 || size == 0 ? 0 : components * size;
     }
 
+    /** float アクセサの成分数（VEC2=2, VEC3=3, VEC4=4）。float でなければ 0。 */
+    public int floatComponents(int accessorIndex) {
+        Accessor accessor = accessor(accessorIndex);
+        if (accessor == null || accessor.componentType != COMPONENT_FLOAT) {
+            return 0;
+        }
+        return switch (accessor.type) {
+            case "VEC2" -> 2;
+            case "VEC3" -> 3;
+            case "VEC4" -> 4;
+            default -> 0;
+        };
+    }
+
+    /** アクセサの要素数。読めなければ -1。 */
+    public int elementCount(int accessorIndex) {
+        Accessor accessor = accessor(accessorIndex);
+        return accessor == null ? -1 : accessor.count;
+    }
+
+    /** 1 つのプリミティブから描画に必要な配列を取り出した結果。 */
+    public record Primitive(int code, float[] positions, float[] normals, float[] uvs, int[] indices) {
+        public boolean ok() {
+            return code == OK;
+        }
+
+        /** 頂点数（`positions` の長さ / 3）。 */
+        public int vertexCount() {
+            return positions == null ? 0 : positions.length / 3;
+        }
+    }
+
+    /** プリミティブ 1 個のエラー（`Primitive.code`）。 */
+    public static final int ERR_NO_PRIMITIVE = -8;
+    public static final int ERR_NO_POSITION = -9;
+    public static final int ERR_ATTRIBUTE = -10;
+    public static final int ERR_INDEX = -11;
+    public static final int ERR_MODE = -12;
+
+    /**
+     * メッシュ `mesh` のプリミティブ `primitive` を読む（三角形のみ）。
+     *
+     * <p>POSITION（VEC3 float）は必須。NORMAL（VEC3 float）と TEXCOORD_0（VEC2 float）は任意だが、
+     * あれば頂点数と一致しなければならない。インデックスは無ければ 0..n-1 の連番。
+     * 範囲外・負のインデックス・3 の倍数でない個数は {@link #ERR_INDEX}。
+     */
+    public Primitive primitive(int mesh, int primitive) {
+        List<?> meshes = list("meshes");
+        if (mesh < 0 || mesh >= meshes.size() || !(meshes.get(mesh) instanceof Map<?, ?> meshMap)) {
+            return new Primitive(ERR_NO_PRIMITIVE, null, null, null, null);
+        }
+        Object primsValue = meshMap.get("primitives");
+        if (!(primsValue instanceof List<?> prims) || primitive < 0 || primitive >= prims.size()
+                || !(prims.get(primitive) instanceof Map<?, ?> prim)) {
+            return new Primitive(ERR_NO_PRIMITIVE, null, null, null, null);
+        }
+        if (number(prim.get("mode"), 4) != 4) {
+            return new Primitive(ERR_MODE, null, null, null, null);
+        }
+        if (!(prim.get("attributes") instanceof Map<?, ?> attributes)) {
+            return new Primitive(ERR_NO_POSITION, null, null, null, null);
+        }
+        int positionAccessor = number(attributes.get("POSITION"), -1);
+        if (positionAccessor < 0 || floatComponents(positionAccessor) != 3) {
+            return new Primitive(ERR_NO_POSITION, null, null, null, null);
+        }
+        float[] positions = readFloats(positionAccessor);
+        if (positions == null) {
+            return new Primitive(ERR_ATTRIBUTE, null, null, null, null);
+        }
+        int vertices = positions.length / 3;
+
+        float[] normals = null;
+        Object normalValue = attributes.get("NORMAL");
+        if (normalValue != null) {
+            int accessor = number(normalValue, -1);
+            if (accessor < 0 || floatComponents(accessor) != 3 || elementCount(accessor) != vertices) {
+                return new Primitive(ERR_ATTRIBUTE, null, null, null, null);
+            }
+            normals = readFloats(accessor);
+            if (normals == null) {
+                return new Primitive(ERR_ATTRIBUTE, null, null, null, null);
+            }
+        }
+
+        float[] uvs = null;
+        Object uvValue = attributes.get("TEXCOORD_0");
+        if (uvValue != null) {
+            int accessor = number(uvValue, -1);
+            if (accessor < 0 || floatComponents(accessor) != 2 || elementCount(accessor) != vertices) {
+                return new Primitive(ERR_ATTRIBUTE, null, null, null, null);
+            }
+            uvs = readFloats(accessor);
+            if (uvs == null) {
+                return new Primitive(ERR_ATTRIBUTE, null, null, null, null);
+            }
+        }
+
+        int[] indices;
+        Object indexValue = prim.get("indices");
+        if (indexValue == null) {
+            if (vertices % 3 != 0) {
+                return new Primitive(ERR_INDEX, null, null, null, null);
+            }
+            indices = new int[vertices];
+            for (int i = 0; i < vertices; i++) {
+                indices[i] = i;
+            }
+        } else {
+            int accessor = number(indexValue, -1);
+            indices = accessor < 0 ? null : readIndices(accessor);
+            if (indices == null) {
+                return new Primitive(ERR_INDEX, null, null, null, null);
+            }
+        }
+        if (indices.length % 3 != 0) {
+            return new Primitive(ERR_INDEX, null, null, null, null);
+        }
+        for (int index : indices) {
+            if (index < 0 || index >= vertices) {
+                return new Primitive(ERR_INDEX, null, null, null, null);
+            }
+        }
+        return new Primitive(OK, positions, normals, uvs, indices);
+    }
+
     private List<?> list(String key) {
         Object value = root.get(key);
         return value instanceof List<?> list ? list : List.of();

@@ -351,10 +351,10 @@ Java から叩く等）はまだ無い。JNI の往復コストやスレッド�
 
 | # | 要件 | 状態 |
 |---|---|---|
-| 3.10 | アバターの入力は **絶対パス** または **https の raw ダウンロードリンク** の 2 種 | 入力の検証 `AvatarSource` 済み（core, テスト 9 件）。読み込みは未 |
+| 3.10 | アバターの入力は **絶対パス** または **https の raw ダウンロードリンク** の 2 種 | ✅ 入力の検証 `AvatarSource`、取得 `AvatarLoader`（上限 64 MiB・時間制限・非 200 は失敗。テストは試験サーバーで検査）。描画への接続は未 |
 | 3.11 | **プレイ中にモデルを変えられる**（再起動不要） | 未着手 |
 | 3.12 | 全設定を **GUI** から行える（入力元・切り替え・表示の on/off） | 未着手 |
-| 3.13 | **Generic（glTF）Section の GLB を読む**（D-11） | ✅ `GlbModel`（core）。実 BEE で CI `bee` が OK（2026-12-29, 結果コードのみ） |
+| 3.13 | **Generic（glTF）Section の GLB を読む**（D-11） | ✅ `GlbModel` + `primitive()`（POSITION/NORMAL/TEXCOORD_0/indices、三角形のみ）。実 BEE で CI `bee` が OK（2026-12-29, 結果コードのみ）。Generic 無しは NG（確定） |
 | 3.14 | **後続バージョンも動作させる**（D-10）。1.21.1 Fabric が最初。残りは後で必ず対応する | 未着手（対象は `target-versions.md` のとおり） |
 | 3.15 | 検査・テストは GameTest / ClientSmoke で自動化する。目視が要るのは見た目の確認だけ | GameTest は 3 ローダーに既存。アバター用の試験は未追加 |
 

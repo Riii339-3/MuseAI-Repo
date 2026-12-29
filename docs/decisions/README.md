@@ -234,7 +234,11 @@ Minecraft 専用の `MinecraftAvatar` Section（D-01）は、制作側が用意�
 - AssetBundle（UnityFS / LZ4 / Unity 固有のメッシュ・テクスチャ形式）は解析量が大きく、保守の負担も大きい。
 - 利用者が glTF 経路を最適と判断した（「最適な手法があればそちらでも」）。
 
-**未確定**: Generic Section が無い BEE（Unity 専用の Section のみ）は、この経路では表示できない。その場合は NG として扱い、
-表示できないことを利用者に明示する（代替は後で決める）。
+**確定（利用者指示 2026-12-29）**: Generic Section が無い BEE は **NG**。表示できないことを利用者に明示する。
+代替（Unity 形式の解析など）は、BasisVR の仕組みを理解してから判断する（今は行わない）。
+実装: `BeeConnector.select` が `null` を返す → 呼び出し側で NG。テスト `BeeConnectorTest` で固定。
 
-**影響**: `core/.../avatar/GlbModel`（glTF 読み取り、Minecraft 非依存）を先に作る。描画は次の段階。
+**影響**: `core/.../avatar/GlbModel`（glTF 読み取り、Minecraft 非依存）と `AvatarLoader`（絶対パス・https の取得、上限つき、
+Minecraft 非依存）を先に作る。描画は次の段階。
+
+**依存（利用者指示 2026-12-29）**: Fabric API への依存は可。既に 1.21.1 Fabric が `fabric-api` を `modImplementation` で取っている。
