@@ -31,20 +31,27 @@ public final class BeeGuiLoader {
 
     /** ファイル選択から読み込みまでを行う（クライアントスレッドから呼ぶ）。 */
     public static void open() {
+        LOGGER.info("BasisMC BEE読み込み: ファイル選択を開きます");
+        // 所有者なしのダイアログはゲーム画面の後ろに開いてしまうことがあるため、
+        // 常に最前面の所有フレームを付けて開く。
+        Frame owner = new Frame("BasisMC");
+        owner.setAlwaysOnTop(true);
         try {
-            FileDialog dialog = new FileDialog((Frame) null, "BEEファイルを選択してください",
+            FileDialog dialog = new FileDialog(owner, "BEEファイルを選択してください",
                     FileDialog.LOAD);
             dialog.setFilenameFilter((dir, name) ->
                     name.toLowerCase(Locale.ROOT).endsWith(".bee"));
+            dialog.setAlwaysOnTop(true);
             dialog.setVisible(true);
             String fileName = dialog.getFile();
             String directory = dialog.getDirectory();
             dialog.dispose();
             if (fileName == null || directory == null) {
+                LOGGER.info("BasisMC BEE読み込み: キャンセルされました");
                 return;
             }
 
-            char[] passwordChars = promptPassword();
+            char[] passwordChars = promptPassword(owner);
             if (passwordChars == null) {
                 return;
             }
@@ -61,13 +68,16 @@ public final class BeeGuiLoader {
                 password = null;
             }
         } catch (Throwable error) {
-            LOGGER.error("BasisMC BEE読み込み: NG（{}）", error.getClass().getName());
+            LOGGER.error("BasisMC BEE読み込み: NG（{}: {}）",
+                    error.getClass().getName(), error.getMessage());
+        } finally {
+            owner.dispose();
         }
     }
 
-    private static char[] promptPassword() {
+    private static char[] promptPassword(Frame owner) {
         JPasswordField field = new JPasswordField(24);
-        int choice = JOptionPane.showConfirmDialog(null, field, "BEEファイルのパスワード",
+        int choice = JOptionPane.showConfirmDialog(owner, field, "BEEファイルのパスワード",
                 JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
         return choice == JOptionPane.OK_OPTION ? field.getPassword() : null;
     }
