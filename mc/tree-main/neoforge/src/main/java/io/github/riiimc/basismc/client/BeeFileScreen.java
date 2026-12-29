@@ -40,6 +40,8 @@ public final class BeeFileScreen extends Screen {
         int y = this.height / 2 - 60;
         this.pathBox = new EditBox(this.font, x, y, WIDTH, 20,
                 Component.literal("BEEファイルのパス"));
+        // 既定上限は 32 文字で絶対パスが切れてしまうため延ばす。
+        this.pathBox.setMaxLength(1024);
         this.pathBox.setResponder(value -> {
             if (this.openButton != null) {
                 this.openButton.active = !value.isBlank();

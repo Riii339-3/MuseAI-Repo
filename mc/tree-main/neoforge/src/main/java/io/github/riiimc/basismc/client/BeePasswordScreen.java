@@ -37,6 +37,7 @@ public final class BeePasswordScreen extends Screen {
         int y = this.height / 2 - 60;
         this.passwordBox = new PasswordEditBox(this.font, x, y, BeeFileScreen.WIDTH, 20,
                 Component.literal("パスワード"));
+        this.passwordBox.setMaxLength(1024);
         this.passwordBox.setResponder(value -> {
             if (this.okButton != null) {
                 this.okButton.active = !value.isEmpty();
