@@ -23,7 +23,7 @@ public final class SplitMeshSelfTest {
     }
 
     /** 分割モデルの面（向き・左腕の UV）を数値で確かめる。 */
-    static void runGeometry() {
+    public static void runGeometry() {
         try {
             String detail = SplitMeshGeometryChecks.run();
             LOGGER.info("BasisMC 分割モデルの形状検査: OK（{}）", detail);

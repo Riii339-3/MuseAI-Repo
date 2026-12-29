@@ -106,22 +106,41 @@ final class SplitMeshGeometryChecks {
         return dot >= 0f ? 1 : -1;
     }
 
-    /** 左腕の面の V 座標が範囲に収まるか（テクスチャの取り違え検出）。 */
-    private static String checkUvRange(Map<String, ModelPart> parts, String name, float min, float max) {
+    /**
+     * 左腕の面の V 座標が範囲に収まるか（テクスチャの取り違え検出）。
+     *
+     * <p>頂点の UV は、テクスチャの大きさで割った 0〜1 の値（Minecraft の ModelPart の仕様）。
+     * 0〜1 のときは 64 倍して、テクセル単位（64×64）の範囲と比べる。
+     */
+    private static void checkUvRange(Map<String, ModelPart> parts, String name, float min, float max) {
         ModelPart part = parts.get(name);
         if (part == null) {
             throw new AssertionError("部位が見つかりません: " + name);
         }
+        List<Float> vs = new ArrayList<>();
         for (Object cube : cubesOf(part)) {
             for (Object polygon : polygonsOf(cube)) {
                 for (Object vertex : verticesOf(polygon)) {
-                    float v = floats(vertex)[1];
-                    if (v < min || v > max) {
-                        throw new AssertionError(name + " の UV の V が範囲外: " + v + "（" + min + "〜" + max + "）");
-                    }
+                    vs.add(floats(vertex)[1]);
                 }
             }
         }
+        if (vs.isEmpty()) {
+            throw new AssertionError(name + " の面が空です");
+        }
+        float largest = 0f;
+        for (float v : vs) {
+            largest = Math.max(largest, v);
+        }
+        float scale = largest <= 1.0001f ? 64f : 1f;
+        for (float v : vs) {
+            float texel = v * scale;
+            if (texel < min - 0.01f || texel > max + 0.01f) {
+                throw new AssertionError(name + " の UV の V が範囲外: " + texel
+                        + "（期待 " + min + "〜" + max + "、単位はテクセル）");
+            }
+        }
+        return name + " の V " + vs.size() + " 点";
     }
 
     // --- 型による探索 ---
