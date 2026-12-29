@@ -28,20 +28,17 @@ public abstract class PlayerRendererMixin {
     private static final Logger LOGGER = LoggerFactory.getLogger("basismc");
     private static boolean announced;
 
-    @Shadow
-    @Final
-    @Mutable
-    private PlayerModel<AbstractClientPlayer> model;
-
     @Inject(method = "<init>", at = @At("RETURN"))
     private void basismc$swapModel(EntityRendererProvider.Context context, boolean slim,
             CallbackInfo ci) {
         var root = SplitHumanoidMesh.definition().bakeRoot();
-        this.model = new SplitPlayerModel(root, slim);
+        var split = new SplitPlayerModel(root, slim);
+        // model の差し替えは宣言クラス側のミックスイン経由（PlayerRenderer への @Shadow では見つからない）。
+        ((ModelHolder<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>>) (Object) this)
+                .basismc$setModel(split);
         if (!announced) {
             announced = true;
-            LOGGER.info("BasisMC の分割モデルを適用しました（部位数={}）",
-                    ((SplitPlayerModel) this.model).partCount());
+            LOGGER.info("BasisMC の分割モデルを適用しました（部位数={}）", split.partCount());
         }
     }
 }

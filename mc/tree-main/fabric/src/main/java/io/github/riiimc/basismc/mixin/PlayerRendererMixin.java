@@ -1,18 +1,16 @@
 //? if <26.1 {
 package io.github.riiimc.basismc.mixin;
 
+import io.github.riiimc.basismc.client.ModelHolder;
 import io.github.riiimc.basismc.client.SplitHumanoidMesh;
 import io.github.riiimc.basismc.client.SplitPlayerModel;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.player.PlayerRenderer;
-import org.spongepowered.asm.mixin.Final;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Mutable;
-import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -29,11 +27,6 @@ public abstract class PlayerRendererMixin {
 
     private static final Logger LOGGER = LoggerFactory.getLogger("basismc");
     private static boolean announced;
-
-    @Shadow
-    @Final
-    @Mutable
-    private PlayerModel<AbstractClientPlayer> model;
 
     /**
      * アバター表示のときだけ、登録したテクスチャへ差し替える（Phase 3）。
@@ -61,11 +54,14 @@ public abstract class PlayerRendererMixin {
             return;
         }
         var root = SplitHumanoidMesh.definition().bakeRoot();
-        this.model = new SplitPlayerModel(root, slim);
+        var split = new SplitPlayerModel(root, slim);
+        // model の差し替えは宣言クラス側のミックスイン経由（PlayerRenderer への @Shadow では見つからない）。
+        ((ModelHolder<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>>) (Object) this)
+                .basismc$setModel(split);
         if (!announced) {
             announced = true;
             LOGGER.info("BasisMC のモデルを適用しました（モード={}, 部位数={}）",
-                    mode.key(), ((SplitPlayerModel) this.model).partCount());
+                    mode.key(), split.partCount());
         }
     }
 }

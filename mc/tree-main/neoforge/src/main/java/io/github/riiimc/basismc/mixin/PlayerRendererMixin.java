@@ -1,18 +1,16 @@
 //? if <26.1 {
 package io.github.riiimc.basismc.mixin;
 
+import io.github.riiimc.basismc.client.ModelHolder;
 import io.github.riiimc.basismc.client.SplitHumanoidMesh;
 import io.github.riiimc.basismc.client.SplitPlayerModel;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.player.PlayerRenderer;
-import org.spongepowered.asm.mixin.Final;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Mutable;
-import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -29,20 +27,17 @@ public abstract class PlayerRendererMixin {
     private static final Logger LOGGER = LoggerFactory.getLogger("basismc");
     private static boolean announced;
 
-    @Shadow
-    @Final
-    @Mutable
-    private PlayerModel<AbstractClientPlayer> model;
-
     @Inject(method = "<init>", at = @At("RETURN"))
     private void basismc$swapModel(EntityRendererProvider.Context context, boolean slim,
             CallbackInfo ci) {
         var root = SplitHumanoidMesh.definition().bakeRoot();
-        this.model = new SplitPlayerModel(root, slim);
+        var split = new SplitPlayerModel(root, slim);
+        // model の差し替えは宣言クラス側のミックスイン経由（PlayerRenderer への @Shadow では見つからない）。
+        ((ModelHolder<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>>) (Object) this)
+                .basismc$setModel(split);
         if (!announced) {
             announced = true;
-            LOGGER.info("BasisMC の分割モデルを適用しました（部位数={}）",
-                    ((SplitPlayerModel) this.model).partCount());
+            LOGGER.info("BasisMC の分割モデルを適用しました（部位数={}）", split.partCount());
         }
     }
 }

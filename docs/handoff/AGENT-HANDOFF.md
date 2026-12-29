@@ -105,6 +105,10 @@ tree-main の 1.21.1（Fabric / NeoForge の両方）に実装済みで、CI の
 
 - 骨格の添字の**正本は `core/.../anim/HumanoidRest`**。描画側は `SplitModelPose.binding()` 経由で使う
   （ずれると「求解はしたのに部位が動かない」になる。実際に起きた）
+- `@Shadow` は**宣言クラスに向けないと見つからない**（Mixin は継承先を辿らない）。
+  例: `model` は `PlayerRenderer` ではなく `LivingEntityRenderer` で宣言されているため、
+  差し替えは `LivingEntityRendererModelMixin`（受け口は `ModelHolder`）経由にする
+  （`was not located in the target class` で実際にクラッシュした）
 - レスト姿勢の x は**左手が正**（描画側の `OUT_LEFT = +x` に合わせる）
 - Stonecutter: 新規ファイルは先頭 `//? if <26.1 {` ＋ 末尾 `//?}`。**末尾に追記するときは `//?}` の直前**
   （最後の `}` を探すと条件を壊して `stonecutterPrepare FAILED`）

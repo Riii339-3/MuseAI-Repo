@@ -279,6 +279,33 @@ jobs:
             exit 1
           fi
           echo "jar を確認しました: $found 種"
+          # 配布用 jar（サフィックス無し）の中身が空でないことも見る。
+          # ファイル数の確認だけでは、MANIFEST.MF しか入っていない jar を見逃すため。
+          python3 - <<'PYEOF'
+          import glob, sys, zipfile
+          targets = [
+              ("fabric 1.21.1", "fabric/versions/1.21.1/build/libs", "fabric.mod.json"),
+              ("neoforge 1.21.1", "neoforge/versions/1.21.1/build/libs", "META-INF/neoforge.mods.toml"),
+              ("fabric 26.1.2", "fabric/versions/26.1.2/build/libs", "fabric.mod.json"),
+              ("neoforge 26.1.2", "neoforge/versions/26.1.2/build/libs", "META-INF/neoforge.mods.toml"),
+          ]
+          bad = []
+          for label, libs, marker in targets:
+              jars = [p for p in glob.glob(libs + "/*.jar")
+                      if not p.endswith(("-raw.jar", "-sources.jar", "-dev-shadow.jar"))]
+              if len(jars) != 1:
+                  bad.append(label + ": 配布用 jar が " + str(len(jars)) + " 個 " + str(jars))
+                  continue
+              with zipfile.ZipFile(jars[0]) as z:
+                  names = z.namelist()
+              if marker not in names or not any(n.endswith(".class") for n in names):
+                  bad.append(label + ": 中身が不足 " + jars[0] + " entries=" + str(len(names)))
+          if bad:
+              for line in bad:
+                  print("::error::" + line)
+              sys.exit(1)
+          print("配布用 jar の中身を確認しました: 4 種すべて正常")
+          PYEOF
 
   tree-legacy:
     name: tree-legacy 1.20.1 (fabric + forge)
@@ -394,6 +421,30 @@ jobs:
             exit 1
           fi
           echo "jar を確認しました: $found 種"
+          # 配布用 jar（サフィックス無し）の中身が空でないことも見る（tree-main と同じ理由）。
+          python3 - <<'PYEOF'
+          import glob, sys, zipfile
+          targets = [
+              ("fabric 1.20.1", "fabric/versions/1.20.1/build/libs", "fabric.mod.json"),
+              ("forge 1.20.1", "forge/versions/1.20.1/build/libs", "META-INF/mods.toml"),
+          ]
+          bad = []
+          for label, libs, marker in targets:
+              jars = [p for p in glob.glob(libs + "/*.jar")
+                      if not p.endswith(("-raw.jar", "-sources.jar", "-dev-shadow.jar"))]
+              if len(jars) != 1:
+                  bad.append(label + ": 配布用 jar が " + str(len(jars)) + " 個 " + str(jars))
+                  continue
+              with zipfile.ZipFile(jars[0]) as z:
+                  names = z.namelist()
+              if marker not in names or not any(n.endswith(".class") for n in names):
+                  bad.append(label + ": 中身が不足 " + jars[0] + " entries=" + str(len(names)))
+          if bad:
+              for line in bad:
+                  print("::error::" + line)
+              sys.exit(1)
+          print("配布用 jar の中身を確認しました: 2 種すべて正常")
+          PYEOF
 
   # 1.9: クライアント起動試験。GUI の無いランナーで Xvfb + ソフトウェア OpenGL を使い、
   # 「Minecraft のクライアントが実際に立ち上がって描画準備まで進む」ことを確認する。
@@ -536,6 +587,13 @@ jobs:
           kill -KILL -- "-$pid" 2>/dev/null || true
           pkill -f devlaunchinjector 2>/dev/null || true
           wait "$pid" 2>/dev/null || true
+
+          # 起動の目印に届く前に Mixin 適用失敗で落ちるケースを取りこぼさないため、
+          # ログに失敗の痕跡があれば不合格にする（目印判定より先に見る）。
+          if grep -q "Mixin apply for mod basismc failed" /tmp/client.log; then
+            echo "::error title=client-smoke::BasisMC の Mixin 適用に失敗しています"
+            ready=0
+          fi
 
           echo "::notice title=client-ready::${ready}"
           echo "::notice title=client-marker::$(grep -m3 -E 'Sound engine started|atlas/blocks.png|Backend library' /tmp/client.log | tr '\n' '~' | cut -c1-600)"
@@ -708,3 +766,18 @@ jobs:
           ls -l "$p" || true
           ls "$p"/*.jar >/dev/null 2>&1 || { echo "::error::jar がありません"; exit 1; }
           echo "jar を確認しました"
+          # 配布用 jar（サフィックス無し）の中身が空でないことも見る（tree-main と同じ理由）。
+          python3 - <<'PYEOF'
+          import glob, sys, zipfile
+          jars = [p for p in glob.glob("fabric/versions/26.4.1/build/libs/*.jar")
+                  if not p.endswith(("-raw.jar", "-sources.jar", "-dev-shadow.jar"))]
+          if len(jars) != 1:
+              print("::error::配布用 jar が " + str(len(jars)) + " 個 " + str(jars))
+              sys.exit(1)
+          with zipfile.ZipFile(jars[0]) as z:
+              names = z.namelist()
+          if "fabric.mod.json" not in names or not any(n.endswith(".class") for n in names):
+              print("::error::中身が不足 " + jars[0] + " entries=" + str(len(names)))
+              sys.exit(1)
+          print("配布用 jar の中身を確認しました: 正常")
+          PYEOF
