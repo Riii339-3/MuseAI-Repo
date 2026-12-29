@@ -2,7 +2,7 @@
 //!
 //! # なぜ「バッファ」なのか
 //!
-//! `docs/architecture/02-jni.md` の方針:
+//! `docs/architecture/02-java-native-bridge.md` の方針:
 //!
 //! * 境界は **C ABI**、JNI はその入口。
 //! * 渡すのは**値（数値・コピー）だけ**。オブジェクトを Native 側に保持させない。

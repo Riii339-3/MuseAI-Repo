@@ -47,6 +47,38 @@ class BeeCipherTest {
     }
 
     @Test
+    void autoDetectsBlockWithoutPadding() throws Exception {
+        // 平文が 16 の倍数で、PKCS7 が付いていないブロック（実ファイルで観測された形）。
+        byte[] plain = new byte[32];
+        for (int i = 0; i < plain.length; i++) {
+            plain[i] = (byte) ('a' + (i % 26));
+        }
+        byte[] block = BeeCipher.encryptNoPaddingForTest(plain, "pw", SALT, IV);
+        // 仕様どおりの strict はパディング不正で弾く
+        assertEquals(BeeCipher.ERR_DECRYPT, BeeCipher.decrypt(block, "pw").code());
+        BeeCipher.Result result = BeeCipher.decryptAuto(block, "pw");
+        assertEquals(true, result.ok());
+        assertArrayEquals(plain, result.plain());
+    }
+
+    @Test
+    void autoStillAcceptsPkcs7() throws Exception {
+        byte[] plain = "{\"Value\":{\"UniqueVersion\":\"v1\"}}".getBytes(StandardCharsets.UTF_8);
+        byte[] block = BeeCipher.encryptForTest(plain, "pw", SALT, IV);
+        BeeCipher.Result result = BeeCipher.decryptAuto(block, "pw");
+        assertEquals(true, result.ok());
+        assertArrayEquals(plain, result.plain());
+    }
+
+    @Test
+    void autoPropagatesEnvelopeErrors() throws Exception {
+        assertEquals(BeeCipher.ERR_BLOCK, BeeCipher.decryptAuto(new byte[8], "pw").code());
+        assertEquals(BeeCipher.ERR_BLOCK, BeeCipher.decryptAuto(null, "pw").code());
+        assertEquals(BeeCipher.ERR_PASSWORD, BeeCipher.decryptAuto(new byte[64], "").code());
+        assertEquals(BeeCipher.ERR_PASSWORD, BeeCipher.decryptAuto(new byte[64], null).code());
+    }
+
+    @Test
     void sameInputGivesSameOutput() throws Exception {
         byte[] plain = "abc".getBytes(StandardCharsets.UTF_8);
         byte[] a = BeeCipher.encryptForTest(plain, "pw", SALT, IV);

@@ -47,8 +47,12 @@ GL 依存の診断は **20 tick 後**に実行する（起動直後は dt が溜
 
 ## 次にやるべきこと（優先順）
 
-1. **`BeeCipher` の実ファイル対応**: パディング有無を自動判別（まず NoPadding で復号し、
-   末尾が 0x01..0x10 の妥当な PKCS7 なら剥がす）。テストは既存の往復を維持
+1. **`BeeCipher` の実ファイル対応（2026-12-29 に一部実装・未ビルド）**: `BeeCipher.decryptAuto`
+   （Java）と `decrypt_block_auto`（Rust）を追加。PKCS7 を先に試し、失敗時のみパディング無しで復号する。
+   追加テスト: Java `BeeCipherTest` 3 件（→ `@Test` 計 115）、Rust `bmc-bee` 2 件（→ `#[test]` 計 159）。
+   **sandbox では Java/cargo が無く、CI 未実行。次回は CI の結果を確認すること。**
+   `tools/bee-check/BeeCheck.java` は変更していない（CI で OK 実績がある検査経路を維持）。
+   仕様とのずれ（ブロック構造）は `docs/reference/bee-format.md` 末尾の追記を参照。
 2. **Section の切り出し**: 平文 + `EndByte` から各プラットフォームの AssetBundle を取り出す
    （`BeeLayout` の Section 表と突き合わせる）
 3. **アバターの見た目**: AssetBundle（Unity）をそのまま読むのは非現実的なので、

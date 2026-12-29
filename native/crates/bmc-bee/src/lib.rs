@@ -170,6 +170,43 @@ pub fn decrypt_block(block: &[u8], secret: &Secret) -> Result<Vec<u8>, BeeError>
         .map_err(|_| BeeError::DecryptFailed("bad padding"))
 }
 
+/// パディングの有無を自動判別して復号する（実ファイル対応）。
+///
+/// まず仕様どおり PKCS7 として復号し、失敗したときだけパディング無しとして復号する。
+/// 実 BEE の Connector ブロックでは PKCS7 が成立たないケースが観測されており
+/// （`docs/handoff/AGENT-HANDOFF.md`）、[`decrypt_block`] だけでは読めないため。
+///
+/// **注意**: パディング無しにフォールバックした場合、PKCS7 の「末尾が妥当か」という検査は行われない。
+/// 鍵違いでも `Ok` でゴミが返り得るので、呼び出し側は平文の構造（Connector なら JSON の妥当性、
+/// Section なら CRC）で正当性を必ず確認すること。
+/// それでも外部へ返す文言は [`PUBLIC_ERROR_MESSAGE`] のままで変えない。
+pub fn decrypt_block_auto(block: &[u8], secret: &Secret) -> Result<Vec<u8>, BeeError> {
+    match decrypt_block(block, secret) {
+        Ok(plain) => Ok(plain),
+        Err(BeeError::DecryptFailed(_)) => decrypt_block_nopadding(block, secret),
+        Err(other) => Err(other),
+    }
+}
+
+/// パディングを付けないで復号する（実ファイルで観測された形）。
+pub fn decrypt_block_nopadding(block: &[u8], secret: &Secret) -> Result<Vec<u8>, BeeError> {
+    if block.len() < SALT_SIZE + IV_SIZE + AES_BLOCK {
+        return Err(BeeError::Truncated("encrypted block"));
+    }
+    let salt = &block[..SALT_SIZE];
+    let iv = &block[SALT_SIZE..SALT_SIZE + IV_SIZE];
+    let ciphertext = &block[SALT_SIZE + IV_SIZE..];
+    if ciphertext.is_empty() || ciphertext.len() % AES_BLOCK != 0 {
+        return Err(BeeError::DecryptFailed("ciphertext not block aligned"));
+    }
+    let key = derive_key(secret, salt)?;
+    let key_block = GenericArray::from(key);
+    let iv_block = GenericArray::from_slice(iv).to_owned();
+    cbc::Decryptor::<Aes256>::new(&key_block, &iv_block)
+        .decrypt_padded_vec_mut::<NoPadding>(ciphertext)
+        .map_err(|_| BeeError::DecryptFailed("decrypt"))
+}
+
 /// Basis の並列復号と同じ方式（16 バイト境界で分割し、直前の暗号文ブロックを IV にする）で復号する。
 ///
 /// 結果は [`decrypt_block`] と同一でなければならない（テストで検証する）。
@@ -535,6 +572,39 @@ mod tests {
         let last = block.len() - 1;
         block[last] ^= 0xFF;
         assert!(decrypt_block(&block, &secret).is_err());
+    }
+
+    #[test]
+    fn auto_handles_block_without_padding() {
+        let salt = [7u8; SALT_SIZE];
+        let iv = [8u8; IV_SIZE];
+        let secret = secret();
+        // 32 バイト（16 の倍数）の平文をパディング無しで暗号化する
+        let payload = b"0123456789abcdef0123456789abcdef";
+        let key = derive_key(&secret, &salt).expect("key");
+        let key_block = GenericArray::from(key);
+        let iv_block = GenericArray::from(iv);
+        let ciphertext = cbc::Encryptor::<Aes256>::new(&key_block, &iv_block)
+            .encrypt_padded_vec_mut::<NoPadding>(payload);
+        let mut block = Vec::with_capacity(SALT_SIZE + IV_SIZE + ciphertext.len());
+        block.extend_from_slice(&salt);
+        block.extend_from_slice(&iv);
+        block.extend_from_slice(&ciphertext);
+
+        // 仕様どおりの PKCS7 ではパディング不正になる
+        assert!(decrypt_block(&block, &secret).is_err());
+        let plain = decrypt_block_auto(&block, &secret).expect("auto");
+        assert_eq!(plain, payload);
+    }
+
+    #[test]
+    fn auto_still_handles_pkcs7() {
+        let salt = [9u8; SALT_SIZE];
+        let iv = [10u8; IV_SIZE];
+        let secret = secret();
+        let block = encrypt_block(b"hello bee", &secret, &salt, &iv).expect("encrypt");
+        let plain = decrypt_block_auto(&block, &secret).expect("auto");
+        assert_eq!(plain, b"hello bee");
     }
 
     #[test]

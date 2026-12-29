@@ -33,7 +33,6 @@ MuseAI-Repo/
 │   │   ├── bmc-net/                       # UDP・X25519/HKDF/ChaCha20
 │   │   ├── bmc-track/                     # OpenXR/OpenVR/VMC 正規化
 │   │   ├── bmc-anim/                      # IK・物理
-│   │   ├── bmc-gpu/                       # (任意) Vulkan — D-04 次第
 │   │   ├── bmc-jni/                       # JNI エクスポート（唯一の unsafe 許可）
 │   │   └── bmc-cpp-bridge/                # C++ アダプタ（cc + build.rs）
 │   │       ├── include/basismc_vr_abi.h
@@ -45,7 +44,8 @@ MuseAI-Repo/
 │   │   ├── settings.gradle.kts
 │   │   ├── build.gradle.kts
 │   │   └── versions/1.20.1-forge/
-│   └── tree-main/                         # Tree B: 6 ノード（Stonecutter）
+│   ├── tree-2641/                         # Tree C: 26.4.1 Fabric のみ（NeoForge は beta のみ、D-07）
+│   ├── tree-main/                         # Tree B: 1.21.1 / 26.1.2 × Fabric/NeoForge（Stonecutter）
 │       ├── settings.gradle.kts
 │       ├── stonecutter.gradle.kts
 │       ├── build.gradle.kts
@@ -130,5 +130,5 @@ MuseAI-Repo/
 ## 4. 未解決
 
 - `[A]` `tools/bee-writer` を実装するか（D-02）
-- `[A]` `bmc-gpu` を作るか（D-04）
+- ~~`bmc-gpu`~~ は D-04 で取り下げ（Entity-pipeline 案A、native Vulkan なし）。本節の旧記述は無効。
 - `[U]` 26.x のリソースパック形式変更（26.4 で resource pack format 104）への追従方法

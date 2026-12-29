@@ -1,6 +1,6 @@
 //! Java（Minecraft 側）との境界。
 //!
-//! 設計方針（`docs/architecture/02-jni.md`）:
+//! 設計方針（`docs/architecture/02-java-native-bridge.md`）:
 //! * 境界は **C ABI**。JNI はその入口の一つという位置づけ。
 //! * 所有権と生存期間を曖昧にしないため、渡すのは値（数値・コピー）だけにする。
 //! * 例外・スタックトレースに秘密情報を載せない。

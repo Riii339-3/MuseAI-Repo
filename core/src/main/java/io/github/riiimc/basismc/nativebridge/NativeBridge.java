@@ -3,7 +3,7 @@ package io.github.riiimc.basismc.nativebridge;
 /**
  * Native（Rust）との境界。
  *
- * <p>設計方針（{@code docs/architecture/02-jni.md}）:
+ * <p>設計方針（{@code docs/architecture/02-java-native-bridge.md}）:
  * <ul>
  *   <li>C ABI を境界にし、JNI は「呼び出しの入口」だけに使う。</li>
  *   <li>毎フレーム JNI を叩かない。重い処理は Native 側でバッチ化する（今後）。</li>

@@ -3,18 +3,21 @@ package io.github.riiimc.basismc.nativebridge;
 /**
  * IK のアダプタ（U-17 / P2-5）。Rust の {@code bmc-anim} を Java から使う。
  *
- * <p>設計（{@code docs/architecture/02-jni.md}）:
+ * <p>設計（{@code docs/architecture/02-java-native-bridge.md}）:
  * <ul>
  *   <li>境界は C ABI。JNI は入口だけ。</li>
  *   <li>エラーは<b>コード</b>で受け取り、文言はここで決める。</li>
  *   <li>バッファは {@link Session} が 1 回だけ確保して使い回す（毎フレームの確保を避ける）。</li>
  * </ul>
  *
- * <p>いま繋いであるのは<b>脚の 2 ボーン IK</b> だけ。脊椎・腕・揺れは同じ形で足す
- * （{@code docs/phase0/06-u17-ik-physics.md} §8 の P2-5）。
+ * <p>Java 側に用意してあるセッション（Java 側で呼べる範囲）: 脚 IK（{@link Session}）、
+ * 揺れ（{@link JiggleRig}）、脊椎（{@link SpineRig}）、腕（{@link ArmRig}）、
+ * フレーム計画（{@link PlanRig}）、体格フィット（{@link FitRig}）。
+ * 詳細は {@code docs/architecture/02-java-native-bridge.md} §10。
  *
- * <p><b>毎フレーム 1 要素ずつ転送している</b>のは暫定。一括転送（{@code ByteBuffer}）は
- * JNI 関数テーブルが必要なので次の段階に回している。
+ * <p>バッファの入出力は {@link BulkView}（ネイティブが確保したバッファを Java の
+ * {@code FloatBuffer} として見る）で一括に行い、1 要素ごとの JNI 呼び出しは使わない。
+ * ダイレクトバッファが使えない環境では自動でスカラー経路へ落ちる。
  */
 public final class AnimBridge {
 
