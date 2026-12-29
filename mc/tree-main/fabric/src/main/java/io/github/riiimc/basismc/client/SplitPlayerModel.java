@@ -21,7 +21,7 @@ import net.minecraft.util.Mth;
  * いまは見た目がバニラと同じまま（分割の受け皿を用意した段階）。
  */
 @Environment(EnvType.CLIENT)
-public final class SplitPlayerModel extends PlayerModel<net.minecraft.client.player.AbstractClientPlayer> {
+public class SplitPlayerModel extends PlayerModel<net.minecraft.client.player.AbstractClientPlayer> {
 
     private final Map<BoneSlot, ModelPart> parts = new HashMap<>();
 

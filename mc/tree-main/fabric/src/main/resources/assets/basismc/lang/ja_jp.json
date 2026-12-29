@@ -1,0 +1,17 @@
+{
+  "key.basismc.settings": "BasisMC 設定",
+  "key.categories.basismc": "BasisMC",
+  "screen.basismc.title": "BasisMC 設定",
+  "screen.basismc.source": "アバターの場所（絶対パス または https の直リンク）",
+  "screen.basismc.mode": "表示: %s",
+  "screen.basismc.mode.vanilla": "バニラ",
+  "screen.basismc.mode.split": "分割モデル",
+  "screen.basismc.mode.avatar": "アバター（読み込み済みならバニラの形は表示しない）",
+  "screen.basismc.apply": "適用",
+  "screen.basismc.clear": "解除",
+  "screen.basismc.status.none": "アバター: 未設定",
+  "screen.basismc.status.loading": "アバター: 読み込み中…",
+  "screen.basismc.status.ready": "アバター: 読み込み済み",
+  "screen.basismc.status.failed": "アバター: 読み込み失敗（コード %s）",
+  "screen.basismc.invalid_source": "場所の形式が正しくありません（コード %s）"
+}

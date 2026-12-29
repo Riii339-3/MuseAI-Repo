@@ -415,6 +415,7 @@ jobs:
             expect_running: true
             expect_mixin: true
             expect_avatar: true
+            expect_avatar_load: true
             workdir: mc/tree-main
             task: ":fabric:1.21.1:runClient"
             run_dir: fabric/versions/1.21.1/run-client
@@ -585,6 +586,17 @@ jobs:
               exit 1
             fi
             echo "::notice title=selftest-avatar::$(grep -m1 'アバター描画の自己診断: OK' /tmp/client.log | cut -c1-300)"
+            # アバターの読込（取得・GLB 解析・変換）。Fabric 1.21.1 だけ（NeoForge 側は未実装）。
+            if [ "${{ matrix.expect_avatar_load }}" = "true" ] && grep -q "アバター読込の自己診断: NG\|アバター読込の自己診断に失敗" /tmp/client.log; then
+              echo "::error title=client-smoke::アバター読込の自己診断が失敗しました"
+              grep -m3 "アバター読込の自己診断" /tmp/client.log | sed 's/^/::error title=selftest::/'
+              exit 1
+            fi
+            if [ "${{ matrix.expect_avatar_load }}" = "true" ] && ! grep -q "アバター読込の自己診断: OK" /tmp/client.log; then
+              echo "::error title=client-smoke::アバター読込の自己診断のログが出ていません"
+              exit 1
+            fi
+            echo "::notice title=selftest-avatar-load::$(grep -m1 'アバター読込の自己診断: OK' /tmp/client.log | cut -c1-300)"
             if [ "${{ matrix.expect_avatar }}" = "true" ] && grep -q "入力の自己診断: NG\|入力の自己診断に失敗" /tmp/client.log; then
               echo "::error title=client-smoke::入力の自己診断が失敗しました"
               grep -m3 "入力の自己診断" /tmp/client.log | sed 's/^/::error title=selftest::/'

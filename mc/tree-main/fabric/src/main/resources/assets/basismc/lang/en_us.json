@@ -1,0 +1,17 @@
+{
+  "key.basismc.settings": "BasisMC Settings",
+  "key.categories.basismc": "BasisMC",
+  "screen.basismc.title": "BasisMC Settings",
+  "screen.basismc.source": "Avatar location (absolute path or https direct link)",
+  "screen.basismc.mode": "Display: %s",
+  "screen.basismc.mode.vanilla": "Vanilla",
+  "screen.basismc.mode.split": "Split model",
+  "screen.basismc.mode.avatar": "Avatar (vanilla shape hidden once loaded)",
+  "screen.basismc.apply": "Apply",
+  "screen.basismc.clear": "Clear",
+  "screen.basismc.status.none": "Avatar: not set",
+  "screen.basismc.status.loading": "Avatar: loading…",
+  "screen.basismc.status.ready": "Avatar: loaded",
+  "screen.basismc.status.failed": "Avatar: failed to load (code %s)",
+  "screen.basismc.invalid_source": "Invalid location (code %s)"
+}
