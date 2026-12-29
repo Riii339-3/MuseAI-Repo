@@ -1,7 +1,8 @@
 //? if <26.1 {
 package io.github.riiimc.basismc.mixin;
 
-import io.github.riiimc.basismc.client.BeeGuiLoader;
+import io.github.riiimc.basismc.client.BeeFileScreen;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
@@ -22,7 +23,8 @@ public abstract class TitleScreenBeeMixin extends Screen {
     @Inject(method = "init", at = @At("TAIL"))
     private void basismc$beeButton(CallbackInfo ci) {
         addRenderableWidget(Button.builder(
-                        Component.literal("BasisMC: BEEを開く…"), button -> BeeGuiLoader.open())
+                        Component.literal("BasisMC: BEEを開く…"),
+                        button -> Minecraft.getInstance().setScreen(new BeeFileScreen(this)))
                 .bounds(8, this.height - 24, 140, 20)
                 .build());
     }

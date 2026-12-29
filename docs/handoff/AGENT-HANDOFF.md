@@ -77,8 +77,11 @@ tree-main の 1.21.1（Fabric / NeoForge の両方）に実装済みで、CI の
 クライアント起動試験（mod run `52357355623`）まで成功している。
 
 - タイトル画面の左下に「BasisMC: BEEを開く…」ボタンを追加（`TitleScreenBeeMixin`）。
-- ファイルは OS のダイアログ（`BeeGuiLoader`）、パスワードは Swing の
- パスワード欄で聞く。パスワードは画面・ログに出さず、読み込み後に保持しない。
+- ファイルのパスとパスワードはゲーム内画面（`BeeFileScreen` →
+  `BeePasswordScreen`、パスワードは伏せ字表示の `PasswordEditBox`）で受ける。
+  Minecraft 実行時は AWT が headless になり OS ダイアログが開けないため
+  （`HeadlessException` で実際にクラッシュした）。パスワードは画面・ログに出さず、
+  読み込み後に保持しない。復号部は `BeeGuiLoader.load`。
 - 復号は `BeeFile.loadSelected`（プラットフォーム優先順位 `Minecraft` → `Generic`）で、
   宣言 CRC（`verifyAssetBundleCrc`）も検証する。
 - 復号結果が GLB の場合だけ、core の `GlbParser`（位置・法線・UV・インデックス・

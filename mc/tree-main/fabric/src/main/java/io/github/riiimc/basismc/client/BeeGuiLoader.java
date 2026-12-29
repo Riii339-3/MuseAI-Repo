@@ -2,84 +2,23 @@
 package io.github.riiimc.basismc.client;
 
 import io.github.riiimc.basismc.bee.BeeFile;
-import java.awt.FileDialog;
-import java.awt.Frame;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Locale;
-import javax.swing.JOptionPane;
-import javax.swing.JPasswordField;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * タイトル画面のボタンから BEE を選んで読み込む入口（GUI ファイル選択）。
+ * BEE の復号と描画への受け渡し（画面は {@code BeeFileScreen} / {@code BeePasswordScreen}）。
  *
- * <p>ファイル選択は OS のダイアログ、パスワードはパスワード欄で聞く。
- * パスワードは画面にもログにも出さず、読み込み後に保持しない。
- * 復号結果は GLB の場合だけ描画対象にし、Unity AssetBundle 等は描画できない旨をログに残す。
- * 例外でクライアントを落とさない（失敗はログのみ）。
+ * <p>Minecraft 実行時は AWT が headless になるため OS のファイルダイアログは使えず、
+ * ゲーム内画面でパスとパスワードを受ける。パスワードは画面にもログにも出さず、
+ * 読み込み後に保持しない。
  */
 public final class BeeGuiLoader {
 
     private static final Logger LOGGER = LoggerFactory.getLogger("basismc");
 
     private BeeGuiLoader() {
-    }
-
-    /** ファイル選択から読み込みまでを行う（クライアントスレッドから呼ぶ）。 */
-    public static void open() {
-        LOGGER.info("BasisMC BEE読み込み: ファイル選択を開きます");
-        // 所有者なしのダイアログはゲーム画面の後ろに開いてしまうことがあるため、
-        // 常に最前面の所有フレームを付けて開く。
-        Frame owner = new Frame("BasisMC");
-        owner.setAlwaysOnTop(true);
-        try {
-            FileDialog dialog = new FileDialog(owner, "BEEファイルを選択してください",
-                    FileDialog.LOAD);
-            dialog.setFilenameFilter((dir, name) ->
-                    name.toLowerCase(Locale.ROOT).endsWith(".bee"));
-            dialog.setAlwaysOnTop(true);
-            dialog.setVisible(true);
-            String fileName = dialog.getFile();
-            String directory = dialog.getDirectory();
-            dialog.dispose();
-            if (fileName == null || directory == null) {
-                LOGGER.info("BasisMC BEE読み込み: キャンセルされました");
-                return;
-            }
-
-            char[] passwordChars = promptPassword(owner);
-            if (passwordChars == null) {
-                return;
-            }
-            String password = new String(passwordChars);
-            Arrays.fill(passwordChars, '\0');
-            try {
-                byte[] fileBytes = Files.readAllBytes(Path.of(directory, fileName));
-                try {
-                    load(fileBytes, password);
-                } finally {
-                    Arrays.fill(fileBytes, (byte) 0);
-                }
-            } finally {
-                password = null;
-            }
-        } catch (Throwable error) {
-            LOGGER.error("BasisMC BEE読み込み: NG（{}: {}）",
-                    error.getClass().getName(), error.getMessage());
-        } finally {
-            owner.dispose();
-        }
-    }
-
-    private static char[] promptPassword(Frame owner) {
-        JPasswordField field = new JPasswordField(24);
-        int choice = JOptionPane.showConfirmDialog(owner, field, "BEEファイルのパスワード",
-                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
-        return choice == JOptionPane.OK_OPTION ? field.getPassword() : null;
     }
 
     /** BEE バイト列を復号し、GLB なら描画対象にする。 */
