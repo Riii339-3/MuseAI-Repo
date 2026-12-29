@@ -12,7 +12,7 @@ import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.time.Duration;
-import java.util.Optional;
+import java.util.OptionalLong;
 
 /**
  * アバターの GLB を、絶対パスまたは https の raw リンクから取得して読む（Phase 3 / 要件 3.10）。
@@ -106,7 +106,7 @@ public final class AvatarLoader {
                 return new Fetched(ERR_TOO_LARGE, null);
             }
             try (InputStream in = Files.newInputStream(path)) {
-                return new Fetched(OK, readLimited(in, maxBytes, Optional.empty()));
+                return new Fetched(OK, readLimited(in, maxBytes, OptionalLong.empty()));
             }
         } catch (NoSuchFileException error) {
             return new Fetched(ERR_NOT_FOUND, null);
@@ -130,8 +130,8 @@ public final class AvatarLoader {
                     return new Fetched(ERR_HTTP, null);
                 }
                 HttpHeaders headers = response.headers();
-                Optional<Long> declared = headers.firstValueAsLong("Content-Length");
-                if (declared.isPresent() && declared.get() > maxBytes) {
+                OptionalLong declared = headers.firstValueAsLong("Content-Length");
+                if (declared.isPresent() && declared.getAsLong() > maxBytes) {
                     return new Fetched(ERR_TOO_LARGE, null);
                 }
                 return new Fetched(OK, readLimited(body, maxBytes, declared));
@@ -153,7 +153,7 @@ public final class AvatarLoader {
         private static final long serialVersionUID = 1L;
     }
 
-    private static byte[] readLimited(InputStream in, long maxBytes, Optional<Long> hint) throws IOException {
+    private static byte[] readLimited(InputStream in, long maxBytes, OptionalLong hint) throws IOException {
         int initial = (int) Math.min(hint.orElse(64 * 1024L), Math.min(maxBytes, Integer.MAX_VALUE - 8));
         byte[] buffer = new byte[Math.max(initial, 1)];
         int length = 0;
