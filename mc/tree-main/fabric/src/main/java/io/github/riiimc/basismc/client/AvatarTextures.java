@@ -34,6 +34,18 @@ public final class AvatarTextures {
      * 展開に失敗しても例外は出さず `null` を返す（クライアントを落とさない）。
      */
     public static net.minecraft.resources.ResourceLocation setFromBytes(byte[] png, String key) {
+        var id = registerDecoded(png, key);
+        if (id != null) {
+            current = id;
+        }
+        return id;
+    }
+
+    /**
+     * PNG を展開して登録するだけ（表示中のアバターのテクスチャ `current` は変えない）。
+     * 自己診断の試験画像はこちらを使う（表示中のテクスチャを試験画像で上書きしないため）。
+     */
+    public static net.minecraft.resources.ResourceLocation registerDecoded(byte[] png, String key) {
         var info = io.github.riiimc.basismc.bee.BeeImage.inspect(png);
         if (!info.ok()) {
             return null;
@@ -45,7 +57,6 @@ public final class AvatarTextures {
             texture.setFilter(false, false);
             net.minecraft.resources.ResourceLocation id = DynamicAvatarTexture.idFor(key);
             net.minecraft.client.Minecraft.getInstance().getTextureManager().register(id, texture);
-            current = id;
             return id;
         } catch (Throwable error) {
             return null;

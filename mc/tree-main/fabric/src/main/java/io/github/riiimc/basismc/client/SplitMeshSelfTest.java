@@ -237,7 +237,7 @@ public final class SplitMeshSelfTest {
             }
             byte[] png = out.toByteArray();
             var info = io.github.riiimc.basismc.bee.BeeImage.inspect(png);
-            var id = AvatarTextures.setFromBytes(png, "selftest-image");
+            var id = AvatarTextures.registerDecoded(png, "selftest-image");
             if (!info.ok() || id == null) {
                 LOGGER.error("BasisMC 画像の自己診断: NG（寸法={}, id={}）", info.code(), id);
                 return;

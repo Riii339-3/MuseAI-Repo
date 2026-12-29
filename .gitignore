@@ -52,3 +52,10 @@ __pycache__/
 .ci/
 run-gametest/
 native/dist/
+
+# --- Loom の実行ディレクトリ（run-client / run-gametest など、版ごと）---
+# 実行で生成されるワールド・ログ・設定は Git に入れない（mc/tree-*/fabric/versions/ 配下）。
+**/run-*/
+**/versions/*/run*/
+# native の Cargo.lock は生成物として扱う（CI の cargo build で再生成される）
+native/Cargo.lock
