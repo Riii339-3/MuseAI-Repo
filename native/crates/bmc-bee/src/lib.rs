@@ -308,8 +308,8 @@ fn platform_of(entry: &Value) -> Option<&str> {
 
 /// Platform 選択規則（Basis の `GetPlatform` と同じ）。
 ///
-/// * 完全一致を優先し、無ければ `Generic`。
-/// * 一致が複数ある場合は **最後の一致** を採る。
+/// * 完全一致を優先し、無ければ `Generic`（`AssetMode` は見ない。Basis の `IsGenericBundle` と同じ）。
+/// * 一致が複数ある場合は **最後の一致** を採る（Generic は最初の一致）。
 ///   Basis の `BasisIOManagement` は一致しても `break` せず上書きし続けるため
 ///   （`docs/reference/bee-format.md` §5「last match wins」、E2: ソース確認済み）。
 pub fn select_section<'a>(connector: &'a Value, platform: &str) -> Option<&'a Value> {
@@ -322,8 +322,8 @@ pub fn select_section<'a>(connector: &'a Value, platform: &str) -> Option<&'a Va
 pub fn entry_index(connector: &Value, platform: &str) -> Option<usize> {
     let all = connector.get("BasisBundleGenerated")?.as_array()?;
     all.iter()
-        .rposition(|e| platform_of(e) == Some(platform))
-        .or_else(|| all.iter().rposition(|e| platform_of(e) == Some("Generic")))
+        .rposition(|e| platform != "Generic" && platform_of(e) == Some(platform))
+        .or_else(|| all.iter().position(|e| platform_of(e) == Some("Generic")))
 }
 
 /// リモート形式の BEE を読む。`docs/reference/bee-format.md` §4 の検証を行う。
@@ -538,6 +538,20 @@ mod tests {
     }
 
     #[test]
+    fn generic_fallback_is_first_generic_regardless_of_asset_mode() {
+        let connector = json!({"BasisBundleGenerated": [
+            {"Platform": "Generic", "AssetMode": "Scene", "EndByte": 10},
+            {"Platform": "Generic", "AssetMode": "GLTF", "EndByte": 20},
+            {"Platform": "Minecraft", "AssetMode": "GLTF", "EndByte": 30},
+        ]});
+        assert_eq!(entry_index(&connector, "StandaloneWindows64"), Some(0));
+        // 一致は後勝ち、Generic は一致の対象外
+        assert_eq!(entry_index(&connector, "Minecraft"), Some(2));
+        assert_eq!(entry_index(&connector, "Generic"), Some(0));
+    }
+
+    #[test]
+    fn crc_is_checked_when_declared() {    #[test]
     fn crc_is_checked_when_declared() {
         let plain = b"bundle-bytes";
         let entry = json!({ "AssetBundleCRC": crc32fast::hash(plain) });

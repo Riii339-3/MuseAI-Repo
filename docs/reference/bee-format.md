@@ -221,7 +221,8 @@ BasisMC のモデル保護設計（`docs/phase0/04-security-licensing.md`）は�
 - `Platform` は Unity の `BuildTarget` 名 → `RuntimePlatform` 集合へマップされる
   （例 `StandaloneWindows64` → {WindowsEditor, WindowsPlayer, WindowsServer}）
 - 完全一致する Section が優先。
-- 一致が無い場合のみ `Platform == "Generic"` の Section（`AssetMode == "GLTF"`、中身は暗号化 `.glb`）へフォールバック。
+- 一致が無い場合のみ、`Platform == "Generic"` の **最初の** Section へフォールバック（中身は暗号化 `.glb` の想定）。
+  判定は `Platform` だけで行い、`AssetMode` は見ない（Basis `DownloadBEEEx` の `IsGenericBundle` と `genericStart < 0` に一致、2026-12-29 確認 [V]）。
 - **未知の `Platform` 値は単に「一致しない」として読み飛ばされる。** [V]
 
 → これが BasisMC にとって決定的に重要: **`Platform` に新しい値（例 `"Minecraft"`）を追加しても、

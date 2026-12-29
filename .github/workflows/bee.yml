@@ -1,10 +1,14 @@
 name: bee
 
-# 実ファイル（BEE）1 本で「復号 → Connector 読み取り」を通す。
-# 検体の URL とパスワードはリポジトリのシークレットから受け取り、ログには絶対に出さない。
+# 実ファイル（BEE）1 本の CI 検査。docs/policy/secret-handling.md に従う。
+#
+# 規則（利用者の指示, 2026-12-29）:
+#   * 検体はメモリ上でだけ扱う。ディスク・キャッシュ・artifact へ保存しない（一時ファイルを作らない）。
+#   * URL とパスワードは Secrets からのみ受け取る。ログ・例外・成果物に出さない。
+#   * 出力は OK / NG と結果コードだけ。公開リポジトリのログは誰でも見られるため、
+#     ファイル由来の値（版・プラットフォーム名・サイズ等）は出さない。
+#   * 手動実行のみ（push / PR では走らせない）。
 
-# push / PR では走らせない（docs/policy/secret-handling.md）。
-# 実ファイルは利用者の明示的な手動実行のみ。
 on:
   workflow_dispatch:
 
@@ -31,58 +35,28 @@ jobs:
       - name: Gradle
         uses: gradle/actions/setup-gradle@v6
 
-      - name: 検体とパスワードの有無
+      - name: シークレットの有無（値は表示しない）
         env:
           URL: ${{ secrets.BASISMC_BEE_TEST_URL }}
           PASSWORD: ${{ secrets.BASISMC_BEE_TEST_PASSWORD }}
         run: |
           if [ -z "$URL" ] || [ -z "$PASSWORD" ]; then
-            echo "::error title=bee::シークレット BASISMC_BEE_TEST_URL / BASISMC_BEE_TEST_PASSWORD が未設定です"
+            echo "::error title=bee::シークレットが未設定です（名前のみ: BASISMC_BEE_TEST_URL / BASISMC_BEE_TEST_PASSWORD）"
             exit 1
           fi
-          echo "::notice title=bee::検体の設定を確認しました（中身は表示しません）"
 
-      - name: core をビルド
+      - name: core をビルド（テストは別ジョブで実行済み）
         working-directory: core
-        run: ./gradlew jar --no-daemon -x test
+        run: ./gradlew jar --no-daemon -x test -q
 
-      - name: 検体を取得
+      - name: 検査（メモリ上のみ・結果コードのみ出力）
         env:
-          URL: ${{ secrets.BASISMC_BEE_TEST_URL }}
-        run: |
-          # URL はシークレットなので、失敗時も値を出さない（curl の -s とエラー抑制）。
-          if ! curl -fsSL --retry 3 --retry-delay 5 -o /tmp/sample.bee "$URL"; then
-            echo "::error title=bee::検体を取得できませんでした（URL は表示しません）"
-            exit 1
-          fi
-          echo "::notice title=bee::検体を取得しました（$(stat -c%s /tmp/sample.bee) バイト）"
-
-      - name: 復号と読み取り
-        env:
+          BASISMC_BEE_TEST_URL: ${{ secrets.BASISMC_BEE_TEST_URL }}
           BASISMC_BEE_TEST_PASSWORD: ${{ secrets.BASISMC_BEE_TEST_PASSWORD }}
         run: |
-          set +e
-          echo "::notice title=bee::復号ステップ開始"
-          mkdir -p /tmp/beecheck
-          jar=$(ls core/build/libs/*.jar 2>/dev/null | head -1)
-          echo "::notice title=bee::jar=$jar"
-          if [ -z "$jar" ]; then
-            echo "::error title=bee::core の jar が見つかりません"
-            ls -la core/build/libs || true
-            exit 1
-          fi
-          if ! javac -cp "$jar" -d /tmp/beecheck tools/bee-check/BeeCheck.java > /tmp/bee.log 2>&1; then
-            echo "::error title=bee::検査ツールをコンパイルできませんでした"
-            sed -n '1,20p' /tmp/bee.log | sed 's/^/::error title=javac::/'
-            exit 1
-          fi
-          # 検体が大きいのでヒープを広げる（220 MB 級）。標準出力は注釈で読む。
-          java -Xmx3g -cp "/tmp/beecheck:$jar" BeeCheck /tmp/sample.bee BASISMC_BEE_TEST_PASSWORD 2>&1 | tee -a /tmp/bee.log
-          # 出力は 1 行ずつ注釈にして、CI の画面から読めるようにする（パスワードは含まれない）。
-          while IFS= read -r line; do
-            echo "::notice title=bee::${line:0:900}"
-          done < /tmp/bee.log
-          if ! grep -q "BEE 実ファイル試験: OK" /tmp/bee.log; then
-            echo "::error title=bee::実ファイル試験が通りませんでした"
-            exit 1
-          fi
+          # 出力先は標準出力のみ。一時ファイルは作らず、クラスファイルも検体を含まない。
+          jar=$(ls core/build/libs/*.jar | head -1)
+          mkdir -p "$RUNNER_TEMP/beecheck-classes"
+          javac -cp "$jar" -d "$RUNNER_TEMP/beecheck-classes" tools/bee-check/BeeCheck.java
+          java -Xmx3g -cp "$RUNNER_TEMP/beecheck-classes:$jar" BeeCheck \
+            BASISMC_BEE_TEST_URL BASISMC_BEE_TEST_PASSWORD

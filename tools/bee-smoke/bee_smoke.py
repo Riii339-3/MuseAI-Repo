@@ -169,30 +169,22 @@ def main(argv: list[str]) -> int:
         print("（これは成功ではなく **未実行** です。§14.7 に従い、成功として扱いません）")
         return 0
 
+    # 公開ログに残すため、検体由来の値（版・Platform・サイズ・URL）は一切出さない。
     url, password = secrets
-    shown = redact_url(url)
-    print(f"対象: {shown}")
     print(f"レベル: {args.level}")
 
     try:
         info = check_header(url)
-        print(f"  [OK] ヘッダ 8 バイト / Connector 長 = {info['connector_length']:,} バイト")
+        print("  [OK] ヘッダ 8 バイト")
         print("  [OK] Range 要求に 206 で応答（BEE 配信に適格）")
 
         if args.level == "connector":
-            meta = check_connector(url, password, info["connector_length"])
-            print(f"  [OK] Connector 復号成功（AES-256-CBC / PBKDF2-SHA1 10,000）")
-            print(f"       UniqueVersion : {meta['unique_version']}")
-            print(f"       Section 数    : {meta['section_count']}")
-            print(f"       Platform      : {', '.join(map(str, meta['platforms']))}")
-            print(f"       AssetMode     : {', '.join(map(str, meta['asset_modes']))}")
-            print(f"       ContentKind   : {meta['content_kind']}")
-            print(f"       作者/ライセンス記載: {'あり' if meta['has_authorship'] else 'なし'}")
-            print(f"       Minecraft Section: "
-                  f"{'あり' if meta['declares_minecraft_section'] else 'なし（Generic へフォールバック）'}")
+            check_connector(url, password, info["connector_length"])
+            print("  [OK] Connector の復号と読み取りに成功")
             print("  ※ Section（アセット本体）は取得も復号もしていません。")
     except Exception as exc:
-        print(f"  [FAIL] {exc}", file=sys.stderr)
+        # 例外メッセージは URL を含み得るので、種類だけを出す。
+        print(f"  [NG] {type(exc).__name__}", file=sys.stderr)
         return 1
     finally:
         wipe(password)

@@ -1,116 +1,175 @@
-import io.github.riiimc.basismc.bee.BeeBlock;
 import io.github.riiimc.basismc.bee.BeeCipher;
 import io.github.riiimc.basismc.bee.BeeConnector;
+import io.github.riiimc.basismc.bee.BeeLayout;
 import io.github.riiimc.basismc.bee.Json;
-import java.nio.file.Files;
-import java.nio.file.Path;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 
 /**
- * 実ファイル 1 本で「復号 → Connector 読み取り」を通す検査（CI 専用）。
+ * 実 BEE 1 本の CI 検査（{@code docs/policy/secret-handling.md}）。
  *
- * <p>パスワードは環境変数からのみ受け取り、**標準出力にも例外にも出さない**。
- * 使い方: `BeeCheck <file> <password-env-name>`。成功で終了コード 0。
+ * <p><b>取り扱いの規則</b>（利用者の指示, 2026-12-29）:
+ * <ul>
+ *   <li>検体はメモリ上でだけ扱う。ディスク・キャッシュ・artifact へ保存しない。</li>
+ *   <li>URL とパスワードは環境変数からのみ読む。標準出力・例外メッセージには出さない。</li>
+ *   <li>出力は <b>OK / NG と結果コードだけ</b>。ファイル由来の値（版・プラットフォーム名・サイズ等）は出さない。
+ *       公開リポジトリのログは誰でも閲覧できるため、「記録」とみなす。</li>
+ * </ul>
+ *
+ * <p>検査内容: ヘッダ → Connector ブロックの復号（PKCS7、ブロック単位）→ Connector の読み取り →
+ * 各 Section を {@code EndByte} の範囲で切り出し、それぞれ復号できるか（PKCS7）を確かめて捨てる。
+ *
+ * <p>使い方: {@code BeeCheck <URL 環境変数名> <パスワード環境変数名>}。成功で終了コード 0。
  */
 public final class BeeCheck {
 
+    /** 検体の上限（メモリ上に載せるため）。 */
+    private static final long MAX_DOWNLOAD_BYTES = 1L << 30;
+
+    public static void main(String[] args) {
+        int code;
+        try {
+            code = run(args);
+        } catch (Throwable t) {
+            // 例外の内容は出さない（URL・パスワード・ファイル由来の値が混ざり得る）。
+            System.out.println("BEE 実ファイル試験: NG（例外: " + t.getClass().getSimpleName() + "）");
+            code = 1;
+        }
+        System.exit(code);
+    }
+
+    private static int run(String[] args) throws Exception {
+        if (args.length < 2) {
+            System.out.println("BEE 実ファイル試験: NG（引数が不足）");
+            return 2;
+        }
+        String url = System.getenv(args[0]);
+        String password = System.getenv(args[1]);
+        if (url == null || url.isEmpty() || password == null || password.isEmpty()) {
+            System.out.println("BEE 実ファイル試験: 未実行（シークレットが未設定）");
+            return 3;
+        }
+        URI uri = URI.create(url);
+        if (!"https".equalsIgnoreCase(uri.getScheme())) {
+            System.out.println("BEE 実ファイル試験: NG（URL は https のみ）");
+            return 1;
+        }
+
+        byte[] file = download(uri);
+        String verdict;
+        try {
+            verdict = verify(file, password);
+        } finally {
+            Arrays.fill(file, (byte) 0);
+        }
+        System.out.println(verdict == null
+                ? "BEE 実ファイル試験: OK"
+                : "BEE 実ファイル試験: NG（" + verdict + "）");
+        return verdict == null ? 0 : 1;
+    }
+
+    /** メモリへ取得する。ファイルへは書かない。 */
+    private static byte[] download(URI uri) throws Exception {
+        HttpURLConnection conn = (HttpURLConnection) uri.toURL().openConnection();
+        conn.setConnectTimeout(30_000);
+        conn.setReadTimeout(120_000);
+        conn.setRequestProperty("Accept-Encoding", "identity");
+        try (InputStream in = conn.getInputStream()) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buffer = new byte[1 << 16];
+            long total = 0;
+            int read;
+            while ((read = in.read(buffer)) != -1) {
+                total += read;
+                if (total > MAX_DOWNLOAD_BYTES) {
+                    throw new IllegalStateException("検体が上限を超えました");
+                }
+                out.write(buffer, 0, read);
+            }
+            Arrays.fill(buffer, (byte) 0);
+            return out.toByteArray();
+        } finally {
+            conn.disconnect();
+        }
+    }
+
+    /** 検査本体。成功なら null、失敗なら結果コードだけを返す。 */
+    static String verify(byte[] file, String password) {
+        if (file.length < BeeLayout.REMOTE_HEADER_BYTES) {
+            return "ヘッダ不足";
+        }
+        long connectorLength = BeeLayout.remoteConnectorLength(file);
+        if (connectorLength <= 0 || connectorLength > BeeLayout.MAX_CONNECTOR_BYTES
+                || connectorLength > file.length - BeeLayout.REMOTE_HEADER_BYTES) {
+            return "Connector 長が不正";
+        }
+        int connectorEnd = BeeLayout.REMOTE_HEADER_BYTES + (int) connectorLength;
+        byte[] connectorBlock = Arrays.copyOfRange(file, BeeLayout.REMOTE_HEADER_BYTES, connectorEnd);
+
+        BeeCipher.Result connector = BeeCipher.decrypt(connectorBlock, password);
+        if (!connector.ok()) {
+            return "Connector の復号 code=" + connector.code();
+        }
+        byte[] json = connector.plain();
+        Arrays.fill(connectorBlock, (byte) 0);
+
+        byte[] connectorJson = connectorJson(json);
+        Arrays.fill(json, (byte) 0);
+        if (connectorJson == null) {
+            return "Connector の JSON が読めない";
+        }
+        BeeConnector.Result meta = BeeConnector.read(connectorJson);
+        Arrays.fill(connectorJson, (byte) 0);
+        if (!meta.ok()) {
+            return "Connector の読み取り code=" + meta.code();
+        }
+
+        // 各 Section の範囲を計算し（EndByte = 暗号化後の長さ）、それぞれ復号できるか確かめる。
+        int count = meta.sections().size();
+        int[] endBytes = new int[count];
+        for (int i = 0; i < count; i++) {
+            long length = meta.sections().get(i).endByte();
+            if (length <= 0 || length > Integer.MAX_VALUE) {
+                return "Section 長が不正";
+            }
+            endBytes[i] = (int) length;
+        }
+        BeeLayout.Result layout = BeeLayout.readRemote(Arrays.copyOf(file, BeeLayout.REMOTE_HEADER_BYTES),
+                file.length, endBytes);
+        if (!layout.ok()) {
+            return "Section の範囲 code=" + layout.code();
+        }
+        for (BeeLayout.Range range : layout.sections()) {
+            byte[] block = Arrays.copyOfRange(file, (int) range.start(), (int) range.end() + 1);
+            BeeCipher.Result section = BeeCipher.decrypt(block, password);
+            Arrays.fill(block, (byte) 0);
+            if (!section.ok()) {
+                return "Section の復号 code=" + section.code();
+            }
+            Arrays.fill(section.plain(), (byte) 0);
+        }
+        return null;
+    }
 
     /**
-     * 形の手掛かりを出す（秘密は出さない）。先頭 1 MiB を暗号文として、KDF と鍵長の候補を試し、
-     * 平文らしさ（印字可能な ASCII の割合と `{` の有無）だけを報告する。
+     * Connector の JSON を取り出す。巨大な埋め込みで全体が読めない場合は、必要な項目
+     * （UniqueVersion / BasisBundleGenerated / MetaData）だけを組み直す。
      */
-    private static void probe(byte[] file, String password) {
-        System.out.println("BEE 実ファイル試験: 先頭の分類=" + classify(file));
-        int[] starts = {0, 4, 8, 16};
-        int[][] kdfs = {{10000, 256}, {10000, 128}, {1000, 256}, {2048, 256}};
-        String[] charsets = {"UTF-8", "UTF-16LE"};
-        String best = "なし";
-        int bestScore = -1;
-        for (String charset : charsets) {
-            for (int[] kdf : kdfs) {
-                for (int s : starts) {
-                    int from = s + 32;
-                    int length = Math.min(1 << 20, file.length - from) / 16 * 16;
-                    if (length < 512) {
-                        continue;
-                    }
-                    int score = scoreOf(file, from, length, kdf[0], kdf[1], charset, password);
-                    if (score > bestScore) {
-                        bestScore = score;
-                        best = charset + ", 反復=" + kdf[0] + ", 鍵=" + kdf[1] + ", 先頭=" + s
-                                + ", 印字率=" + score + "%";
-                    }
-                }
-            }
+    private static byte[] connectorJson(byte[] plain) {
+        if (Json.parse(plain).ok()) {
+            return plain;
         }
-        System.out.println("BEE 実ファイル試験: 手掛かり=" + best);
-    }
-
-    private static String classify(byte[] file) {
-        if (file.length > 4 && file[0] == 'P' && file[1] == 'K') {
-            return "ZIP";
-        }
-        if (file.length > 2 && (file[0] & 0xFF) == 0x1F && (file[1] & 0xFF) == 0x8B) {
-            return "GZIP";
-        }
-        if (file.length > 4 && file[0] == '{') {
-            return "JSON（暗号化されていない）";
-        }
-        return "不明（バイナリ）";
-    }
-
-    private static int scoreOf(byte[] file, int from, int length, int iterations, int keyBits,
-            String charset, String password) {
-        try {
-            byte[] salt = java.util.Arrays.copyOfRange(file, from - 32, from - 16);
-            byte[] iv = java.util.Arrays.copyOfRange(file, from - 16, from);
-            javax.crypto.spec.PBEKeySpec spec = new javax.crypto.spec.PBEKeySpec(
-                    password.toCharArray(), salt, iterations, keyBits);
-            byte[] key = javax.crypto.SecretKeyFactory.getInstance("PBKDF2WithHmacSHA1")
-                    .generateSecret(spec).getEncoded();
-            javax.crypto.Cipher cipher = javax.crypto.Cipher.getInstance("AES/CBC/NoPadding");
-            cipher.init(javax.crypto.Cipher.DECRYPT_MODE,
-                    new javax.crypto.spec.SecretKeySpec(key, "AES"),
-                    new javax.crypto.spec.IvParameterSpec(iv));
-            byte[] plain = cipher.doFinal(java.util.Arrays.copyOfRange(file, from, from + length));
-            int printable = 0;
-            for (byte b : plain) {
-                int c = b & 0xFF;
-                if ((c >= 0x20 && c < 0x7F) || c == '\n' || c == '\r' || c == '\t') {
-                    printable++;
-                }
-            }
-            return printable * 100 / plain.length;
-        } catch (Throwable error) {
-            return -1;
-        }
-    }
-
-
-    /** パディングを外して復号する（末尾の付加データを気にせず、先頭から読む）。 */
-    private static byte[] rawDecrypt(byte[] file, int from, int length, String password) {
-        try {
-            byte[] salt = java.util.Arrays.copyOfRange(file, from - 32, from - 16);
-            byte[] iv = java.util.Arrays.copyOfRange(file, from - 16, from);
-            byte[] key = BeeCipher.derive(password, salt);
-            javax.crypto.Cipher cipher = javax.crypto.Cipher.getInstance("AES/CBC/NoPadding");
-            cipher.init(javax.crypto.Cipher.DECRYPT_MODE,
-                    new javax.crypto.spec.SecretKeySpec(key, "AES"),
-                    new javax.crypto.spec.IvParameterSpec(iv));
-            return cipher.doFinal(java.util.Arrays.copyOfRange(file, from, from + length));
-        } catch (Throwable error) {
-            return null;
-        }
-    }
-
-    /** 巨大な Connector から、必要な 3 項目だけを取り出して小さな JSON に組み直す。 */
-    private static String rebuildConnector(byte[] bytes) {
-        String text = new String(bytes, java.nio.charset.StandardCharsets.ISO_8859_1);
-        String version = quotedAfter(text, "\"UniqueVersion\"");
+        String text = new String(plain, StandardCharsets.UTF_8);
         String bundle = valueAfter(text, "\"BasisBundleGenerated\"");
-        String meta = valueAfter(text, "\"MetaData\"");
         if (bundle == null) {
             return null;
         }
+        String version = quotedAfter(text, "\"UniqueVersion\"");
+        String meta = valueAfter(text, "\"MetaData\"");
         StringBuilder builder = new StringBuilder("{\"Value\":{");
         if (version != null) {
             builder.append("\"UniqueVersion\":\"").append(version).append("\",");
@@ -119,7 +178,9 @@ public final class BeeCheck {
         if (meta != null) {
             builder.append(",\"MetaData\":").append(meta);
         }
-        return builder.append("}}").toString();
+        builder.append("}}");
+        byte[] rebuilt = builder.toString().getBytes(StandardCharsets.UTF_8);
+        return Json.parse(rebuilt).ok() ? rebuilt : null;
     }
 
     private static String quotedAfter(String text, String key) {
@@ -128,15 +189,15 @@ public final class BeeCheck {
             return null;
         }
         int colon = text.indexOf(':', at + key.length());
-        int open = text.indexOf('"', colon + 1);
-        int close = text.indexOf('"', open + 1);
-        if (colon < 0 || open < 0 || close < 0) {
+        if (colon < 0) {
             return null;
         }
-        return text.substring(open + 1, close);
+        int open = text.indexOf('"', colon + 1);
+        int close = open < 0 ? -1 : text.indexOf('"', open + 1);
+        return close < 0 ? null : text.substring(open + 1, close);
     }
 
-    /** キーの直後の配列（またはオブジェクト）を対応する括弧まで取り出す。 */
+    /** キーの直後の配列またはオブジェクトを、対応する括弧まで取り出す。 */
     private static String valueAfter(String text, String key) {
         int at = text.indexOf(key);
         if (at < 0) {
@@ -146,18 +207,20 @@ public final class BeeCheck {
         if (colon < 0) {
             return null;
         }
-        int from = text.indexOf('[', colon);
-        int openObj = text.indexOf('{', colon);
-        char openChar = '[';
-        int start = from;
-        if (from < 0 || (openObj >= 0 && openObj < from)) {
-            openChar = '{';
-            start = openObj;
-        }
-        if (start < 0) {
+        int bracket = text.indexOf('[', colon);
+        int brace = text.indexOf('{', colon);
+        char open;
+        int start;
+        if (bracket >= 0 && (brace < 0 || bracket < brace)) {
+            open = '[';
+            start = bracket;
+        } else if (brace >= 0) {
+            open = '{';
+            start = brace;
+        } else {
             return null;
         }
-        char closeChar = openChar == '[' ? ']' : '}';
+        char close = open == '[' ? ']' : '}';
         int depth = 0;
         boolean inString = false;
         for (int i = start; i < text.length(); i++) {
@@ -172,143 +235,12 @@ public final class BeeCheck {
             }
             if (c == '"') {
                 inString = true;
-            } else if (c == openChar) {
+            } else if (c == open) {
                 depth++;
-            } else if (c == closeChar) {
-                if (--depth == 0) {
-                    return text.substring(start, i + 1);
-                }
+            } else if (c == close && --depth == 0) {
+                return text.substring(start, i + 1);
             }
         }
         return null;
-    }
-    private static int indexOf(byte[] haystack, byte[] needle) {
-        outer:
-        for (int i = 0; i + needle.length <= haystack.length; i++) {
-            for (int j = 0; j < needle.length; j++) {
-                if (haystack[i + j] != needle[j]) {
-                    continue outer;
-                }
-            }
-            return i;
-        }
-        return -1;
-    }
-
-    /** `{` から始まるオブジェクトの終わり（文字列とエスケープを考慮）。 */
-    private static int matchBrace(byte[] bytes, int start) {
-        int depth = 0;
-        boolean inString = false;
-        for (int i = start; i < bytes.length; i++) {
-            byte c = bytes[i];
-            if (inString) {
-                if (c == '\\') {
-                    i++;
-                } else if (c == '"') {
-                    inString = false;
-                }
-                continue;
-            }
-            if (c == '"') {
-                inString = true;
-            } else if (c == '{') {
-                depth++;
-            } else if (c == '}') {
-                if (--depth == 0) {
-                    return i;
-                }
-            }
-        }
-        return -1;
-    }
-
-    public static void main(String[] args) throws Exception {
-        if (args.length < 2) {
-            System.out.println("使い方: BeeCheck <file> <password-env-name>");
-            System.exit(2);
-        }
-        Path path = Path.of(args[0]);
-        String password = System.getenv(args[1]);
-        if (password == null || password.isEmpty()) {
-            System.out.println("BEE 実ファイル試験: NG（パスワードが空）");
-            System.exit(1);
-        }
-        byte[] file = Files.readAllBytes(path);
-        probe(file, password);
-
-        System.out.println("BEE 実ファイル試験: 読み込み " + file.length + " バイト");
-
-        // 実ファイルの並び: [8 バイトのヘッダ][salt 16][IV 16][暗号文…]。末尾には付加データが続くので、
-        // パディングを外して復号し、Connector の JSON を切り出して読む（末尾は捨てる）。
-        byte[] plain = null;
-        int usedStart = -1;
-        for (int s : new int[] {8, 0, 4, 16}) {
-            int from = s + 32;
-            int length = (file.length - from) / 16 * 16;
-            if (length < 512) {
-                continue;
-            }
-            byte[] candidate = rawDecrypt(file, from, length, password);
-            if (candidate == null) {
-                continue;
-            }
-            if (indexOf(candidate, "{\"Value\"".getBytes(java.nio.charset.StandardCharsets.UTF_8)) >= 0) {
-                plain = candidate;
-                usedStart = s;
-                break;
-            }
-        }
-        if (plain == null) {
-            System.out.println("BEE 実ファイル試験: NG（Connector を取り出せません）");
-            System.exit(1);
-        }
-        System.out.println("BEE 実ファイル試験: 復号 OK（先頭=" + usedStart + " バイト, 平文="
-                + plain.length + " バイト）");
-        // 平文が大きい場合は Connector（`{"Value":` で始まる最初のオブジェクト）だけを取り出す。
-        byte[] connectorBytes = plain;
-        Json.Result json = Json.parse(plain);
-        if (!json.ok()) {
-            int start = indexOf(plain, "{\"Value\"".getBytes(java.nio.charset.StandardCharsets.UTF_8));
-            if (start >= 0) {
-                int end = matchBrace(plain, start);
-                if (end > start) {
-                    connectorBytes = java.util.Arrays.copyOfRange(plain, start, end + 1);
-                    json = Json.parse(connectorBytes);
-                    System.out.println("BEE 実ファイル試験: Connector 部分を切り出しました（"
-                            + connectorBytes.length + " バイト）");
-                }
-            }
-        }
-        if (!json.ok()) {
-            // 大きな埋め込み（数十 MB の base64 等）があると全体は読めない。
-            // 必要な部分（UniqueVersion・BasisBundleGenerated・MetaData）だけを取り出して読む。
-            String rebuilt = rebuildConnector(connectorBytes);
-            if (rebuilt != null) {
-                connectorBytes = rebuilt.getBytes(java.nio.charset.StandardCharsets.UTF_8);
-                json = Json.parse(connectorBytes);
-                System.out.println("BEE 実ファイル試験: 必要な項目だけを取り出しました（"
-                        + connectorBytes.length + " バイト）");
-            }
-        }
-        System.out.println("BEE 実ファイル試験: JSON " + (json.ok() ? "OK" : "NG code=" + json.code()));
-
-        BeeConnector.Result connector = BeeConnector.read(connectorBytes);
-        if (!connector.ok()) {
-            System.out.println("BEE 実ファイル試験: Connector NG（code=" + connector.code() + "）");
-            System.exit(1);
-        }
-        System.out.println("BEE 実ファイル試験: Connector OK（版=" + connector.uniqueVersion()
-                + ", Section=" + connector.sections().size() + "）");
-        for (BeeConnector.Section section : connector.sections()) {
-            System.out.println("  - platform=" + section.platform() + ", mode=" + section.assetMode()
-                    + ", endByte=" + section.endByte() + ", format=" + section.formatVersion());
-        }
-        if (connector.meta() != null) {
-            System.out.println("  MetaData: 骨=" + connector.meta().bonesCount()
-                    + ", 種類=" + connector.meta().contentKind()
-                    + ", 三角=" + connector.meta().trianglesCount()
-                    + ", 材質=" + connector.meta().materialCount());
-        }
-        System.out.println("BEE 実ファイル試験: OK（パスワードは表示も保存もしない）");
     }
 }

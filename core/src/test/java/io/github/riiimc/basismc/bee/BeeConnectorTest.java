@@ -60,6 +60,16 @@ class BeeConnectorTest {
     }
 
     @Test
+    void genericFallbackIgnoresAssetModeAndTakesFirst() {
+        // Basis と同じ: Platform == "Generic" の最初の Section。AssetMode は見ない。
+        List<BeeConnector.Section> sections = List.of(
+                new BeeConnector.Section(1, "Scene", "Generic", 10),
+                new BeeConnector.Section(1, "GLTF", "Generic", 20),
+                new BeeConnector.Section(1, "GLTF", "Minecraft", 30));
+        assertEquals(10L, BeeConnector.select(sections, List.of("StandaloneWindows64")).endByte());
+    }
+
+    @Test
     void selectsPlatformWithGenericFallback() {
         List<BeeConnector.Section> sections = BeeConnector.read(SAMPLE.getBytes(StandardCharsets.UTF_8)).sections();
         // 完全一致が優先。

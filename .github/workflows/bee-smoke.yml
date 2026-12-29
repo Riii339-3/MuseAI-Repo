@@ -78,12 +78,20 @@ jobs:
           BASISMC_BEE_TEST_PASSWORD: ${{ secrets.BASISMC_BEE_TEST_PASSWORD }}
         run: |
           set -o pipefail
-          python3 tools/bee-smoke/bee_smoke.py --level "${{ inputs.level }}" 2>&1 | tee /tmp/smoke.log
-          # 出力に秘密が混入していないことを確認する（多重防御）
-          if grep -qF "$BASISMC_BEE_TEST_PASSWORD" /tmp/smoke.log; then
-            echo "::error::出力にパスワードが含まれています。直ちにパスワードを変更してください。"
-            exit 1
-          fi
+          # 一時ファイルを作らず、出力をメモリ上で走査して秘密の混入を防ぐ（多重防御）。
+          python3 tools/bee-smoke/bee_smoke.py --level "${{ inputs.level }}" 2>&1 | python3 -c '
+          import os, sys
+          pw = os.environ.get("BASISMC_BEE_TEST_PASSWORD", "")
+          leaked = False
+          for line in sys.stdin:
+              if pw and pw in line:
+                  leaked = True
+                  continue
+              sys.stdout.write(line)
+          if leaked:
+              sys.stdout.write("::error::出力にパスワードが含まれていたため、出力を破棄しました。直ちにパスワードを変更してください。\n")
+          sys.exit(1 if leaked else 0)
+          '
           # サマリには成否だけを書く（メタデータを残さない）
           {
             echo "### 実 BEE の疎通確認"
@@ -92,7 +100,3 @@ jobs:
             echo "- 結果: 成功（詳細はこのジョブのログを参照）"
           } >> "$GITHUB_STEP_SUMMARY"
 
-      # 復号結果・ログを成果物として保存しない（意図的に upload-artifact を使わない）
-      - name: 一時ファイルを破棄
-        if: always()
-        run: rm -f /tmp/smoke.log
