@@ -551,7 +551,6 @@ mod tests {
     }
 
     #[test]
-    fn crc_is_checked_when_declared() {    #[test]
     fn crc_is_checked_when_declared() {
         let plain = b"bundle-bytes";
         let entry = json!({ "AssetBundleCRC": crc32fast::hash(plain) });
