@@ -49,6 +49,17 @@ class BeeConnectorTest {
     }
 
     @Test
+    void lastMatchingSectionWins() {
+        // Basis の DownloadBEEEx と同じ後勝ち（同じ Platform が複数あれば最後）。
+        List<BeeConnector.Section> sections = List.of(
+                new BeeConnector.Section(1, "MinecraftAvatar", "StandaloneWindows64", 10),
+                new BeeConnector.Section(1, "MinecraftAvatar", "LinuxPlayer", 20),
+                new BeeConnector.Section(1, "MinecraftAvatar", "StandaloneWindows64", 30));
+        BeeConnector.Section chosen = BeeConnector.select(sections, List.of("StandaloneWindows64"));
+        assertEquals(30L, chosen.endByte());
+    }
+
+    @Test
     void selectsPlatformWithGenericFallback() {
         List<BeeConnector.Section> sections = BeeConnector.read(SAMPLE.getBytes(StandardCharsets.UTF_8)).sections();
         // 完全一致が優先。

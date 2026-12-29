@@ -99,15 +99,14 @@ Connector と各 Section は**独立に**暗号化される。1 ブロックの�
 
 **重要**: ドキュメントには「AES-256」としか書かれていないが、実装は CBC + PKCS7 である。
 
-> **2026-12-29 追記（実ファイル観測との不整合・未確定）**: 実 BEE（220,251,496 B）では、
-> 暗号文が PKCS7 パディングを持たない（平文長 = 暗号文長）ことが CI で確認されている
-> （`docs/handoff/AGENT-HANDOFF.md`）。さらに、CI の検査ツールは「ヘッダ後の全体を 1 本の CBC
-> ストリームとして」復号して成功しており、本書 §1 の「Connector・各 Section がそれぞれ
-> salt+IV を持つ個別ブロック」という記述とは一致しない。どちらが正しいかは**未確定**であり、
-> 実ファイルの構造（各ブロック先頭の salt/IV の有無、Section 境界）を CI で確定させるまで
-> 本書の §1・§2 を正本扱いしないこと。
-> 実装側は `BeeCipher.decryptAuto` / `decrypt_block_auto`（PKCS7 を試し、失敗時はパディング無し）で
-> 両方に対応する。パディング無しの復号は鍵違いでもゴミを返すため、必ず平文の構造で検証する。
+**検証注記（2026-12-29, [V]）**: 上記の PKCS7 は **Section ごと・Connector ごとの暗号ブロック単位**で適用される。
+根拠（Basis `881ebff4e6dd`）:
+- `Packages/com.basis.sdk/Scripts/BasisEncryptionWrapper.cs` の `DecryptStreamInternalAsync`: `aes.Mode = CBC`, `aes.Padding = PKCS7`、ブロック先頭の salt16 + IV16 を読む。
+- 同ファイルの並列経路（`DecryptParallelAsync`、ブロック長 > 4 MiB）は、**最後のチャンクのみ `PaddingMode.PKCS7`**、それ以外は `PaddingMode.None` で復号する（`aes.Padding = last ? PKCS7 : None`）。
+- `Packages/com.basis.bundlemanagement/BasisIOManagement.cs` の `DownloadBEEEx`: Section ごとに `Range` 取得し、`DecryptSection` で個別に復号する。
+
+**ブロック単位で PKCS7 が成立つ**ため、「全体を 1 本の CBC として見ると末尾にパディングが無い」という観測は、ブロック境界を無視した解析の結果であり、仕様の反証にはならない。
+（旧ハンドオフの「実ファイルは PKCS7 が付かない」という記述は誤り。修正済み。）
 GCM 等の AEAD ではない。この点は独自解釈せず実装すること。[V]
 
 ### 2.1 並列復号（大きな Section）
@@ -246,9 +245,9 @@ BasisMC のモデル保護設計（`docs/phase0/04-security-licensing.md`）は�
 
 補足 [V]:
 - 同一プラットフォームに複数一致した場合、走査は最後まで続き、**最後に一致した Section が採用される**（後勝ち）。
-  一致するたびに取得が走るため、複数一致する BEE は無駄なダウンロードが発生する。
-  → BasisMC では「最初の一致のみ取得し、残りはオフセット計算のためだけに走査する」実装にする
-  （結果は同じで、通信量が減る）。この差分は意図的であり、採用 Section は Basis と一致する。
+  Basis の `DownloadBEEEx` は一致するたびに取得して上書きし、`// Do not break` とコメントされている。
+  → BasisMC の実装は**全走査で最後の一致の添字を決めてから、その Section の Range だけを取得する**。
+  取得は 1 回で済み、採用 Section は Basis と一致する。（旧記述「最初の一致のみ取得」は採用結果が変わるため誤りで、修正済み。）
 - Generic フォールバック候補は走査中に覚えておき、プラットフォーム一致が 1 つも無かった場合のみ取得する。
 - バリデータ（ETag / Last-Modified）はヘッダ取得時のレスポンスから取得し、再検証に使う。
 

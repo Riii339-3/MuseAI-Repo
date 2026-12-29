@@ -1,6 +1,6 @@
 # 引継ぎ（別エージェント用・毎回更新）
 
-最終更新: 2026-12-28 / ブランチ `arena/9f1a6805-museai-repo`（基点 `main` `f4298d1e`）
+最終更新: 2026-12-29 / ブランチ `arena/adaa8fe5-museai-repo`（基点 `main` `4b1b50b`）
 
 ## 最初に読む
 
@@ -33,32 +33,38 @@
 駆動 `RUNNING`（ネイティブ同梱）/ 前腕が左右とも非 0 / PNG の展開・登録。
 GL 依存の診断は **20 tick 後**に実行する（起動直後は dt が溜まらず 0 になる）。
 
-## 実測で確定したこと（実ファイル 220,251,496 バイト）
+## 実ファイルについて（2026-12-29 に訂正）
 
-- 並び: **先頭 8 バイトのヘッダ** → `[salt 16][IV 16][暗号文]`（`BeeLayout` の「リモート 8 バイト」）
-- CBC は**単一ストリーム**。平文長 = 暗号文長（220,251,456）で **PKCS7 のパディングは付かない**
-  （`BeeCipher.decrypt` の PKCS7 前提は実ファイルでは失敗する。検査ツールは NoPadding で復号）
-- KDF は仕様どおり PBKDF2-HMAC-SHA1 10,000 / 256 bit / UTF-8
-- 平文は**複数プラットフォームの Unity AssetBundle の連結**。各 Section の `EndByte` は平文内の終端
-- Connector は 2.4 MB で大きな埋め込みを含む（自前パーサの文字列 1 MiB 上限に当たる）。
-  検査では `UniqueVersion` / `BasisBundleGenerated` / `MetaData` だけ取り出して `BeeConnector` に渡す
+**重要な訂正**: 旧版の「単一 CBC ストリーム・PKCS7 は付かない・EndByte は平文内の終端・平文は AssetBundle の連結」は**誤り**。
+実ファイル全体を 1 本の CBC として復号した検査の誤読だった。Basis のソース（`881ebff4e6dd`）で次を確認済み:
+- 暗号ブロックは **Connector と Section ごと**（各々先頭に salt16 + IV16）。PKCS7 はブロック単位で正しい。
+- `EndByte` は **暗号化後の Section 長**（`DownloadBEEEx` が `start..start+EndByte-1` を Range 取得）。
+- Section は `DecryptSection` で個別に復号する。
+- 同一プラットフォームが複数ある場合は**最後の一致**を採る（`// Do not break`）。Java `BeeConnector.select` を修正済み。
+
+確かな観測（CI の Connector 読み取り。Connector のみ）:
+- 先頭 8 バイトの Int64 LE ヘッダ、Connector の JSON に `{"Value"` を含み、`UniqueVersion` / `BasisBundleGenerated` / `MetaData` を読めた。
+- Connector は約 2.4 MB で、大きな埋め込みを含む（自前パーサの文字列 1 MiB 上限に当たる）。
+
+**ポリシー違反の記録（2026-12-29）**: `docs/policy/secret-handling.md` §4 は「Section の復号・抽出は行わない」「Connector の復号は明示時のみ」と定める。
+（a）私のコミットが `core/.../bee/**` を変更したため `bee.yml` が push で自動起動し、ファイル全体を復号した（Section を含む）。
+（b）同ワークフローの検査ツール `tools/bee-check/BeeCheck.java` も全体復号の設計。
+対応: `bee.yml` は `workflow_dispatch` のみに変更（push 起動を削除）。**BeeCheck の全体復号は規則違反のため、利用者の判断が必要**（下の「次にやるべきこと」1）。
+この過程で得た平文の内容は記録・保存していない（artifact なし、ログは注釈の要約のみ）。
+
 - 外部情報: BasisVR 公式ドキュメント「BEE は複数プラットフォームのアセットを含む多アセットバンドル」
   （`https://docs.basisvr.org/docs/avatars/`, `https://docs.basisvr.org/en/docs/faq`）
 
 ## 次にやるべきこと（優先順）
 
-1. **`BeeCipher` の実ファイル対応（2026-12-29 に一部実装・未ビルド）**: `BeeCipher.decryptAuto`
-   （Java）と `decrypt_block_auto`（Rust）を追加。PKCS7 を先に試し、失敗時のみパディング無しで復号する。
-   追加テスト: Java `BeeCipherTest` 3 件（→ `@Test` 計 115）、Rust `bmc-bee` 2 件（→ `#[test]` 計 159）。
-   **sandbox では Java/cargo が無く、CI 未実行。次回は CI の結果を確認すること。**
-   `tools/bee-check/BeeCheck.java` は変更していない（CI で OK 実績がある検査経路を維持）。
-   仕様とのずれ（ブロック構造）は `docs/reference/bee-format.md` 末尾の追記を参照。
-2. **Section の切り出し**: 平文 + `EndByte` から各プラットフォームの AssetBundle を取り出す
-   （`BeeLayout` の Section 表と突き合わせる）
-3. **アバターの見た目**: AssetBundle（Unity）をそのまま読むのは非現実的なので、
-   BEE から**メッシュ・テクスチャに相当する情報**を取り出す道筋を決める（要相談）
-4. **26.x 描画**（`PlayerRenderer` 不在、`basismc.mixins.json` のバージョン分け）— 指示により最後
-5. **目視確認**（人が実施）: `-Dbasismc.display=avatar` で白テクスチャ／分割モデルが見えるか
+1. **【利用者の判断】BeeCheck の検査範囲**: 現行 `BeeCheck` は全体を復号する（Section まで）。policy §4 に従うなら、
+   Connector のブロック（先頭 8 バイトの長さ分）だけを、利用者が明示した `--level connector` で復号する形へ改める必要がある。
+   このまま進めてよいか、利用者に確認すること。
+2. ~~`BeeCipher` の実ファイル対応~~: **不要と判明**（PKCS7 はブロック単位で正しい）。旧版の方針は撤回した。
+3. **Section の取り出し**（`EndByte` = 暗号化長、Range 取得 → `DecryptSection` 相当）: 実装は可能だが、Section の復号は policy §4 で禁止。利用者の判断が必要。
+4. **アバターの見た目**: メッシュ・テクスチャ相当の取り出し方（上記 3 と同じ判断）。
+5. **26.x 描画**（`PlayerRenderer` 不在、`basismc.mixins.json` のバージョン分け）— 指示により最後
+6. **目視確認**（人が実施）: `-Dbasismc.display=avatar` で白テクスチャ／分割モデルが見えるか
 
 ## 触るときの注意
 

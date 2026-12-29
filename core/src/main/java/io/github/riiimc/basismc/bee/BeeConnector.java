@@ -98,21 +98,24 @@ public final class BeeConnector {
     }
 
     /**
-     * プラットフォーム選択（仕様 §3.3）。
+     * プラットフォーム選択（仕様 §5 / Basis `DownloadBEEEx` と同じ規則）。
      *
-     * <p>完全一致を優先し、無ければ `AssetMode == "GLTF"` かつ `Platform == "Generic"` へ落とす。
+     * <p>一致する Section が複数あれば<b>最後に一致したもの</b>を採る（後勝ち）。
+     * 一致が無ければ `AssetMode == "GLTF"` かつ `Platform == "Generic"` へ落とす。
      * 未知の `Platform` は単に一致しないものとして扱う。
      */
     public static Section select(List<Section> sections, List<String> platformNames) {
         if (sections == null || platformNames == null) {
             return null;
         }
-        for (String name : platformNames) {
-            for (Section section : sections) {
-                if (name.equals(section.platform())) {
-                    return section;
-                }
+        Section chosen = null;
+        for (Section section : sections) {
+            if (platformNames.contains(section.platform())) {
+                chosen = section;
             }
+        }
+        if (chosen != null) {
+            return chosen;
         }
         for (Section section : sections) {
             if ("Generic".equals(section.platform()) && "GLTF".equals(section.assetMode())) {

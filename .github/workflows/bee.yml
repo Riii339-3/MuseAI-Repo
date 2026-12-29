@@ -3,13 +3,10 @@ name: bee
 # 実ファイル（BEE）1 本で「復号 → Connector 読み取り」を通す。
 # 検体の URL とパスワードはリポジトリのシークレットから受け取り、ログには絶対に出さない。
 
+# push / PR では走らせない（docs/policy/secret-handling.md）。
+# 実ファイルは利用者の明示的な手動実行のみ。
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - "core/src/main/java/io/github/riiimc/basismc/bee/**"
-      - "tools/bee-check/**"
-      - ".github/workflows/bee.yml"
 
 permissions:
   contents: read
