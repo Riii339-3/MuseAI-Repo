@@ -51,7 +51,8 @@ public final class BeeConnector {
 
     /** Connector 平文（UTF-8 JSON）を読む。 */
     public static Result read(byte[] utf8) {
-        Json.Result json = Json.parse(utf8);
+        // 文字列の上限は入力全体に合わせる（埋め込みの GLB 関連 JSON が 1 MiB を超え得るため）。
+        Json.Result json = Json.parse(utf8, Json.MAX_INPUT_BYTES);
         if (!json.ok()) {
             return fail(ERR_SYNTAX);
         }

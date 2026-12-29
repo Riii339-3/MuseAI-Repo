@@ -13,6 +13,8 @@
 | D-07 | Stonecutter 構成 / 26.4.1 NeoForge | ✅ 承認（**修正あり**） |
 | D-08 | 機能差の許容範囲 / Basis 忠実性 | ✅ 承認（**条件付き**） |
 | D-09 | ライセンス強制の範囲 | ✅ 承認（推奨どおり = 案B） |
+| D-10 | 対象バージョンの優先順 | ✅ 承認（利用者指示 2026-12-29） |
+| D-11 | アバターのモデル経路 | ✅ 承認（利用者指示 2026-12-29、Generic GLB を先行） |
 
 > D-08 の承認には**追加条件**が付いた。逸脱のたびに「最大限の調査」を証跡として残すことを
 > 必須とする。その手順を [`../policy/basis-fidelity.md`](../policy/basis-fidelity.md) に定めた。
@@ -207,3 +209,32 @@
 | `roadmap/01-phases.md` | ✅ 開始条件を「承認済み」に更新 |
 | `policy/basis-fidelity.md` | ✅ 新規 |
 | `phase0/04-minecraft-platforms.md` | ✅ 26.4.1 NeoForge の扱いを追記 |
+
+---
+
+## D-10 対象バージョンの優先順 — 承認（利用者指示 2026-12-29）
+
+**決定**: 最初の対象は **Minecraft 1.21.1 Fabric** とする。ただし**後から記載される（対応予定の）バージョンも必ず動作させる**。
+後続バージョンは「未対応」のまま残してはならない。着手順だけを 1.21.1 Fabric が先になる、という意味。
+
+**根拠**: 利用者の指示。段階的な開発を優先する。
+
+**影響**: `roadmap/01-phases.md` の完了条件に「後続バージョンの動作確認」を明記する。
+対象一覧（`reference/target-versions.md`）は消さない。
+
+---
+
+## D-11 アバターのモデル経路 — 承認（利用者指示 2026-12-29）
+
+**決定**: BEE の中身は **Generic（glTF）Section の GLB を先行**して読む。Unity の AssetBundle を直接解析する経路は採らない。
+Minecraft 専用の `MinecraftAvatar` Section（D-01）は、制作側が用意したものから後で読めるように残す。
+
+**根拠**:
+- Generic（glTF）Section は Basis 自身が読める標準形式（glTF 2.0 / GLB）。Unity の内部形式を再実装せずに済む。
+- AssetBundle（UnityFS / LZ4 / Unity 固有のメッシュ・テクスチャ形式）は解析量が大きく、保守の負担も大きい。
+- 利用者が glTF 経路を最適と判断した（「最適な手法があればそちらでも」）。
+
+**未確定**: Generic Section が無い BEE（Unity 専用の Section のみ）は、この経路では表示できない。その場合は NG として扱い、
+表示できないことを利用者に明示する（代替は後で決める）。
+
+**影響**: `core/.../avatar/GlbModel`（glTF 読み取り、Minecraft 非依存）を先に作る。描画は次の段階。

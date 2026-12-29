@@ -40,23 +40,38 @@ public final class Json {
     private Json() {
     }
 
-    /** UTF-8 のバイト列を読む。 */
+    /** UTF-8 のバイト列を読む（文字列の上限は {@link #MAX_STRING_BYTES}）。 */
     public static Result parse(byte[] utf8) {
+        return parse(utf8, MAX_STRING_BYTES);
+    }
+
+    /**
+     * UTF-8 のバイト列を読む。文字列 1 個の上限を指定する。
+     *
+     * <p>Connector は埋め込みの大きな文字列（Generic の GLB 関連 JSON など）を含むため、
+     * 上限を入力全体（{@link #MAX_INPUT_BYTES}、Connector は {@code MAX_CONNECTOR_BYTES}）に合わせて使う。
+     * 入力自体が上限で守られているので、文字列だけ別に 1 MiB で切る必要が無い。
+     */
+    public static Result parse(byte[] utf8, int maxStringChars) {
         if (utf8 == null) {
             return new Result(ERR_SYNTAX, null);
         }
         if (utf8.length > MAX_INPUT_BYTES) {
             return new Result(ERR_TOO_LONG, null);
         }
-        return parse(new String(utf8, StandardCharsets.UTF_8));
+        return parse(new String(utf8, StandardCharsets.UTF_8), maxStringChars);
     }
 
-    /** 文字列を読む。 */
+    /** 文字列を読む（文字列の上限は {@link #MAX_STRING_BYTES}）。 */
     public static Result parse(String text) {
+        return parse(text, MAX_STRING_BYTES);
+    }
+
+    private static Result parse(String text, int maxStringChars) {
         if (text == null) {
             return new Result(ERR_SYNTAX, null);
         }
-        Parser parser = new Parser(text);
+        Parser parser = new Parser(text, maxStringChars);
         try {
             parser.skipWhitespace();
             Object value = parser.readValue(0);
@@ -82,10 +97,12 @@ public final class Json {
 
     private static final class Parser {
         private final String text;
+        private final int maxStringChars;
         private int index;
 
-        Parser(String text) {
+        Parser(String text, int maxStringChars) {
             this.text = text;
+            this.maxStringChars = maxStringChars;
         }
 
         boolean atEnd() {
@@ -243,7 +260,7 @@ public final class Json {
                     throw new SyntaxError(ERR_SYNTAX);
                 }
                 builder.append(c);
-                if (builder.length() > MAX_STRING_BYTES) {
+                if (builder.length() > maxStringChars) {
                     throw new SyntaxError(ERR_TOO_LONG);
                 }
             }

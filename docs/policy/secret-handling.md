@@ -177,3 +177,9 @@ unset BASISMC_BEE_TEST_URL BASISMC_BEE_TEST_PASSWORD
 
 **変更後の検査範囲**: `tools/bee-check/BeeCheck.java`（メモリ上で取得 → Connector 復号 → 各 Section を復号 → 破棄。出力は OK/NG のみ）。
 `bee.yml` は手動実行のみ。`bee-smoke` は出力を結果だけにし、一時ファイルを作らない。
+
+### 5.1 追記（2026-12-29, 利用者からの続報）
+
+- **2026-12-24 にチャットへ書かれたパスワードは変更済み**。GitHub Repository Secrets には別のパスワードが使われている。
+  §1 の「漏洩相当」の判定は、この変更により解消した。
+- 実ファイルの検査（`bee.yml`）は、利用者の承認のもと手動実行する。出力は OK / NG と段階名のみ。

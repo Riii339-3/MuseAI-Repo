@@ -1,12 +1,11 @@
 import io.github.riiimc.basismc.bee.BeeCipher;
 import io.github.riiimc.basismc.bee.BeeConnector;
 import io.github.riiimc.basismc.bee.BeeLayout;
-import io.github.riiimc.basismc.bee.Json;
+import io.github.riiimc.basismc.avatar.GlbModel;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URI;
-import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 
 /**
@@ -117,16 +116,12 @@ public final class BeeCheck {
         byte[] json = connector.plain();
         Arrays.fill(connectorBlock, (byte) 0);
 
-        byte[] connectorJson = connectorJson(json);
+        BeeConnector.Result meta = BeeConnector.read(json);
         Arrays.fill(json, (byte) 0);
-        if (connectorJson == null) {
-            return "Connector の JSON が読めない";
-        }
-        BeeConnector.Result meta = BeeConnector.read(connectorJson);
-        Arrays.fill(connectorJson, (byte) 0);
         if (!meta.ok()) {
             return "Connector の読み取り code=" + meta.code();
         }
+        System.out.println("BEE 実ファイル試験: [OK] Connector の復号と読み取り");
 
         // 各 Section の範囲を計算し（EndByte = 暗号化後の長さ）、それぞれ復号できるか確かめる。
         int count = meta.sections().size();
@@ -143,104 +138,39 @@ public final class BeeCheck {
         if (!layout.ok()) {
             return "Section の範囲 code=" + layout.code();
         }
-        for (BeeLayout.Range range : layout.sections()) {
+        int generic = -1;
+        for (int i = 0; i < count; i++) {
+            BeeLayout.Range range = layout.sections()[i];
             byte[] block = Arrays.copyOfRange(file, (int) range.start(), (int) range.end() + 1);
             BeeCipher.Result section = BeeCipher.decrypt(block, password);
             Arrays.fill(block, (byte) 0);
             if (!section.ok()) {
                 return "Section の復号 code=" + section.code();
             }
+            if (generic < 0 && "Generic".equals(meta.sections().get(i).platform())) {
+                generic = i;
+            }
             Arrays.fill(section.plain(), (byte) 0);
         }
-        return null;
-    }
+        System.out.println("BEE 実ファイル試験: [OK] 全 Section の復号");
 
-    /**
-     * Connector の JSON を取り出す。巨大な埋め込みで全体が読めない場合は、必要な項目
-     * （UniqueVersion / BasisBundleGenerated / MetaData）だけを組み直す。
-     */
-    private static byte[] connectorJson(byte[] plain) {
-        if (Json.parse(plain).ok()) {
-            return plain;
+        // Generic（glTF）Section は GLB として読めること（Basis の DownloadBEEEx と同じ規則で選ぶ）。
+        if (generic < 0) {
+            return "Generic Section が無い";
         }
-        String text = new String(plain, StandardCharsets.UTF_8);
-        String bundle = valueAfter(text, "\"BasisBundleGenerated\"");
-        if (bundle == null) {
-            return null;
+        BeeLayout.Range range = layout.sections()[generic];
+        byte[] block = Arrays.copyOfRange(file, (int) range.start(), (int) range.end() + 1);
+        BeeCipher.Result glb = BeeCipher.decrypt(block, password);
+        Arrays.fill(block, (byte) 0);
+        if (!glb.ok()) {
+            return "Generic Section の復号 code=" + glb.code();
         }
-        String version = quotedAfter(text, "\"UniqueVersion\"");
-        String meta = valueAfter(text, "\"MetaData\"");
-        StringBuilder builder = new StringBuilder("{\"Value\":{");
-        if (version != null) {
-            builder.append("\"UniqueVersion\":\"").append(version).append("\",");
+        GlbModel.Result model = GlbModel.parse(glb.plain());
+        Arrays.fill(glb.plain(), (byte) 0);
+        if (!model.ok()) {
+            return "Generic Section が GLB として読めない code=" + model.code();
         }
-        builder.append("\"BasisBundleGenerated\":").append(bundle);
-        if (meta != null) {
-            builder.append(",\"MetaData\":").append(meta);
-        }
-        builder.append("}}");
-        byte[] rebuilt = builder.toString().getBytes(StandardCharsets.UTF_8);
-        return Json.parse(rebuilt).ok() ? rebuilt : null;
-    }
-
-    private static String quotedAfter(String text, String key) {
-        int at = text.indexOf(key);
-        if (at < 0) {
-            return null;
-        }
-        int colon = text.indexOf(':', at + key.length());
-        if (colon < 0) {
-            return null;
-        }
-        int open = text.indexOf('"', colon + 1);
-        int close = open < 0 ? -1 : text.indexOf('"', open + 1);
-        return close < 0 ? null : text.substring(open + 1, close);
-    }
-
-    /** キーの直後の配列またはオブジェクトを、対応する括弧まで取り出す。 */
-    private static String valueAfter(String text, String key) {
-        int at = text.indexOf(key);
-        if (at < 0) {
-            return null;
-        }
-        int colon = text.indexOf(':', at + key.length());
-        if (colon < 0) {
-            return null;
-        }
-        int bracket = text.indexOf('[', colon);
-        int brace = text.indexOf('{', colon);
-        char open;
-        int start;
-        if (bracket >= 0 && (brace < 0 || bracket < brace)) {
-            open = '[';
-            start = bracket;
-        } else if (brace >= 0) {
-            open = '{';
-            start = brace;
-        } else {
-            return null;
-        }
-        char close = open == '[' ? ']' : '}';
-        int depth = 0;
-        boolean inString = false;
-        for (int i = start; i < text.length(); i++) {
-            char c = text.charAt(i);
-            if (inString) {
-                if (c == '\\') {
-                    i++;
-                } else if (c == '"') {
-                    inString = false;
-                }
-                continue;
-            }
-            if (c == '"') {
-                inString = true;
-            } else if (c == open) {
-                depth++;
-            } else if (c == close && --depth == 0) {
-                return text.substring(start, i + 1);
-            }
-        }
+        System.out.println("BEE 実ファイル試験: [OK] Generic（glTF）Section を GLB として読み取り");
         return null;
     }
 }
