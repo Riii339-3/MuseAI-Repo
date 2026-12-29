@@ -61,10 +61,10 @@ public final class AvatarPlayerModel extends SplitPlayerModel {
     }
 
     /**
-     * 面の向きを色で見る表示（診断用）。`-Dbasismc.debugNormals=true` のときだけ有効。
+     * 面の向きを色で見る表示（診断用）。環境変数 `BASISMC_DEBUG_NORMALS=1` のときだけ有効。
      * 法線の x を赤、y を緑、z を青に写す（上向きは緑、前向きは青、横向きは赤）。
      */
-    private static final boolean DEBUG_NORMAL_COLORS = Boolean.getBoolean("basismc.debugNormals");
+    private static final boolean DEBUG_NORMAL_COLORS = "1".equals(System.getenv("BASISMC_DEBUG_NORMALS"));
 
     private static int normalColor(float x, float y, float z) {
         int r = Math.round((x * 0.5f + 0.5f) * 255f);
