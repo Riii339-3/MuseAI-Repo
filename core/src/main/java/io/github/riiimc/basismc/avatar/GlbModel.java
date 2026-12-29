@@ -79,8 +79,14 @@ public final class GlbModel {
             return new Result(ERR_VERSION, null);
         }
         long declared = Integer.toUnsignedLong(all.getInt(8));
-        if (declared != glb.length) {
+        if (declared > glb.length || declared < 12 + 8) {
             return new Result(ERR_RANGE, null);
+        }
+        // 宣言長を超える後続バイトは GLB の外側のコンテナ（サイドカー）。GLB としては無視する。
+        // BEE の Section は GLB の後ろに追加データを持ち得る（bee-format.md §1 の AssetBundleEndByte と同じ考え方）。
+        if (declared < glb.length) {
+            glb = java.util.Arrays.copyOf(glb, (int) declared);
+            all = ByteBuffer.wrap(glb).order(ByteOrder.LITTLE_ENDIAN);
         }
 
         int pos = 12;

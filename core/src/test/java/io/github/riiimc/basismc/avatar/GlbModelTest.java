@@ -90,6 +90,23 @@ class GlbModelTest {
     }
 
     @Test
+    void ignoresTrailingContainerBytesAfterDeclaredLength() {
+        // BEE の Section は GLB の後ろに追加データ（サイドカー）を持ち得る。宣言長までを GLB として読む。
+        byte[] glb = triangle(JSON, triangleBin());
+        byte[] withTrailer = java.util.Arrays.copyOf(glb, glb.length + 64);
+        GlbModel.Result r = GlbModel.parse(withTrailer);
+        assertTrue(r.ok());
+        assertArrayEquals(new float[] {0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f, 0f}, r.model().readFloats(0));
+    }
+
+    @Test
+    void rejectsDeclaredLengthLargerThanData() {
+        byte[] glb = triangle(JSON, triangleBin());
+        byte[] cut = java.util.Arrays.copyOf(glb, glb.length - 1);
+        assertEquals(GlbModel.ERR_RANGE, GlbModel.parse(cut).code());
+    }
+
+    @Test
     void rejectsExternalBufferUri() {
         String json = JSON.replace("{\"byteLength\":44}", "{\"byteLength\":44,\"uri\":\"other.bin\"}");
         assertEquals(GlbModel.ERR_UNSUPPORTED, GlbModel.parse(triangle(json, triangleBin())).code());
