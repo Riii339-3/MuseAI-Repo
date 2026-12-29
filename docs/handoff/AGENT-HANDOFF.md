@@ -36,7 +36,8 @@ GL 依存の診断は **20 tick 後**に実行する（起動直後は dt が溜
 ## 実ファイルについて（2026-12-29 に訂正）
 
 **最新（2026-12-29）**: CI `bee`（手動）が OK。Connector・全 Section の PKCS7 復号・Generic GLB の読み取りが通った。
-次の段階は GLB のメッシュ・スキン・テクスチャを **1.21.1 Fabric の描画へ載せる**こと（core 側は `GlbModel.primitive` と `AvatarLoader` まで済み）（D-10 / D-11、`roadmap/01-phases.md` Phase 3.10〜3.15）。
+1.21.1 Fabric では GLB メッシュでプレイヤーを描く（読込済みはバニラの形を描かない）。キー K で設定画面。CI 起動試験に『アバター読込の自己診断: OK』を必須化。
+残り: BEE 内テクスチャの接続、スキン（骨の追従）、NeoForge 1.21.1 と 1.20.1 への展開、GameTest 側の検査、人手の目視確認（向き・見た目・GUI）（D-10 / D-11、`roadmap/01-phases.md` Phase 3.10〜3.15）。
 
 **重要な訂正**: 旧版の「単一 CBC ストリーム・PKCS7 は付かない・EndByte は平文内の終端・平文は AssetBundle の連結」は**誤り**。
 実ファイル全体を 1 本の CBC として復号した検査の誤読だった。Basis のソース（`881ebff4e6dd`）で次を確認済み:
