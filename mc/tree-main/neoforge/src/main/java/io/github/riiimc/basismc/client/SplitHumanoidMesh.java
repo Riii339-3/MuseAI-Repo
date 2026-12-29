@@ -66,7 +66,8 @@ public final class SplitHumanoidMesh {
 
     private static CubeListBuilder boxes(PartSplit.ChildPart part) {
         return CubeListBuilder.create()
-                .texOffs((int) part.uvU(), (int) part.uvV())
+                // 下半分は側面の V を上半分の高さだけずらす（PartSplit.sideUvV と同じ規則）。
+                .texOffs((int) part.uvU(), Math.round(part.uvV() + part.sideVShift()))
                 .addBox(part.offsetX(), part.offsetY(), part.offsetZ(),
                         part.sizeX(), part.sizeY(), part.sizeZ());
     }

@@ -50,4 +50,20 @@ class HumanoidSplitTest {
         assertEquals(-1.9f, find(splits, "right_leg").upper().pivotX(), 1e-5f);
         assertEquals(1.9f, find(splits, "left_leg").upper().pivotX(), 1e-5f);
     }
+
+    @Test
+    void uvOriginsMatchVanillaPlayerModel() {
+        // バニラ 1.20.1 の texOffs（64×64）。左腕は (32,48)。ずれると別の部位の皮が貼られる。
+        List<HumanoidSplit.Split> splits = HumanoidSplit.vanilla();
+        assertEquals(16f, find(splits, "body").upper().uvU(), 1e-5f);
+        assertEquals(16f, find(splits, "body").upper().uvV(), 1e-5f);
+        assertEquals(40f, find(splits, "right_arm").upper().uvU(), 1e-5f);
+        assertEquals(16f, find(splits, "right_arm").upper().uvV(), 1e-5f);
+        assertEquals(32f, find(splits, "left_arm").upper().uvU(), 1e-5f);
+        assertEquals(48f, find(splits, "left_arm").upper().uvV(), 1e-5f);
+        assertEquals(0f, find(splits, "right_leg").upper().uvU(), 1e-5f);
+        assertEquals(16f, find(splits, "right_leg").upper().uvV(), 1e-5f);
+        assertEquals(16f, find(splits, "left_leg").upper().uvU(), 1e-5f);
+        assertEquals(48f, find(splits, "left_leg").upper().uvV(), 1e-5f);
+    }
 }

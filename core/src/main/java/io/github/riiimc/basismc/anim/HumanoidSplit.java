@@ -42,8 +42,8 @@ public final class HumanoidSplit {
     public static List<Split> vanilla() {
         return List.of(
                 body(),
-                arm("right_arm", -5f, BoneSlot.RIGHT_UPPER_ARM, BoneSlot.RIGHT_FOREARM, 40f),
-                arm("left_arm", 5f, BoneSlot.LEFT_UPPER_ARM, BoneSlot.LEFT_FOREARM, 32f),
+                arm("right_arm", -5f, BoneSlot.RIGHT_UPPER_ARM, BoneSlot.RIGHT_FOREARM, 40f, 16f),
+                arm("left_arm", 5f, BoneSlot.LEFT_UPPER_ARM, BoneSlot.LEFT_FOREARM, 32f, 48f),
                 leg("right_leg", -1.9f, BoneSlot.RIGHT_UPPER_LEG, BoneSlot.RIGHT_LOWER_LEG, 0f, 16f),
                 leg("left_leg", 1.9f, BoneSlot.LEFT_UPPER_LEG, BoneSlot.LEFT_LOWER_LEG, 16f, 48f));
     }
@@ -56,10 +56,11 @@ public final class HumanoidSplit {
     }
 
     /** 腕（ピボット ±5,2,0 / 箱 -3 or -1,-2,-2 / 4×12×4）。 */
-    private static Split arm(String name, float pivotX, BoneSlot upper, BoneSlot lower, float u) {
+    private static Split arm(String name, float pivotX, BoneSlot upper, BoneSlot lower, float u,
+            float v) {
         float offsetX = pivotX < 0f ? -3f : -1f;
         PartSplit.ChildPart[] parts = PartSplit.splitVertical(
-                pivotX, 2f, 0f, offsetX, -2f, -2f, 4f, 12f, 4f, u, 16f, ARM_FRACTION);
+                pivotX, 2f, 0f, offsetX, -2f, -2f, 4f, 12f, 4f, u, v, ARM_FRACTION);
         return new Split(name, upper, lower, parts[0], parts[1]);
     }
 
