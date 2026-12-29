@@ -112,7 +112,7 @@ final class SplitMeshGeometryChecks {
      * <p>頂点の UV は、テクスチャの大きさで割った 0〜1 の値（Minecraft の ModelPart の仕様）。
      * 0〜1 のときは 64 倍して、テクセル単位（64×64）の範囲と比べる。
      */
-    private static void checkUvRange(Map<String, ModelPart> parts, String name, float min, float max) {
+    private static String checkUvRange(Map<String, ModelPart> parts, String name, float min, float max) {
         ModelPart part = parts.get(name);
         if (part == null) {
             throw new AssertionError("部位が見つかりません: " + name);
