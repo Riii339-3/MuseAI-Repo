@@ -1,8 +1,6 @@
 //? if <26.1 {
-package io.github.riiimc.basismc.fabric.gametest;
+package io.github.riiimc.basismc.client;
 
-import io.github.riiimc.basismc.BasisMCMod;
-import io.github.riiimc.basismc.client.SplitHumanoidMesh;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
@@ -15,7 +13,9 @@ import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.model.geom.builders.MeshDefinition;
 
 /**
- * 分割モデルの面を数値で検査する（GameTest から呼ぶ）。
+ * 分割モデルの面を数値で検査する（クライアントの自己診断から呼ぶ）。
+ *
+ * <p>GameTest はサーバー側で動き、クライアント専用の型（ModelPart など）を読めないので、ここに置く。
  *
  * <ul>
  *   <li>法線の向き: 基準の箱（外向きと確かめた箱）と同じ向きか。逆向きの面があれば失敗。</li>
@@ -26,10 +26,12 @@ import net.minecraft.client.model.geom.builders.MeshDefinition;
  */
 final class SplitMeshGeometryChecks {
 
+
     private SplitMeshGeometryChecks() {
     }
 
-    static void run() {
+    /** 検査し、要約を返す。違反があれば AssertionError。 */
+    static String run() {
         int calibration = calibrationSign();
         ModelPart root = SplitHumanoidMesh.definition().bakeRoot();
         Map<String, ModelPart> parts = new java.util.LinkedHashMap<>();
@@ -47,8 +49,6 @@ final class SplitMeshGeometryChecks {
                 }
             }
         }
-        BasisMCMod.logger().info("GameTest: 分割モデルの面 {} 枚 / 向きが違う面 {} 枚 {}",
-                faces, mismatched.size(), mismatched.isEmpty() ? "" : mismatched.subList(0, Math.min(5, mismatched.size())));
         if (faces == 0) {
             throw new AssertionError("分割モデルの面が取れませんでした（リフレクションの型が合わない）");
         }
@@ -56,8 +56,9 @@ final class SplitMeshGeometryChecks {
             throw new AssertionError("分割モデルに向きの違う面があります: " + mismatched);
         }
 
-        checkUvRange(parts, "left_arm", 48f, 64f);
-        checkUvRange(parts, "left_arm_lower", 54f, 64f);
+        String upper = checkUvRange(parts, "left_arm", 48f, 64f);
+        String lower = checkUvRange(parts, "left_arm_lower", 54f, 64f);
+        return "面 " + faces + " 枚、向きの違い 0、左腕 " + upper + " / " + lower;
     }
 
     /** 基準の箱の法線の向き（+1: 外向き、-1: 内向き）。 */
@@ -105,42 +106,22 @@ final class SplitMeshGeometryChecks {
         return dot >= 0f ? 1 : -1;
     }
 
-    /**
-     * 左腕の面の V 座標が範囲に収まるか（テクスチャの取り違え検出）。
-     *
-     * <p>頂点の UV は、テクスチャの大きさで割った 0〜1 の値（Minecraft の ModelPart の仕様）。
-     * 0〜1 のときは 64 倍して、テクセル単位（64×64）の範囲と比べる。
-     */
-    private static void checkUvRange(Map<String, ModelPart> parts, String name, float min, float max) {
+    /** 左腕の面の V 座標が範囲に収まるか（テクスチャの取り違え検出）。 */
+    private static String checkUvRange(Map<String, ModelPart> parts, String name, float min, float max) {
         ModelPart part = parts.get(name);
         if (part == null) {
             throw new AssertionError("部位が見つかりません: " + name);
         }
-        List<Float> vs = new ArrayList<>();
         for (Object cube : cubesOf(part)) {
             for (Object polygon : polygonsOf(cube)) {
                 for (Object vertex : verticesOf(polygon)) {
-                    vs.add(floats(vertex)[1]);
+                    float v = floats(vertex)[1];
+                    if (v < min || v > max) {
+                        throw new AssertionError(name + " の UV の V が範囲外: " + v + "（" + min + "〜" + max + "）");
+                    }
                 }
             }
         }
-        if (vs.isEmpty()) {
-            throw new AssertionError(name + " の面が空です");
-        }
-        float largest = 0f;
-        for (float v : vs) {
-            largest = Math.max(largest, v);
-        }
-        float scale = largest <= 1.0001f ? 64f : 1f;
-        for (float v : vs) {
-            float texel = v * scale;
-            if (texel < min - 0.01f || texel > max + 0.01f) {
-                throw new AssertionError(name + " の UV の V が範囲外: " + texel
-                        + "（期待 " + min + "〜" + max + "、単位はテクセル）");
-            }
-        }
-        BasisMCMod.logger().info("GameTest: {} の UV の V は {} 件、範囲 {} 〜 {}（テクセル）",
-                name, vs.size(), min, max);
     }
 
     // --- 型による探索 ---

@@ -22,6 +22,17 @@ public final class SplitMeshSelfTest {
     private SplitMeshSelfTest() {
     }
 
+    /** 分割モデルの面（向き・左腕の UV）を数値で確かめる。 */
+    static void runGeometry() {
+        try {
+            String detail = SplitMeshGeometryChecks.run();
+            LOGGER.info("BasisMC 分割モデルの形状検査: OK（{}）", detail);
+        } catch (Throwable error) {
+            LOGGER.error("BasisMC 分割モデルの形状検査: NG（{}: {}）",
+                    error.getClass().getName(), error.getMessage());
+        }
+    }
+
     /** アバター記述から部位を組めるかを確かめる（Phase 3 / P3-5）。 */
     static void runAvatar() {
         try {

@@ -110,8 +110,8 @@ jobs:
             exit 1
           fi
           # Fabric のレポートは tests 属性を持たないため、testcase 要素を数える。
-          # 期待するテスト数（BasisMCGameTest の 3 件）に満たなければ失敗とする。
-          expected=3
+          # 期待するテスト数（BasisMCGameTest の 2 件）に満たなければ失敗とする。
+          expected=2
           # レポートの <testcase> 数はバージョンで揺れる（26.1.2 は 3 件、26.4.1 は 1 件と観測）ので、
           # ログの「N GAME TESTS COMPLETE」「All N required tests passed」も併用して大きい方を採る。
           report_tests=$(grep -o '<testcase' "$report" | wc -l | tr -d ' ')
@@ -417,6 +417,7 @@ jobs:
             expect_mixin: true
             expect_avatar: true
             expect_avatar_load: true
+            expect_split_geometry: true
             workdir: mc/tree-main
             task: ":fabric:1.21.1:runClient"
             run_dir: fabric/versions/1.21.1/run-client
@@ -609,6 +610,17 @@ jobs:
               exit 1
             fi
             echo "::notice title=selftest-avatar-load::$(grep -m1 'アバター読込の自己診断: OK' /tmp/client.log | cut -c1-300)"
+            # 分割モデルの形状（面の向き・左腕の UV）。Fabric 1.21.1 だけ（テストは Client 側で走る）。
+            if [ "${{ matrix.expect_split_geometry }}" = "true" ] && grep -q "分割モデルの形状検査: NG" /tmp/client.log; then
+              echo "::error title=client-smoke::分割モデルの形状検査が失敗しました"
+              grep -m3 "分割モデルの形状検査" /tmp/client.log | sed 's/^/::error title=selftest::/'
+              exit 1
+            fi
+            if [ "${{ matrix.expect_split_geometry }}" = "true" ] && ! grep -q "分割モデルの形状検査: OK" /tmp/client.log; then
+              echo "::error title=client-smoke::分割モデルの形状検査のログが出ていません"
+              exit 1
+            fi
+            echo "::notice title=selftest-split-geometry::$(grep -m1 '分割モデルの形状検査: OK' /tmp/client.log | cut -c1-300)"
             if [ "${{ matrix.expect_avatar }}" = "true" ] && grep -q "入力の自己診断: NG\|入力の自己診断に失敗" /tmp/client.log; then
               echo "::error title=client-smoke::入力の自己診断が失敗しました"
               grep -m3 "入力の自己診断" /tmp/client.log | sed 's/^/::error title=selftest::/'
