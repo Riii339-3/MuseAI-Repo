@@ -54,9 +54,12 @@ jobs:
           BASISMC_BEE_TEST_URL: ${{ secrets.BASISMC_BEE_TEST_URL }}
           BASISMC_BEE_TEST_PASSWORD: ${{ secrets.BASISMC_BEE_TEST_PASSWORD }}
         run: |
-          # 出力先は標準出力のみ。一時ファイルは作らず、クラスファイルも検体を含まない。
+          # 一時ファイルは作らない。出力は検査の段階名と結果コードだけ（検体由来の値は含まない）。
+          set -o pipefail
           jar=$(ls core/build/libs/*.jar | head -1)
-          mkdir -p "$RUNNER_TEMP/beecheck-classes"
-          javac -cp "$jar" -d "$RUNNER_TEMP/beecheck-classes" tools/bee-check/BeeCheck.java
-          java -Xmx3g -cp "$RUNNER_TEMP/beecheck-classes:$jar" BeeCheck \
-            BASISMC_BEE_TEST_URL BASISMC_BEE_TEST_PASSWORD
+          classes="$RUNNER_TEMP/beecheck-classes"
+          mkdir -p "$classes"
+          javac -cp "$jar" -d "$classes" tools/bee-check/BeeCheck.java 2>&1 \
+            | while IFS= read -r line; do echo "::error title=javac::$line"; done
+          java -Xmx3g -cp "$classes:$jar" BeeCheck BASISMC_BEE_TEST_URL BASISMC_BEE_TEST_PASSWORD 2>&1 \
+            | while IFS= read -r line; do echo "::notice title=bee::$line"; done
