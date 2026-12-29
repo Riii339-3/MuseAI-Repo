@@ -131,7 +131,7 @@ jobs:
           if grep -qE '<failure|<error' "$report"; then
             echo "::error title=gametest::失敗したテストがあります"
             # 失敗付近の行を注釈に出す（テスト名・メッセージ）。grep の不一致で止まらないよう || true。
-            grep -n -E '<testcase|<failure|<error' -A3 "$report" 2>/dev/null | cut -c1-400 | head -40 | sed 's/^/::error title=gametest report::/' || true
+            tr '\n' ' ' < "$report" | sed 's/<testcase /\n<testcase /g' | grep -E '<failure|<error' | cut -c1-700 | head -5 | sed 's/^/::error title=gametest failed case::/' || true
             exit 1
           fi
 
