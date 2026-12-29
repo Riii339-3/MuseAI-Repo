@@ -586,6 +586,17 @@ jobs:
               exit 1
             fi
             echo "::notice title=selftest-avatar::$(grep -m1 'アバター描画の自己診断: OK' /tmp/client.log | cut -c1-300)"
+            # Mixin の適用失敗は、ゲームが起動しても描画の差し替えが効いていない。必ず落とす。
+            if grep -q "Mixin apply for mod basismc failed" /tmp/client.log; then
+              echo "::error title=client-smoke::Mixin の適用に失敗しています"
+              grep -m3 "Mixin apply for mod basismc failed" /tmp/client.log | cut -c1-400 | sed 's/^/::error title=mixin::/'
+              exit 1
+            fi
+            # プレイヤーの描画モデルを差し替えたこと（PlayerRenderer の生成時に出る）。Fabric 1.21.1 だけ。
+            if [ "${{ matrix.expect_avatar_load }}" = "true" ] && ! grep -q "BasisMC のモデルを適用しました" /tmp/client.log; then
+              echo "::error title=client-smoke::プレイヤーのモデル差し替えのログが出ていません"
+              exit 1
+            fi
             # アバターの読込（取得・GLB 解析・変換）。Fabric 1.21.1 だけ（NeoForge 側は未実装）。
             if [ "${{ matrix.expect_avatar_load }}" = "true" ] && grep -q "アバター読込の自己診断: NG\|アバター読込の自己診断に失敗" /tmp/client.log; then
               echo "::error title=client-smoke::アバター読込の自己診断が失敗しました"

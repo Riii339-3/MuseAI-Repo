@@ -8,12 +8,9 @@ import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.player.PlayerRenderer;
-import org.spongepowered.asm.mixin.Final;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Mutable;
-import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -30,11 +27,6 @@ public abstract class PlayerRendererMixin {
 
     private static final Logger LOGGER = LoggerFactory.getLogger("basismc");
     private static boolean announced;
-
-    @Shadow
-    @Final
-    @Mutable
-    private PlayerModel<AbstractClientPlayer> model;
 
     /**
      * アバター表示で、メッシュが読み込み済みのときだけ、登録したテクスチャへ差し替える。
@@ -64,7 +56,11 @@ public abstract class PlayerRendererMixin {
     private void basismc$swapModel(EntityRendererProvider.Context context, boolean slim,
             CallbackInfo ci) {
         var root = SplitHumanoidMesh.definition().bakeRoot();
-        this.model = new AvatarPlayerModel(root, slim, this.model);
+        // model は親クラス（LivingEntityRenderer）のフィールド。アクセサ経由で読み書きする。
+        var accessor = (LivingEntityRendererAccessor) (Object) this;
+        @SuppressWarnings("unchecked")
+        PlayerModel<AbstractClientPlayer> vanilla = (PlayerModel<AbstractClientPlayer>) accessor.basismc$getModel();
+        accessor.basismc$setModel(new AvatarPlayerModel(root, slim, vanilla));
         if (!announced) {
             announced = true;
             LOGGER.info("BasisMC のモデルを適用しました（既定モード={}）",
